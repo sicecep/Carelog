@@ -373,7 +373,7 @@ note in `globals.css`.
   outline to set it apart from care entries, and shows check-in → check-out (or "Masih bertugas"),
   the duration, and the handoff note.
 - **Summary ("Ringkasan") entries (LOG-004):** carry an `info` badge "Ringkasan" so parents know
-  it was a quick end-of-day fill.
+  it was a quick end-of-day fill. The API marks them with `is_summary` on each entry.
 - **Incidents** are pinned above the timeline in their own section (RPT-001 ⑥) and use the
   severity styling from §2.3.
 
