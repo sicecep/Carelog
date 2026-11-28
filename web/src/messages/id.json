@@ -206,7 +206,8 @@
     "editOpen": "Ubah profil",
     "editModules": "Kegiatan yang dicatat",
     "editModulesHint": "Pilihan ini yang muncul saat Pengasuh mencatat. Semua jenis perawatan bisa memakai kegiatan apa saja.",
-    "editModulesRequired": "Pilih minimal satu kegiatan."
+    "editModulesRequired": "Pilih minimal satu kegiatan.",
+    "summaryBadge": "Ringkasan"
   },
   "recipientDetails": {
     "heading": "Detail profil",
@@ -484,7 +485,28 @@
     "filterFrom": "Dari",
     "filterTo": "Sampai",
     "filterClear": "Hapus filter",
-    "onShiftSince": "Dimulai pukul {time}"
+    "onShiftSince": "Dimulai pukul {time}",
+    "rowLabel": "Status shift",
+    "rowOffTitle": "Belum bertugas",
+    "rowOffHint": "Mulai saat Anda mulai merawat",
+    "start": "Mulai shift",
+    "starting": "Memulai…",
+    "rowOnTitle": "Bertugas sejak {time}",
+    "end": "Akhiri",
+    "endTitle": "Akhiri shift?",
+    "endRange": "Bertugas {from} – {to} · {duration}",
+    "elapsedHM": "{hours} jam {minutes} menit",
+    "elapsedM": "{minutes} menit",
+    "handoffPrompt": "Catatan untuk pengasuh berikutnya",
+    "handoffOptional": "(opsional)",
+    "handoffPlaceholder": "mis. sudah makan siang, susu terakhir 09.30",
+    "confirmEnd": "Akhiri shift",
+    "ending": "Mengakhiri…",
+    "cancel": "Batal",
+    "close": "Tutup",
+    "endedToast": "Shift selesai",
+    "checkInError": "Shift belum bisa dimulai. Periksa internet Anda, lalu coba lagi.",
+    "checkOutError": "Shift belum bisa diakhiri. Periksa internet Anda, lalu coba lagi."
   },
   "summarysheet": {
     "title": "Ringkasan Akhir Hari",
@@ -863,7 +885,6 @@
     "allCategories": "Semua kategori",
     "tileAriaBy": "Catat {category}, terakhir {time} oleh {name}",
     "summaryCardTitle": "Ringkasan akhir hari",
-    "summaryCardHint": "Isi sebelum pulang",
     "instructionMore": "Baca selengkapnya",
     "viewerBanner": "Anda <b>Pemantau</b>: bisa melihat semua catatan {name}, tetapi tidak menambah catatan.",
     "noRecipientTitle": "Belum ada yang Anda rawat",
@@ -872,6 +893,8 @@
     "signedInAs": "Masuk sebagai {username}",
     "loadErrorTitle": "Hari ini belum bisa dimuat",
     "loadErrorBody": "Periksa internet Anda, lalu coba lagi. Data Anda aman.",
-    "retry": "Coba lagi"
+    "retry": "Coba lagi",
+    "summaryCardPending": "Belum diisi · isi sebelum pulang",
+    "summaryCardDone": "Sudah diisi · {time}"
   }
 }

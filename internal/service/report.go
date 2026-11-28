@@ -307,6 +307,7 @@ func SubmitDaySummary(
 				PhotoUrls:  []string{},
 				ValueNumber: valueNumber,
 				OccurredAt:  pgtype.Timestamptz{Time: now, Valid: true},
+				IsSummary:   true,
 			})
 			if err != nil {
 				return fmt.Errorf("create summary entry: %w", err)
@@ -324,6 +325,7 @@ func SubmitDaySummary(
 					Time:  now,
 					Valid: true,
 				},
+				IsSummary: true,
 			})
 			if err != nil {
 				return fmt.Errorf("create summary note: %w", err)

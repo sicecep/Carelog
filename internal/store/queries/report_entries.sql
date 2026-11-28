@@ -1,6 +1,6 @@
 -- name: CreateReportEntry :one
-INSERT INTO report_entries (report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO report_entries (report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, is_summary)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
 -- name: GetReportEntry :one
@@ -14,7 +14,8 @@ SELECT
     e.value_json,
     e.photo_urls,
     e.occurred_at,
-    e.created_at
+    e.created_at,
+    e.is_summary
 FROM report_entries e
 JOIN daily_reports r ON r.id = e.report_id
 WHERE e.id = $1 AND r.workspace_id = $2;
@@ -52,6 +53,7 @@ SELECT
     e.photo_urls,
     e.occurred_at,
     e.created_at,
+    e.is_summary,
     r.id AS report_id,
     r.contributor_id,
     r.contributor_role,

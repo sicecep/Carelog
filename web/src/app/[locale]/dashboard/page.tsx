@@ -23,6 +23,7 @@ import {
   type ReportEntry,
   type Task,
   type Notification,
+  type ShiftRow as OpenShift,
 } from "@/lib/api-client";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { EmptyState } from "./recipients-section";
@@ -34,6 +35,7 @@ import {
 } from "./today-client";
 import { HomeTasks } from "@/components/ui/HomeTasks";
 import { NotificationBell } from "@/components/ui/NotificationBell";
+import { ShiftRow } from "@/components/ui/ShiftRow";
 import { StandingInstruction } from "@/components/ui/StandingInstruction";
 import { TodayTasks, type TodayTask } from "@/components/ui/TodayTasks";
 import { TimelineList } from "../recipients/[id]/detail-sections";
@@ -101,6 +103,11 @@ function lastLoggedWithContributor(
   return out;
 }
 
+const MINUTE_MS = 60_000;
+
+/** Whole minutes from an ISO time until now; 0 for a clock-skewed future time. */
+const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / MINUTE_MS));
+
 /** "14:00" → "14.00" in Indonesian, as formatClock renders times. */
 const wallClock = (hhmm: string, locale: string) => (locale === "en" ? hhmm : hhmm.replace(":", "."));
 
@@ -159,8 +166,8 @@ function topSeverity(incidents: Incident[]): RecipientTodaySummary["topSeverity"
  * Caregiver / viewer (docs/design/hari-ini-pengasuh.md, brand v2): greeting,
  * recipient pills and card, the owner's standing instruction, pastel
  * quick-log tiles that open straight on a category, Catat insiden, the
- * end-of-day summary card, tasks, then today's latest entries. No shift card
- * (spec §6.1, phase 1). Owner: one card per recipient with today at a
+ * end-of-day summary card, tasks, then today's latest entries. Caregivers
+ * get the shift row under the recipient card (option B, 2026-11-28). Owner: one card per recipient with today at a
  * glance, plus who is on duty, and the tasks list.
  */
 export default async function DashboardPage({ params, searchParams }: DashboardPageProps) {
@@ -183,6 +190,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   let notifications: Notification[] = [];
   let unreadCount = 0;
   let members: Member[] = [];
+  let activeShift: OpenShift | undefined;
   let workspaceTimezone = DEFAULT_TIMEZONE;
   let redirectToLogin = false;
   let loadFailed = false;
@@ -216,7 +224,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
 
   if (workspace && !mustChangePassword) {
     try {
-      const [activeRes, archivedRes, tasksRes, notifRes, membersRes, settingsRes] = await Promise.all([
+      const [activeRes, archivedRes, tasksRes, notifRes, membersRes, settingsRes, shiftRes] = await Promise.all([
         recipientApi.list(workspace.id, forwarded),
         recipientApi.listArchived(workspace.id, forwarded),
         // TSK-002 home-screen section and NOT-002 bell. Non-fatal: a task or
@@ -230,6 +238,12 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
         // (not the server's or the phone's). Non-fatal: falls back to
         // DEFAULT_TIMEZONE.
         workspaceApi.get(workspace.id, forwarded).catch(() => null),
+        // SFT-001/002: the caller's open shift for the Hari Ini shift row.
+        // 404 is the normal "not on shift" answer, so it is swallowed.
+        // Caregivers only: owners never check in, viewers don't care for.
+        workspace.role === "caregiver"
+          ? shiftApi.getActive(workspace.id, forwarded).catch(() => null)
+          : Promise.resolve(null),
       ]);
       // Dedupe by id: the two endpoints are independent queries, so a row that
       // flips is_active between the two round-trips can land in both results.
@@ -243,6 +257,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
       notifications = notifRes?.data?.notifications ?? [];
       unreadCount = notifRes?.data?.unread_count ?? 0;
       members = membersRes?.data ?? [];
+      activeShift = shiftRes?.data ?? undefined;
       workspaceTimezone = settingsRes?.data?.timezone ?? DEFAULT_TIMEZONE;
     } catch (err) {
       if (err instanceof APIError && err.status === 401) {
@@ -384,6 +399,11 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
     const team = careTeamNames(members, assigned, viewerId);
     const ownUsername = members.find((m) => m.user_id === viewerId)?.username;
     const tasks = writer ? todayTasks(myTasks, today, nowClock, locale, tTasks("dueToday")) : [];
+    // Latest day-end summary entry today, by anyone (spec §0 "Sudah diisi · {time}").
+    const lastSummary = selectedEntries
+      .filter((e) => e.is_summary)
+      .reduce<string | undefined>((latest, e) => (!latest || e.occurred_at > latest ? e.occurred_at : latest), undefined);
+    const summaryFiledAt = lastSummary ? formatClock(lastSummary, locale, workspaceTimezone) : undefined;
 
     return (
       <>
@@ -484,6 +504,22 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
                 <ChevronRight size={22} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
               </Link>
 
+              {workspace.role === "caregiver" && (
+                <ShiftRow
+                  workspaceId={workspace.id}
+                  caregiverId={viewerId}
+                  timezone={workspaceTimezone}
+                  active={
+                    activeShift
+                      ? {
+                          checkedInAt: activeShift.checked_in_at,
+                          elapsedMinutes: minutesSince(activeShift.checked_in_at),
+                        }
+                      : undefined
+                  }
+                />
+              )}
+
               {isViewer && (
                 <p className="flex items-start gap-3 rounded-lg bg-[var(--color-info-soft)] p-4 text-base text-[var(--color-info-ink)]">
                   <Info size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -504,6 +540,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
                   workspaceId={workspace.id}
                   modules={(selected.enabled_modules ?? []).filter(isModule)}
                   lastLogged={lastLoggedWithContributor(selectedEntries, viewerId, locale, workspaceTimezone)}
+                  summaryFiledAt={summaryFiledAt}
                 />
               )}
 

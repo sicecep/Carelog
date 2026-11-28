@@ -373,7 +373,7 @@ note in `globals.css`.
   outline to set it apart from care entries, and shows check-in → check-out (or "Masih bertugas"),
   the duration, and the handoff note.
 - **Summary ("Ringkasan") entries (LOG-004):** carry an `info` badge "Ringkasan" so parents know
-  it was a quick end-of-day fill.
+  it was a quick end-of-day fill. The API marks them with `is_summary` on each entry.
 - **Incidents** are pinned above the timeline in their own section (RPT-001 ⑥) and use the
   severity styling from §2.3.
 
@@ -435,7 +435,7 @@ Banners are full-width messages pinned to the top of the content area (not the v
 | Standing instruction (WRK-003) | `lavender-soft` card (`rounded-lg`, no rule) + pin icon in `lavender-ink` | No |
 | Daily instruction | `info-soft` + calendar icon | No |
 | Handoff from [Name] (SFT-003) | `info-soft`, collapsible, entry-count summary | Yes, once per session |
-| Not checked in (SFT-001 soft-block) | `warning-soft` + "Mulai Shift" button + "Lanjut tanpa shift" link | No |
+| Not checked in (SFT-001) | `warning-soft` + clock icon + "Mulai shift" button (the Hari Ini shift row; no soft-block) | No |
 | Offline / payment grace period | `warning-soft` | No |
 | Access removed (WRK-004) | Full-page state, not a banner | — |
 
@@ -500,8 +500,9 @@ the page sits on cream. Specs: `docs/design/hari-ini-pengasuh.md` (approved) and
   - A full-width "Catat insiden" danger-outline button, the "Ringkasan akhir hari" card
     (terracotta-soft, opens SummarySheet), then "Tugas saya (n)" (up to 3, overdue first; a 56px
     circle finishes a task, the toast offers "Urungkan") and today's latest entries.
-  - No shift card and no "start your shift first?" nudge (spec §6.1, phase 1, built 2026-11-28).
-    Caregivers cannot check in until a new place for it is designed.
+  - Caregivers get a shift row under the recipient card (`components/ui/ShiftRow.tsx`): §8.8
+    "belum bertugas" banner with "Mulai shift", or "Bertugas sejak {time}" with "Akhiri" and the
+    handoff-note sheet. No "start your shift first?" nudge: logging is never blocked.
   - Viewers see the recipient card, a "Pemantau" info banner, the instruction and the entries;
     no tiles, incident button, summary card or tasks.
 - **Owner** (`docs/design/hari-ini-pengelola.md`, approved): greeting "Halo, {name} 👋 / Bagaimana hari {recipient}?", the recipient

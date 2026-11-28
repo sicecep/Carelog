@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { OctagonAlert, ChevronRight, TriangleAlert, NotebookPen } from "lucide-react";
+import { OctagonAlert, ChevronRight, TriangleAlert, NotebookPen, CircleCheck } from "lucide-react";
 import type { LogCategory, Module } from "@/lib/constants.generated";
 import { CATEGORY_ORDER, categoryStyle } from "@/components/ui/CategoryIcon";
 import { LogFlow } from "@/components/ui/LogFlow";
@@ -25,6 +25,8 @@ interface QuickLogProps {
   workspaceId: string;
   modules: readonly Module[];
   lastLogged: Partial<Record<LogCategory, LastLogged>>;
+  /** Time today's day-end summary was filed ("17.05"); undefined if not yet. */
+  summaryFiledAt?: string;
 }
 
 /**
@@ -34,7 +36,7 @@ interface QuickLogProps {
  * ≤ 3 taps). Each tile shows when it was last logged today and, if someone
  * else logged it, who. Below: "Catat insiden" and the end-of-day summary card.
  */
-export function QuickLog({ recipientId, workspaceId, modules, lastLogged }: QuickLogProps) {
+export function QuickLog({ recipientId, workspaceId, modules, lastLogged, summaryFiledAt }: QuickLogProps) {
   const t = useTranslations("today");
   const tCategories = useTranslations("reports.categories");
   const tIncidents = useTranslations("incidents");
@@ -109,7 +111,12 @@ export function QuickLog({ recipientId, workspaceId, modules, lastLogged }: Quic
             <span>{tIncidents("report")}</span>
           </button>
 
-          <DaySummaryCard recipientId={recipientId} workspaceId={workspaceId} modules={modules} />
+          <DaySummaryCard
+            recipientId={recipientId}
+            workspaceId={workspaceId}
+            modules={modules}
+            filedAt={summaryFiledAt}
+          />
         </section>
       )}
     </LogFlow>
@@ -118,17 +125,20 @@ export function QuickLog({ recipientId, workspaceId, modules, lastLogged }: Quic
 
 /**
  * "Ringkasan akhir hari": a terracotta-soft card that opens the CGR-007
- * day-end count summary. The API does not yet say whether today's summary
- * was filed, so the card always shows the reminder line.
+ * day-end count summary. It says whether today's summary is in ("Sudah diisi
+ * · 17.05", from entries flagged is_summary) or still due ("Belum diisi").
+ * Filing another one stays possible: a later summary adds to the counts.
  */
 function DaySummaryCard({
   recipientId,
   workspaceId,
   modules,
+  filedAt,
 }: {
   recipientId: string;
   workspaceId: string;
   modules: readonly Module[];
+  filedAt?: string;
 }) {
   const t = useTranslations("today");
   const router = useRouter();
@@ -153,7 +163,14 @@ function DaySummaryCard({
           <span className="block text-base font-semibold text-[var(--color-text)]">
             {t("summaryCardTitle")}
           </span>
-          <span className="block text-base text-[var(--color-text-muted)]">{t("summaryCardHint")}</span>
+          {filedAt ? (
+            <span className="flex items-center gap-1.5 text-base font-medium text-[var(--color-success-ink)]">
+              <CircleCheck size={18} aria-hidden="true" className="shrink-0" />
+              {t("summaryCardDone", { time: filedAt })}
+            </span>
+          ) : (
+            <span className="block text-base text-[var(--color-text-muted)]">{t("summaryCardPending")}</span>
+          )}
         </span>
         <ChevronRight size={22} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
       </button>
