@@ -21,6 +21,8 @@ interface TodayTasksProps {
   tasks: TodayTask[];
   /** "Semua": where the full task list lives. */
   allHref: string;
+  /** Owner home: "Tugas (n)" (workspace tasks) instead of "Tugas saya (n)". */
+  owner?: boolean;
 }
 
 // The home screen shows the most urgent few; "Semua" has the rest.
@@ -32,7 +34,7 @@ const VISIBLE_TASKS = 3;
  * task done in place, and the toast offers "Urungkan" (the API reopens a done
  * task as todo).
  */
-export function TodayTasks({ workspaceId, tasks, allHref }: TodayTasksProps) {
+export function TodayTasks({ workspaceId, tasks, allHref, owner = false }: TodayTasksProps) {
   const t = useTranslations("tasks");
   const [list, setList] = useState<TodayTask[]>(tasks);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export function TodayTasks({ workspaceId, tasks, allHref }: TodayTasksProps) {
     <section aria-labelledby="home-tasks-heading">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id="home-tasks-heading" className="text-xl font-semibold text-[var(--color-text)]">
-          {t("homeTitleCount", { count: list.length })}
+          {t(owner ? "homeOwnerTitleCount" : "homeTitleCount", { count: list.length })}
         </h2>
         <Link
           href={allHref}
