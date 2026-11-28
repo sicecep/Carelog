@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { ArchiveBox, ArrowClockwise } from "phosphor-react";
+import { Archive, RotateCw } from "lucide-react";
 import { recipientApi } from "@/lib/api-client";
 
 interface RecipientArchiveActionsProps {
@@ -48,7 +48,7 @@ export function RecipientArchiveActions({ recipientId, workspaceId, isActive, on
           className="btn-base btn-ghost btn-icon touch-target text-[var(--color-text-muted)] hover:text-[var(--color-error-ink)]"
           title={t("archive")}
         >
-          <ArchiveBox size={20} />
+          <Archive size={20} />
         </button>
       ) : (
         <button
@@ -57,7 +57,7 @@ export function RecipientArchiveActions({ recipientId, workspaceId, isActive, on
           className="btn-base btn-ghost btn-icon touch-target text-[var(--color-accent-ink)]"
           title={t("reactivate")}
         >
-          <ArrowClockwise size={20} />
+          <RotateCw size={20} />
         </button>
       )}
     </div>

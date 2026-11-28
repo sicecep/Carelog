@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Trash } from "phosphor-react";
+import { Camera, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo";
@@ -151,13 +151,13 @@ export function PhotoRow({
           htmlFor={inputId}
           aria-disabled={disabled || full}
           className={cn(
-            "touch-target inline-flex cursor-pointer items-center gap-2 rounded-md border-2 px-4 py-2 text-sm font-medium transition-all",
+            "touch-target inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-medium transition-all",
             disabled || full
               ? "cursor-not-allowed border-[var(--color-border)] text-[var(--color-text-muted)] opacity-50"
               : "border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]",
           )}
         >
-          <Camera size={18} weight="bold" aria-hidden="true" />
+          <Camera size={18} aria-hidden="true" />
           <span>{label}</span>
         </label>
         <span className="text-xs text-[var(--color-text-muted)]">{limitLabel}</span>
@@ -180,9 +180,8 @@ export function PhotoRow({
                 onClick={() => onRemove(i)}
                 className="touch-target absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-surface)] shadow-md"
               >
-                <Trash
+                <Trash2
                   size={16}
-                  weight="fill"
                   aria-hidden="true"
                   className="text-[var(--color-error-ink)]"
                 />

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { Bell } from "phosphor-react";
+import { Bell } from "lucide-react";
 import { notificationApi, APIError, type Notification } from "@/lib/api-client";
 
 interface NotificationBellProps {
@@ -124,7 +124,7 @@ export function NotificationBell({
         aria-expanded={open}
         className="btn-base btn-secondary btn-icon touch-target relative"
       >
-        <Bell size={20} weight="fill" aria-hidden="true" />
+        <Bell size={20} aria-hidden="true" />
         {unread > 0 && (
           <span
             aria-hidden="true"

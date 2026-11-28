@@ -4,9 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { authApi, APIError } from "@/lib/api-client";
 import { RegisterForm } from "./register-form";
-import { AuthCompact, AuthShell, authViewport } from "@/components/ui/AuthShell";
-
-export const viewport = authViewport;
+import { AuthCompact, AuthShell } from "@/components/ui/AuthShell";
 
 interface RegisterPageProps {
   params: Promise<{ locale: string }>;

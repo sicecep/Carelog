@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Minus, Plus } from "phosphor-react";
+import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { type LogCategory, type Module } from "@/lib/constants.generated";
@@ -125,7 +125,7 @@ export function SummarySheet({ open, onClose, recipientId, workspaceId, modules,
                     onClick={() => bump(cat, -1)}
                     className="btn-base btn-ghost btn-icon touch-target disabled:opacity-40"
                   >
-                    <Minus size={18} weight="bold" aria-hidden="true" />
+                    <Minus size={18} aria-hidden="true" />
                   </button>
                   <span className="w-8 text-center text-base font-semibold tabular-nums text-[var(--color-text)]">
                     {n}
@@ -137,7 +137,7 @@ export function SummarySheet({ open, onClose, recipientId, workspaceId, modules,
                     onClick={() => bump(cat, 1)}
                     className="btn-base btn-ghost btn-icon touch-target disabled:opacity-40"
                   >
-                    <Plus size={18} weight="bold" aria-hidden="true" />
+                    <Plus size={18} aria-hidden="true" />
                   </button>
                 </div>
               </li>

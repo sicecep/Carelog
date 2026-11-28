@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
-import { SignOut } from "phosphor-react";
+import { LogOut } from "lucide-react";
 import { authApi } from "@/lib/api-client";
 
 export function LogoutButton() {
@@ -37,7 +37,7 @@ export function LogoutButton() {
       aria-busy={pending}
       className="btn-base btn-secondary touch-target w-full sm:w-auto"
     >
-      <SignOut size={20} aria-hidden="true" />
+      <LogOut size={20} aria-hidden="true" />
       <span>{pending ? t("loggingOut") : nav("logout")}</span>
     </button>
   );

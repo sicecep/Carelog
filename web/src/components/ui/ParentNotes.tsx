@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle, FileText } from "phosphor-react";
+import { CircleCheck, FileText } from "lucide-react";
 import { api, APIError } from "@/lib/api-client";
 
 interface ParentNote {
@@ -102,7 +102,7 @@ export function ParentNotes({ recipientId, workspaceId, canEdit }: ParentNotesPr
           id="parent-notes-heading"
           className="flex items-center gap-2 text-lg font-semibold text-[var(--color-accent-ink)]"
         >
-          <FileText size={20} weight="fill" aria-hidden="true" />
+          <FileText size={20} aria-hidden="true" />
           {t("title")}
         </h3>
         <div className="mt-3 space-y-3">
@@ -140,7 +140,7 @@ export function ParentNotes({ recipientId, workspaceId, canEdit }: ParentNotesPr
         id="parent-notes-heading"
         className="flex items-center gap-2 text-lg font-semibold text-[var(--color-accent-ink)]"
       >
-        <FileText size={20} weight="fill" aria-hidden="true" />
+        <FileText size={20} aria-hidden="true" />
         {t("title")}
       </h3>
 
@@ -209,7 +209,7 @@ export function ParentNotes({ recipientId, workspaceId, canEdit }: ParentNotesPr
           t("saving")
         ) : (
           <>
-            <CheckCircle size={20} weight="fill" aria-hidden="true" /> {t("save")}
+            <CircleCheck size={20} aria-hidden="true" /> {t("save")}
           </>
         )}
       </button>

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Eye, EyeSlash } from "phosphor-react";
+import { Eye, EyeOff } from "lucide-react";
 
 interface PasswordInputProps {
   label: string;
@@ -62,7 +62,7 @@ export function PasswordInput({
           aria-pressed={visible}
           className="btn-base btn-ghost btn-icon absolute inset-y-0 right-0 text-[var(--color-text-muted)]"
         >
-          {visible ? <EyeSlash size={22} aria-hidden="true" /> : <Eye size={22} aria-hidden="true" />}
+          {visible ? <EyeOff size={22} aria-hidden="true" /> : <Eye size={22} aria-hidden="true" />}
         </button>
       </div>
       {hint && (

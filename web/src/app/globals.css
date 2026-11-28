@@ -22,80 +22,86 @@
    switch, or would switch on a different condition than the tokens. */
 
 @theme {
-  /* Color Palette — Light Mode (default) */
-  --color-bg: #FAF7F2;
+  /* Brand v2 (DESIGN.md §2.1, §13): warm cream, forest, sage, terracotta,
+     lavender. Light mode is the default; dark redefines these below. */
+  --color-bg: #F8F7F2;
   --color-surface: #FFFFFF;
-  --color-surface-hover: #F5F0E8;
-  --color-border: #E5DED2;
-  --color-border-strong: #D4C9B8;
+  --color-surface-hover: #F1EFE7;
+  --color-border: #ECE9E0;
+  --color-border-strong: #E0DCD0;
   /* Outline for interactive controls (inputs, selects, outline buttons,
      unselected chips, switch tracks). --color-border / --color-border-strong
      are ~1.2–1.5:1 on surface, below the WCAG 1.4.11 non-text 3:1 floor, so
-     a control drawn with them is hard to find. 3.8:1 on surface
+     a control drawn with them is hard to find. 3.4:1 on surface
      (DESIGN.md §2.1). Containers (cards, list rows) keep border-strong. */
-  --color-border-control: #8C8273;
-  --color-text: #1F2A24;
-  /* Darkened from #5C6B62 (~4.4:1 on --color-bg) to clear the WCAG AA 4.5:1
-     floor for normal text (ACC-003). The old value was measurably failing and
-     read as washed-out on phones in daylight. */
-  --color-text-muted: #4A5952;
+  --color-border-control: #8A8C83;
+  --color-text: #333630;
+  /* 5.5:1 on bg, 5.9:1 on surface. The brand prompt's #85877F grey was
+     3.4:1 on cream and fails AA for normal text (ACC-003). */
+  --color-text-muted: #63655D;
   --color-text-inverse: #FFFFFF;
-  /* Teal brand (DESIGN.md §2.1). Moved off care green, which blended in with
-     the ride-hailing and marketplace apps on the same home screens.
-     6.2:1 white-on-accent, 5.8:1 accent on bg, 7.9:1 ink on soft. */
-  --color-accent: #0E6B73;
-  --color-accent-hover: #0A5A61;
-  --color-accent-soft: #DDF0F0;
-  --color-accent-ink: #0A4F55;
-  /* Kunyit highlight: a second, warm colour for "on duty" strips, last-logged
-     times and the selected-recipient ring. The fill is 2.2:1 on white, so it
-     is decoration only — never text, never a control boundary. Text on the
-     soft fill uses the ink (6.5:1). */
-  --color-highlight: #E9A23B;
-  --color-highlight-soft: #FDF0DB;
-  --color-highlight-ink: #7A4D00;
-  /* Hero band on the "Hari Ini" home and its app bar. Light: the accent with
-     white text (6.2:1). Dark: the deep accent-soft, so the top of the screen
-     isn't a bright slab at night; text 10.4:1. */
-  --color-hero: #0E6B73;
-  --color-on-hero: #FFFFFF;
+  /* Forest: primary actions, links, selected state, active nav.
+     9.8:1 white-on-accent, 9.2:1 accent on bg, 8.2:1 ink on soft. */
+  --color-accent: #34483B;
+  --color-accent-hover: #2A3B30;
+  --color-accent-soft: #E7ECE2;
+  --color-accent-ink: #34483B;
+  /* Sage: decoration only (large fills, illustration, progress tracks).
+     2.1:1 with white and 2.0:1 on bg, so never text, a button or a control
+     boundary. */
+  --color-sage: #A8B7A0;
+  /* Terracotta highlight: decoration only (photo ring, mark dot) and the
+     rare accent button fill with dark text (5.2:1). White on it is 2.4:1, so
+     never white text. Text on the soft fill uses the ink (4.7:1). */
+  --color-highlight: #D99A7B;
+  --color-highlight-soft: #F8E6DC;
+  --color-highlight-ink: #9A5536;
+  /* Lavender: standing instructions, owner contributor, sleep tint.
+     Ink on soft 7.7:1. */
+  --color-lavender: #D9D4E8;
+  --color-lavender-soft: #ECE8F4;
+  --color-lavender-ink: #4A3F73;
+  /* Kept for compatibility: brand v2 has no coloured hero band, so the
+     "Hari Ini" header and AuthShell sit on the page colour (bg / text). */
+  --color-hero: var(--color-bg);
+  --color-on-hero: var(--color-text);
 
   /* Category colours (DESIGN.md §9): a soft circle behind each category icon
      on the log grid, the quick-log tiles and the timeline, so a category is
      recognised before its label is read. Always paired with icon + label.
-     Ink on soft is 6.2–8.9:1. */
-  --color-cat-meal-soft: #FDF0DB;
-  --color-cat-meal-ink: #7A4D00;
-  --color-cat-medication-soft: #F0E7F7;
-  --color-cat-medication-ink: #5E2D86;
-  --color-cat-activity-soft: #E4F0E1;
-  --color-cat-activity-ink: #2F5A26;
-  --color-cat-sleep-soft: #E6E8F7;
-  --color-cat-sleep-ink: #2B3680;
-  --color-cat-diaper-soft: #E3ECF7;
-  --color-cat-diaper-ink: #1F4E80;
-  --color-cat-mood-soft: #F7E5DC;
-  --color-cat-mood-ink: #8A3A17;
-  --color-cat-health-soft: #FBE6EA;
-  --color-cat-health-ink: #8C1D3B;
-  --color-cat-learning-soft: #EEF0DC;
-  --color-cat-learning-ink: #545C17;
+     Ink on soft is 4.7–8.2:1. */
+  --color-cat-meal-soft: #E7ECE2;
+  --color-cat-meal-ink: #34483B;
+  --color-cat-medication-soft: #EFE9F5;
+  --color-cat-medication-ink: #5B3A7A;
+  --color-cat-activity-soft: #F8E6DC;
+  --color-cat-activity-ink: #9A5536;
+  --color-cat-sleep-soft: #ECE8F4;
+  --color-cat-sleep-ink: #4A3F73;
+  --color-cat-diaper-soft: #E4ECF2;
+  --color-cat-diaper-ink: #2E4E66;
+  --color-cat-mood-soft: #E3EFDF;
+  --color-cat-mood-ink: #2F5A26;
+  --color-cat-health-soft: #F7E3E3;
+  --color-cat-health-ink: #8C2F3B;
+  --color-cat-learning-soft: #F1EEDC;
+  --color-cat-learning-ink: #5C5520;
   --color-cat-therapy-soft: #F3E6EE;
   --color-cat-therapy-ink: #7A2E5C;
-  --color-cat-note-soft: #E6E9EC;
-  --color-cat-note-ink: #36424D;
-  --color-error: #C0392B;
-  --color-error-soft: #FADBD8;
+  --color-cat-note-soft: #ECECE7;
+  --color-cat-note-ink: #4A4C45;
+  --color-error: #B93A2E;
+  --color-error-soft: #F9E0DC;
   --color-error-ink: #7B241C;
   /* Status fills (warning, success) are for icons, borders and solid
      badges only — as text they fail WCAG AA (2.4:1 and 2.9:1 on white).
      Text always uses the matching -ink token (DESIGN.md §2.2). */
-  --color-warning: #D4A017;
-  --color-warning-soft: #FEF5E7;
+  --color-warning: #C9971A;
+  --color-warning-soft: #FBF1DC;
   --color-warning-ink: #7A5200;   /* 6.4:1 on warning-soft */
-  --color-success: #27AE60;
-  --color-success-soft: #E8F8F0;
-  --color-success-ink: #1E6B41;   /* 5.9:1 on success-soft */
+  --color-success: #4F7A57;
+  --color-success-soft: #E3EFDF;
+  --color-success-ink: #2F5A26;   /* 5.9:1 on success-soft */
 
   /* Incident severity (INC-003, DESIGN.md §2.3): low=green, medium=amber,
      high=red, emergency=solid deep red. Each level also carries a text label
@@ -104,10 +110,10 @@
   --color-sev-low-soft: #E8F5EC;
   --color-sev-low-ink: #1E5A34;
   --color-sev-medium: #B7791F;
-  --color-sev-medium-soft: #FEF3DC;
+  --color-sev-medium-soft: #FBEEDB;
   --color-sev-medium-ink: #7A4E0B;
-  --color-sev-high: #C0392B;
-  --color-sev-high-soft: #FBE3E0;
+  --color-sev-high: #B93A2E;
+  --color-sev-high-soft: #F9E0DC;
   --color-sev-high-ink: #7B241C;
   --color-sev-emergency: #9B1C1C;
   --color-sev-emergency-hover: #7F1616;
@@ -116,9 +122,25 @@
   --color-sev-emergency-ring: #9B1C1C;
 
   /* Info status (handoff banner, daily instructions, "Ringkasan" badge). */
-  --color-info: #2563A8;
-  --color-info-soft: #E6EFF8;
-  --color-info-ink: #1F4E80;
+  --color-info: #4A6A8A;
+  --color-info-soft: #E4ECF2;
+  --color-info-ink: #2E4E66;
+
+  /* Contributor palette (RPT-001, DESIGN.md §2.4): timeline badge fill and
+     the entry's 4px left rule. Owner is always lavender; caregivers take
+     c1–c5 in join order. Always shown with the person's name and role. */
+  --color-contrib-owner-soft: #ECE8F4;
+  --color-contrib-owner-ink: #4A3F73;
+  --color-contrib-c1-soft: #E4ECF2;
+  --color-contrib-c1-ink: #2E4E66;
+  --color-contrib-c2-soft: #F8E6DC;
+  --color-contrib-c2-ink: #9A5536;
+  --color-contrib-c3-soft: #E3EFDF;
+  --color-contrib-c3-ink: #2F5A26;
+  --color-contrib-c4-soft: #F1EEDC;
+  --color-contrib-c4-ink: #5C5520;
+  --color-contrib-c5-soft: #ECECE7;
+  --color-contrib-c5-ink: #4A4C45;
 
   /* WhatsApp share buttons (urgent-incident share, caregiver invite). Brand
      green stays recognisable; text is dark because white on #25D366 is only
@@ -128,7 +150,7 @@
   --color-whatsapp-ink: #111B21;   /* 8.8:1 on whatsapp, 7.1:1 on hover */
 
   /* Scrim behind sheets and dialogs. */
-  --color-overlay: rgb(15 26 20 / 0.45);
+  --color-overlay: rgb(20 24 21 / 0.45);
 
   /* Semantic aliases for Tailwind utilities */
   --color-background: var(--color-bg);
@@ -167,24 +189,41 @@
      2px accent ring — reads on any fill, including accent buttons. Was a
      3px accent-soft halo: ~1.2:1 on surface in both themes, effectively
      invisible to keyboard and switch-access users (WCAG 2.4.7 / 1.4.11).
-     Accent is 5.8–6.2:1 on light bg/surface and 7.6:1 on the dark surface. */
+     Forest is 9.2–9.8:1 on light bg/surface; sage 7.7:1 on the dark surface. */
   --shadow-focus: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-ring);
 
   /* Corner radii (DESIGN.md §5). These REPLACE Tailwind's defaults, so the
-     `rounded-*` utilities follow the spec. Usage: sm = badges and small
-     chips; md = buttons, inputs, selects, compact chips; lg = cards, list
-     rows, sections, dialogs; xl = sheet tops and large tiles; full = pills
-     and avatars. 2xl is raised so the scale stays ascending past xl. */
+     `rounded-*` utilities follow the spec. Usage: sm = badges; md = inputs,
+     option chips, sheet-header icon tiles; lg = cards, category tiles,
+     banners, dialogs; xl = large cards and summary tiles; 2xl = bottom-sheet
+     tops; full = every button, filter chips, avatars. Radius steps down as
+     it nests (sheet 28 → card 20 → input 16 → badge 6). */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+
+  /* Elevation (DESIGN.md §5). Tinted forest, never pure black, so shadows
+     sit warmly on cream. lg points UP: it is for bottom sheets and the
+     bottom nav. Dark mode overrides these below. */
+  --shadow-xs: 0 1px 2px rgb(52 72 59 / 0.04);
+  --shadow-sm: 0 4px 16px rgb(52 72 59 / 0.06);
+  --shadow-lg: 0 -8px 24px rgb(52 72 59 / 0.08);
+  --shadow-xl: 0 16px 40px rgb(52 72 59 / 0.12);
+
+  /* Type (DESIGN.md §3). The --font-inter / --font-plus-jakarta-sans
+     variables come from next/font in app/fonts.ts, set on <html>. */
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-plus-jakarta-sans), var(--font-sans);
+  --font-mono: ui-monospace, monospace;
 }
 
-/* Dark mode (DESIGN.md §2.5). Follows the phone's setting; a `.light` class
-   on <html> opts out — set by Akun → Tampilan → "Selalu terang"
-   (lib/appearance.ts, read in the [locale] layout). This redefines
+/* Dark mode (DESIGN.md §2.5). Off by default: the [locale] layout puts a
+   `.light` class on <html> unless the device chose Akun → Tampilan →
+   "Ikuti pengaturan HP" (lib/appearance.ts); then it follows the phone's
+   setting. This redefines
    the REAL tokens that components read — the old version only switched the
    aliases above, which nothing reads, and produced dark text on a dark page.
    The aliases need no override: they resolve through these tokens.
@@ -193,45 +232,45 @@
   :root:not(.light) {
     color-scheme: dark;
 
-    --color-bg: #161B18;
-    --color-surface: #1F2522;
-    --color-surface-hover: #2A312D;
-    --color-border: #343C37;
-    --color-border-strong: #4A544E;
-    --color-border-control: #6B756F;     /* 3.3:1 on surface */
-    --color-text: #E8EDEA;               /* 13.2:1 on surface */
-    --color-text-muted: #A3B0A9;         /* 6.9:1 on surface */
-    --color-text-inverse: #0F1A14;       /* text on the light dark-mode accent */
-    --color-accent: #5EC4C9;             /* 7.6:1 on surface; inverse on it 8.7:1 */
-    --color-accent-hover: #7DD1D5;
-    --color-accent-soft: #123A3D;
-    --color-accent-ink: #A3E2E5;         /* 8.6:1 on accent-soft */
-    --color-highlight: #E9B453;
-    --color-highlight-soft: #3A2C12;
-    --color-highlight-ink: #F2CF85;      /* 9.1:1 on highlight-soft */
-    --color-hero: #123A3D;
-    --color-on-hero: #E8EDEA;
-    /* Category colours: dark soft circles, light inks (8.2–9.3:1). */
-    --color-cat-meal-soft: #3A2C12;
-    --color-cat-meal-ink: #F2CF85;
-    --color-cat-medication-soft: #2E2140;
-    --color-cat-medication-ink: #D2B8EA;
-    --color-cat-activity-soft: #1A2E17;
-    --color-cat-activity-ink: #A9D69B;
-    --color-cat-sleep-soft: #1E2340;
-    --color-cat-sleep-ink: #B4BCF0;
-    --color-cat-diaper-soft: #1B2A3D;
-    --color-cat-diaper-ink: #A9C6EC;
-    --color-cat-mood-soft: #3A2419;
-    --color-cat-mood-ink: #EDB89B;
+    --color-bg: #141815;
+    --color-surface: #1D221E;
+    --color-surface-hover: #272D28;
+    --color-border: #2C332D;
+    --color-border-strong: #3A423B;
+    --color-border-control: #737A72;     /* 3.7:1 on surface */
+    --color-text: #ECEDE6;               /* 13.7:1 on surface */
+    --color-text-muted: #A9ABA2;         /* 7.0:1 on surface */
+    --color-text-inverse: #1A231D;       /* text on the sage dark-mode accent */
+    --color-accent: #A8B7A0;             /* sage: 7.7:1 on surface; inverse on it 7.6:1 */
+    --color-accent-hover: #BCC8B5;
+    --color-accent-soft: #26302A;
+    --color-accent-ink: #C9D5C2;         /* 9.0:1 on accent-soft */
+    --color-highlight: #E0AA8E;
+    --color-highlight-soft: #3A2620;
+    --color-highlight-ink: #F0C6B0;      /* 9.1:1 on highlight-soft */
+    --color-lavender-soft: #29253A;
+    --color-lavender-ink: #CFC7EA;       /* 9.2:1 on lavender-soft */
+    /* Category colours: dark soft circles, light inks (8.4–9.8:1). */
+    --color-cat-meal-soft: #26302A;
+    --color-cat-meal-ink: #C9D5C2;
+    --color-cat-medication-soft: #2B2238;
+    --color-cat-medication-ink: #D7C4EA;
+    --color-cat-activity-soft: #3A2620;
+    --color-cat-activity-ink: #F0C6B0;
+    --color-cat-sleep-soft: #29253A;
+    --color-cat-sleep-ink: #CFC7EA;
+    --color-cat-diaper-soft: #1B2733;
+    --color-cat-diaper-ink: #BCD2E8;
+    --color-cat-mood-soft: #1C2E20;
+    --color-cat-mood-ink: #B5DDBC;
     --color-cat-health-soft: #3D1C25;
     --color-cat-health-ink: #F2AFC0;
     --color-cat-learning-soft: #2C2F17;
     --color-cat-learning-ink: #D3D99A;
     --color-cat-therapy-soft: #36202E;
     --color-cat-therapy-ink: #E7B3D3;
-    --color-cat-note-soft: #2A3036;
-    --color-cat-note-ink: #C3CCD5;
+    --color-cat-note-soft: #2A2D28;
+    --color-cat-note-ink: #CDD0C8;
 
     --color-error: #F07B6E;
     --color-error-soft: #3A1F1C;
@@ -239,12 +278,12 @@
     --color-warning: #E0B341;
     --color-warning-soft: #352A12;
     --color-warning-ink: #F0CF7A;
-    --color-success: #4CC27F;
-    --color-success-soft: #173324;
-    --color-success-ink: #8FDDB0;
-    --color-info: #6FA8E8;
-    --color-info-soft: #1A2A3D;
-    --color-info-ink: #A9CBF2;
+    --color-success: #8FC79A;
+    --color-success-soft: #1C2E20;
+    --color-success-ink: #B5DDBC;
+    --color-info: #8FB0D0;
+    --color-info-soft: #1B2733;
+    --color-info-ink: #BCD2E8;
 
     --color-sev-low: #5BBF7E;
     --color-sev-low-soft: #18301F;
@@ -255,10 +294,31 @@
     --color-sev-high: #F07B6E;
     --color-sev-high-soft: #3D1E1B;
     --color-sev-high-ink: #F5B5AD;
+    /* Contributor palette: dark softs, light inks. */
+    --color-contrib-owner-soft: #29253A;
+    --color-contrib-owner-ink: #CFC7EA;
+    --color-contrib-c1-soft: #1B2733;
+    --color-contrib-c1-ink: #BCD2E8;
+    --color-contrib-c2-soft: #3A2620;
+    --color-contrib-c2-ink: #F0C6B0;
+    --color-contrib-c3-soft: #1C2E20;
+    --color-contrib-c3-ink: #B5DDBC;
+    --color-contrib-c4-soft: #2C2F17;
+    --color-contrib-c4-ink: #D3D99A;
+    --color-contrib-c5-soft: #2A2D28;
+    --color-contrib-c5-ink: #CDD0C8;
     /* Emergency fill stays deep red with white text in both themes. */
-    --color-sev-emergency-ring: #F07B6E; /* 5.8:1 on surface */
+    --color-sev-emergency-ring: #F07B6E; /* 6.0:1 on surface */
 
     --color-overlay: rgb(0 0 0 / 0.6);
+
+    /* Borders carry the card edge in the dark; sheets and dialogs keep a
+       black shadow. (Tailwind's shadow-* utilities inline their values, so
+       this reaches var(--shadow-*) users only.) */
+    --shadow-xs: none;
+    --shadow-sm: none;
+    --shadow-lg: 0 -8px 24px rgb(0 0 0 / 0.5);
+    --shadow-xl: 0 16px 40px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -301,6 +361,13 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     line-height: 1.6;
+  }
+
+  /* Headings use Plus Jakarta Sans (DESIGN.md §3). Sizes and weights stay
+     with each heading's utilities. */
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
   }
 
   /* Suppress the browser outline; the ring itself is the unlayered
@@ -366,7 +433,7 @@
     padding: 0 1.5rem;
     font-size: 16px;
     font-weight: 500;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-full);
     border: none;
     cursor: pointer;
     transition: background-color 0.15s ease;

@@ -6,7 +6,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Clock } from "phosphor-react";
+import { Clock } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { type LogCategory, type Module, VITAL_SPECS } from "@/lib/constants.generated";

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { THEME_COLOR_LIGHT } from "@/lib/appearance";
 
 export const metadata: Metadata = {
   title: "CareLog",
@@ -10,13 +11,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "CareLog", statusBarStyle: "default" },
 };
 
-// The phone's status/address bar takes the page colour so the app bar and
-// the system bar read as one surface (DESIGN.md §2.1 / §2.5 surface tokens).
+// The phone's status/address bar takes the surface colour so the app bar and
+// the system bar read as one surface (DESIGN.md §8.11). Light by default;
+// app/[locale]/layout.tsx switches it for devices that follow the phone.
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
-    { media: "(prefers-color-scheme: dark)", color: "#1F2522" },
-  ],
+  themeColor: THEME_COLOR_LIGHT,
 };
 
 // <html> and <body> are rendered by app/[locale]/layout.tsx so the document

@@ -135,7 +135,7 @@ export function LogFlow({ recipientId, workspaceId, modules, shiftPrompt, childr
                   setShiftNudge(false);
                   showSheet();
                 }}
-                className="touch-target inline-flex w-full items-center justify-center rounded-md border-2 border-[var(--color-border-control)] text-base font-medium text-[var(--color-text)] hover:border-[var(--color-accent)]"
+                className="touch-target inline-flex w-full items-center justify-center rounded-full border-2 border-[var(--color-border-control)] text-base font-medium text-[var(--color-text)] hover:border-[var(--color-accent)]"
               >
                 {tShifts("nudgeSkip")}
               </button>

@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SupportWhatsAppLink } from "@/components/ui/SupportWhatsAppLink";
-import { AuthShell, authViewport } from "@/components/ui/AuthShell";
-
-export const viewport = authViewport;
+import { AuthShell } from "@/components/ui/AuthShell";
 
 interface PendingPageProps {
   params: Promise<{ locale: string }>;

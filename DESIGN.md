@@ -135,11 +135,13 @@ the entry card. Entries from other contributors shown to a caregiver (RPT-005) u
 
 ### 2.5 Dark mode
 
-Dark mode follows the phone's setting (`prefers-color-scheme`). A `.light` class on `<html>`
-opts out: **Akun → Tampilan** offers "Ikuti pengaturan HP" (default) or "Selalu terang", stored
-per device in the `cl_appearance` cookie and read by the `[locale]` layout so the first paint is
-already right (`lib/appearance.ts`). There is no "always dark": it would need a second copy of
-the dark token block, and people who want dark already set it on their phone. It works by **redefining the same tokens**
+**Light is the default** (decided 2026-11-28). The `[locale]` layout puts a `.light` class on
+`<html>`, which opts out of the dark tokens. **Akun → Tampilan** offers "Selalu terang" (default)
+or "Ikuti pengaturan HP"; choosing the second stores `cl_appearance=system` per device, and the
+page then follows the phone's `prefers-color-scheme`. The cookie is read by the `[locale]` layout
+so the first paint is already right, and `generateViewport` sets the system-bar colour to match
+(`lib/appearance.ts`). There is no "always dark": it would need a second copy of the dark token
+block, and people who want dark already set it on their phone. It works by **redefining the same tokens**
 in one `@media (prefers-color-scheme: dark)` block in `globals.css`, so components never need
 Tailwind `dark:` utilities or raw palette classes (`gray-900`, `bg-white`). Those don't switch
 with the tokens, so they aren't used. The only deliberate exceptions are white text on the
@@ -185,8 +187,7 @@ The emergency badge stays `#9B1C1C` with white text in both themes. Its pulsing 
 own token, `--color-sev-emergency-ring`: deep red in light mode, and `#F07B6E` in dark mode,
 because deep red is only 1.9:1 on the dark surface. Buttons filled with the error colour use
 `--color-text-inverse`, so they read white-on-red in light mode and dark-on-salmon in dark mode.
-The contributor tokens aren't in `globals.css` yet; add the dark values above when the timeline
-badges are built.
+The contributor tokens (light and dark) are in `globals.css`.
 
 ---
 
@@ -731,7 +732,7 @@ revamped, not all at once.
 |---|---|---|
 | ~~Severity colours~~ | **Done.** `IncidentSheet.tsx`, the recipient incident list and the alert email use `--color-sev-*`; Low is green | — |
 | ~~Emergency badge~~ | **Done.** Solid fill + `.sev-emergency-ring` (only the ring pulses) | — |
-| ~~Dark mode~~ | **Done.** Full dark token set (§2.5) follows the phone setting; ~155 raw palette classes and all `dark:` utilities replaced with tokens across 21 files; off-brand blue primary buttons on auth/PIN screens now use the accent | — |
+| ~~Dark mode~~ | **Done.** Full dark token set (§2.5), opt-in via "Ikuti pengaturan HP" (light by default since 2026-11-28); ~155 raw palette classes and all `dark:` utilities replaced with tokens across 21 files; off-brand blue primary buttons on auth/PIN screens now use the accent | — |
 | ~~Focus ring~~ | **Done.** `--shadow-focus` (bg gap + 2px accent ring, 4.7–5.0:1 light / 7.5:1 dark), unlayered so `shadow-*` can't hide it; 3 per-component `focus:ring` overrides removed; focus no longer lightens borders | — |
 | ~~WhatsApp share buttons~~ | **Done.** `--color-whatsapp` / `-hover` / `-ink`: dark text `#111B21` on brand green `#25D366` (8.8:1, 7.1:1 on hover), same in both themes; replaces `hover:opacity-90`, which faded the text | — |
 | ~~Input / chip outlines~~ | **Done.** `--color-border-control` on inputs, selects, outline buttons, chips, toggles and the switch track; input focus is `accent`. Also removed a self-referencing `--color-border` alias that had made every `var(--color-border)` invalid in light mode | — |
@@ -739,10 +740,10 @@ revamped, not all at once.
 | ~~`.toast-success` utility~~ | **Done.** Sonner `Toaster` (tokens, bottom-centre, 4s); Logging and Summary sheets close and toast; incident confirmation renamed `.success-panel` and stays in-sheet | — |
 | Sheets | **Done.** `LoggingSheet`, `SummarySheet`, `IncidentSheet` and `EditRecipientSheet` all use the shared `BottomSheet` (Radix Dialog) | Build new sheets on `BottomSheet`. Sheets with input set `preventDismiss`; the incident sheet also asks "Buang laporan?" |
 | ~~Radii~~ | **Done.** `--radius-sm/md/lg/xl` (6/10/14/20px, `2xl` 24px) replace Tailwind's defaults so `rounded-*` follows §5; 30 controls moved `rounded-lg` → `rounded-md`; shared styles use the tokens | — |
-| Brand v2 colours | `globals.css` still holds teal + kunyit | §13 values, light and dark; the hero band goes, `--color-hero` becomes `bg` |
-| Fonts | Geist via `next/font/google` | Plus Jakarta Sans (headings) + Inter (body). Dependency approved 2026-11-27 |
-| Icons | `phosphor-react` | `lucide-react` (§9). Swap approved 2026-11-27 |
-| Radii and buttons | `--radius-md` 10px, buttons `rounded-md` | §5 radii; buttons `rounded-full` |
+| ~~Brand v2 colours~~ | **Done.** §13 values, light and dark, plus sage, lavender and the contributor palette; `--color-hero` / `--color-on-hero` alias `bg` / `text` | Remove the leftover hero markup when Hari Ini and `AuthShell` are redesigned |
+| ~~Fonts~~ | **Done.** Plus Jakarta Sans (`--font-heading`, applied to `h1`–`h4`) + Inter (`--font-sans`) via `app/fonts.ts` | — |
+| ~~Icons~~ | **Done.** `lucide-react` 1.73.0 with the §9 mapping, default 2px stroke (1.75 where Phosphor was thin); no filled icons. WhatsApp keeps its brand glyph (`components/ui/WhatsAppIcon.tsx`), as Lucide ships no brand logos | — |
+| ~~Radii and buttons~~ | **Done.** §5 radii and shadows; `.btn-base` and bespoke action buttons are `rounded-full` | Chips, option rows, segments and the PIN pad keep their radii until their page redesigns |
 | Quick-log tiles | White tiles with a category circle and a kunyit time pill | Pastel category tiles (§8.3) |
 | Sign-in screens (`AuthShell`) | Teal hero | Redesign in brand v2 (page 10) |
 

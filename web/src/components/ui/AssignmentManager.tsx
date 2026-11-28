@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Users, UserPlus, X } from "phosphor-react";
+import { UsersRound, UserRoundPlus, X } from "lucide-react";
 import { assignmentApi, APIError, type AssignedCaregiver, type Member } from "@/lib/api-client";
 
 interface AssignmentManagerProps {
@@ -84,7 +84,7 @@ export function AssignmentManager({
         id="assignments-heading"
         className="flex items-center gap-2 text-lg font-semibold text-[var(--color-text)]"
       >
-        <Users size={20} weight="fill" aria-hidden="true" />
+        <UsersRound size={20} aria-hidden="true" />
         {t("title")}
       </h3>
 
@@ -115,7 +115,7 @@ export function AssignmentManager({
                   aria-label={t("revokeAria", { name: displayName(c) })}
                   className="btn-base btn-secondary btn-icon touch-target shrink-0"
                 >
-                  <X size={18} weight="bold" aria-hidden="true" />
+                  <X size={18} aria-hidden="true" />
                 </button>
               )}
             </li>
@@ -149,7 +149,7 @@ export function AssignmentManager({
                 disabled={pending || !pickerId}
                 className="btn-base btn-primary touch-target shrink-0 px-4"
               >
-                <UserPlus size={20} weight="bold" aria-hidden="true" />
+                <UserRoundPlus size={20} aria-hidden="true" />
                 <span className="hidden sm:inline">{t("assign")}</span>
               </button>
             </div>

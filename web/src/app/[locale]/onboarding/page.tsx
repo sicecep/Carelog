@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardContent } from "@/components/ui/Card";
 import { CareTypeChip } from "@/components/ui/Chip";
-import { ArrowLeft, CheckCircle, User } from "phosphor-react";
+import { ArrowLeft, CircleCheck, UserRound } from "lucide-react";
 import {
   CARE_TYPES,
   DEFAULT_MODULES_FOR_CARE_TYPE,
@@ -174,7 +174,7 @@ export default function OnboardingPage() {
             {step === 1 && (
               <div className="text-center space-y-6">
                 <div className="mx-auto w-16 h-16 rounded-2xl bg-[var(--color-accent-soft)] flex items-center justify-center">
-                  <User size={32} weight="fill" className="text-[var(--color-accent)]" />
+                  <UserRound size={32} className="text-[var(--color-accent)]" />
                 </div>
                 <div>
                   <h1 className="text-3xl font-semibold text-[var(--color-text)]">{t("welcome")}</h1>
@@ -191,7 +191,7 @@ export default function OnboardingPage() {
               <div className="space-y-6">
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="icon" onClick={exitStep2} aria-label={t("back")}>
-                    <ArrowLeft size={20} weight="thin" />
+                    <ArrowLeft size={20} strokeWidth={1.75} />
                   </Button>
                   <h2 className="text-2xl font-semibold text-[var(--color-text)] flex-1">{t("createProfile")}</h2>
                 </div>
@@ -254,7 +254,7 @@ export default function OnboardingPage() {
               <div className="space-y-6">
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="icon" onClick={() => setStep(2)} aria-label={t("back")}>
-                    <ArrowLeft size={20} weight="thin" />
+                    <ArrowLeft size={20} strokeWidth={1.75} />
                   </Button>
                   <h2 className="text-2xl font-semibold text-[var(--color-text)] flex-1">{t("customizeModules")}</h2>
                 </div>
@@ -280,7 +280,7 @@ export default function OnboardingPage() {
                     disabled={!canSubmitStep3 || submitting || workspaceLoading || !workspace}
                     onClick={handleSubmit}
                   >
-                    <CheckCircle size={18} weight="fill" className="mr-2" />
+                    <CircleCheck size={18} className="mr-2" />
                     {t("createProfileSubmit")}
                   </Button>
                 </div>

@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatShortDate } from "@/lib/format-time";
-import { LockSimple } from "phosphor-react";
+import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Member, memberApi, APIError } from "@/lib/api-client";
 
@@ -206,7 +206,7 @@ export function CareTeamList({
                       )}
                       {m.pin_locked && (
                         <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--color-warning-soft)] px-2 py-0.5 text-xs font-medium text-[var(--color-warning-ink)]">
-                          <LockSimple size={14} weight="bold" aria-hidden="true" />
+                          <Lock size={14} aria-hidden="true" />
                           {t("locked")}
                         </p>
                       )}

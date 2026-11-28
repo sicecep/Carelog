@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Toaster as SonnerToaster } from "sonner";
-import { CheckCircle } from "phosphor-react";
+import { CircleCheck } from "lucide-react";
 
 /**
  * App-wide toast region (DESIGN.md §8.7). Mounted once in the locale layout;
@@ -29,7 +29,7 @@ export function Toaster() {
       // border = 81px. 72px (sized for the 57px bottom nav) left the toast's
       // bottom edge 9px under that bar — measured in the running app.
       mobileOffset={{ bottom: "calc(96px + env(safe-area-inset-bottom))", left: "16px", right: "16px" }}
-      icons={{ success: <CheckCircle size={20} weight="fill" aria-hidden="true" /> }}
+      icons={{ success: <CircleCheck size={20} aria-hidden="true" /> }}
       toastOptions={{
         unstyled: true,
         classNames: {

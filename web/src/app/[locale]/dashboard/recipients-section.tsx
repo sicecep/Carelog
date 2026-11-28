@@ -1,12 +1,13 @@
 "use client";
 
-// Client component only because phosphor-react icons read from IconContext via
-// useContext, which Server Components can't call. There is no data fetching and
-// no state here — recipients arrive as props from the server page.
+// Client component: written when the icon library (phosphor-react) needed React
+// context. Lucide icons ship their own "use client" boundary, so this could now
+// be a Server Component; that move is left to the page's redesign. There is no
+// data fetching and no state here — recipients arrive as props from the server page.
 
 import Link from "next/link";
 import { useTranslations, useLocale } from "next-intl";
-import { Baby, User, Users, Heart, UsersThree, Plus } from "phosphor-react";
+import { Baby, UserRound, UsersRound, Heart, Plus } from "lucide-react";
 import { RecipientArchiveActions } from "./RecipientArchiveActions";
 import { CARE_TYPES, MODULES, type CareType, type Module } from "@/lib/constants.generated";
 import type { Recipient } from "@/lib/api-client";
@@ -14,8 +15,8 @@ import type { Recipient } from "@/lib/api-client";
 // Same care-type -> icon mapping as the onboarding chip (components/ui/Chip.tsx).
 const careTypeIcons = {
   infant: Baby,
-  child: User,
-  elderly: Users,
+  child: UserRound,
+  elderly: UsersRound,
   patient: Heart,
 };
 
@@ -69,7 +70,7 @@ function RecipientCard({ recipient }: { recipient: Recipient }) {
 
           {careType && CareIcon && (
             <p className="mt-1 flex items-center gap-1.5 text-base text-[var(--color-text-muted)]">
-              <CareIcon size={18} weight="thin" aria-hidden="true" />
+              <CareIcon size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>{tRecipients(`careTypes.${careType}`)}</span>
             </p>
           )}
@@ -113,14 +114,14 @@ export function EmptyState() {
         aria-hidden="true"
         className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[var(--color-accent-soft)]"
       >
-        <UsersThree size={40} weight="thin" className="text-[var(--color-accent)]" />
+        <UsersRound size={40} strokeWidth={1.75} className="text-[var(--color-accent)]" />
       </span>
 
       <h3 className="text-xl font-medium text-[var(--color-text)]">{t("emptyTitle")}</h3>
       <p className="mt-2 max-w-sm text-base text-[var(--color-text-muted)]">{t("emptyBody")}</p>
 
       <Link href={`/${locale}/onboarding`} className="btn-base btn-primary touch-target mt-6">
-        <Plus size={20} weight="bold" aria-hidden="true" />
+        <Plus size={20} aria-hidden="true" />
         <span>{t("emptyCta")}</span>
       </Link>
     </div>

@@ -1,16 +1,21 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// DESIGN.md §3: Plus Jakarta Sans for headings, Inter for everything else.
+// Both are variable fonts, so one file each covers the 400–700 weights.
+// globals.css maps these variables to --font-heading / --font-sans.
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 // Classes shared by every document shell that renders <html>: the [locale]
 // root layout and the top-level not-found page.
-export const htmlClassName = `${geistSans.variable} ${geistMono.variable} h-full antialiased`;
+export const htmlClassName = `${inter.variable} ${plusJakartaSans.variable} h-full antialiased`;
 export const bodyClassName = "min-h-full flex flex-col";

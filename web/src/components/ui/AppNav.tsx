@@ -3,12 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import {
-  SquaresFour,
-  UsersThree,
-  UserCircleGear,
-  UserCircle,
-} from "phosphor-react";
+import { House, UsersRound, UserRound, CircleUserRound } from "lucide-react";
 
 interface AppNavProps {
   locale: string;
@@ -24,12 +19,12 @@ export function AppNav({ locale }: AppNavProps) {
   const pathname = usePathname();
 
   const tabs = [
-    { href: `/${locale}/dashboard`, label: t("dashboard"), Icon: SquaresFour },
-    { href: `/${locale}/recipients`, label: t("recipients"), Icon: UserCircleGear },
-    { href: `/${locale}/careteam`, label: t("careteam"), Icon: UsersThree },
+    { href: `/${locale}/dashboard`, label: t("dashboard"), Icon: House },
+    { href: `/${locale}/recipients`, label: t("recipients"), Icon: UserRound },
+    { href: `/${locale}/careteam`, label: t("careteam"), Icon: UsersRound },
     // "Akun": the person's own account (sign out, password, reminders),
     // plus workspace settings for owners. The route stays /settings.
-    { href: `/${locale}/settings`, label: t("account"), Icon: UserCircle },
+    { href: `/${locale}/settings`, label: t("account"), Icon: CircleUserRound },
   ];
 
   const isActive = (href: string) => pathname === href;
@@ -50,7 +45,7 @@ export function AppNav({ locale }: AppNavProps) {
                     : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                 }`}
               >
-                <Icon size={18} weight={isActive(href) ? "fill" : "regular"} aria-hidden="true" />
+                <Icon size={18} aria-hidden="true" />
                 <span>{label}</span>
               </Link>
             </li>
@@ -83,7 +78,7 @@ export function AppNav({ locale }: AppNavProps) {
                     isActive(href) ? "bg-[var(--color-accent-soft)]" : ""
                   }`}
                 >
-                  <Icon size={24} weight={isActive(href) ? "fill" : "regular"} aria-hidden="true" />
+                  <Icon size={24} aria-hidden="true" />
                 </span>
                 {/* 16px floor (DESIGN.md §3); long labels wrap, never truncate. */}
                 <span className="text-center text-base leading-tight">{label}</span>
