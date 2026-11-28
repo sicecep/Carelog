@@ -4,24 +4,14 @@
    storage URLs (per-deployment host); next/image would require every
    deployment to preconfigure remotePatterns for no optimization win. */
 
-// Client component for the same reason as dashboard/recipients-section.tsx:
-// phosphor-react icons read IconContext via useContext, which Server
-// Components can't call. All data arrives as props from the server page.
+// Client component; see the note in dashboard/recipients-section.tsx. All
+// data arrives as props from the server page.
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  Baby,
-  User,
-  Users,
-  Heart,
-  WarningCircle,
-  WhatsappLogo,
-  CheckCircle,
-  ClipboardText,
-  PencilSimple,
-} from "phosphor-react";
+import { Baby, UserRound, UsersRound, Heart, CircleAlert, CircleCheck, ClipboardList, Pencil } from "lucide-react";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { CARE_TYPES, GENDERS, MODULES, RECIPIENT_MEASUREMENTS, VITAL_SPECS, type CareType, type Gender, type Module } from "@/lib/constants.generated";
 import { APIError, incidentApi, type Incident, type Recipient, type ReportEntry } from "@/lib/api-client";
 import { buildWhatsAppShareUrl } from "@/components/ui/IncidentSheet";
@@ -47,8 +37,8 @@ function formatVitalMeasurement(subcategory: string, values: Record<string, numb
 
 const careTypeIcons = {
   infant: Baby,
-  child: User,
-  elderly: Users,
+  child: UserRound,
+  elderly: UsersRound,
   patient: Heart,
 };
 
@@ -138,7 +128,7 @@ export function DetailHeader({ recipient, today, editWorkspaceId }: DetailHeader
           <h1 className="truncate text-2xl font-medium text-[var(--color-text)]">{name}</h1>
           {careType && CareIcon && (
             <p className="mt-1 flex items-center gap-1.5 text-base text-[var(--color-text-muted)]">
-              <CareIcon size={20} weight="thin" aria-hidden="true" />
+              <CareIcon size={20} strokeWidth={1.75} aria-hidden="true" />
               <span>{tRecipients(`careTypes.${careType}`)}</span>
             </p>
           )}
@@ -168,7 +158,7 @@ export function DetailHeader({ recipient, today, editWorkspaceId }: DetailHeader
           onClick={() => setEditOpen(true)}
           className="btn-base btn-secondary touch-target mt-4 gap-1.5 px-3 text-sm"
         >
-          <PencilSimple size={18} weight="bold" aria-hidden="true" />
+          <Pencil size={18} aria-hidden="true" />
           <span>{tRecipients("editOpen")}</span>
         </button>
       )}
@@ -236,7 +226,7 @@ function AckButton({
   if (incident.acknowledged_at) {
     return (
       <div className="mt-3 flex items-start gap-2 rounded-lg bg-[var(--color-accent-soft)] px-3 py-2 text-sm text-[var(--color-accent-ink)]">
-        <CheckCircle size={18} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0" />
+        <CircleCheck size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
         <div>
           <p className="font-medium">{t("acknowledged")}</p>
           {incident.ack_comment && <p className="mt-0.5">{incident.ack_comment}</p>}
@@ -250,9 +240,9 @@ function AckButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[var(--color-border-control)] px-4 py-2 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
+        className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--color-border-control)] px-4 py-2 text-sm font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
       >
-        <CheckCircle size={20} weight="regular" aria-hidden="true" />
+        <CircleCheck size={20} aria-hidden="true" />
         <span>{t("acknowledge")}</span>
       </button>
     );
@@ -319,9 +309,8 @@ export function IncidentList({
         const urgent = incident.severity === "high" || incident.severity === "emergency";
         return (
           <li key={incident.id} className="card flex items-start gap-3">
-            <WarningCircle
+            <CircleAlert
               size={24}
-              weight="fill"
               aria-hidden="true"
               className={severityIconStyles[incident.severity]}
             />
@@ -375,9 +364,9 @@ export function IncidentList({
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[var(--color-whatsapp)] px-4 py-2 text-sm font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
+                  className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-whatsapp)] px-4 py-2 text-sm font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
                 >
-                  <WhatsappLogo size={20} weight="fill" aria-hidden="true" />
+                  <WhatsAppIcon size={20} aria-hidden="true" />
                   <span>{tSheet("shareWhatsApp")}</span>
                 </a>
               )}
@@ -516,7 +505,7 @@ export function DaySummaryTrigger({
         onClick={() => setOpen(true)}
         className="btn-base btn-ghost touch-target text-sm font-semibold"
       >
-        <ClipboardText size={18} weight="bold" aria-hidden="true" />
+        <ClipboardList size={18} aria-hidden="true" />
         <span className="ml-1">{t("summaryTrigger")}</span>
       </button>
       <SummarySheet

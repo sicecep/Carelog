@@ -1,10 +1,7 @@
 "use client";
 
-// Client leaf: phosphor-react icons use React context, which a Server
-// Component (AppHeader) can't render.
-
 import Link from "next/link";
-import { ArrowLeft } from "phosphor-react";
+import { ArrowLeft } from "lucide-react";
 
 /** Back control for detail pages: a 56px labelled arrow on phones, a text
  *  link on desktop. */

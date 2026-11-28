@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { WhatsappLogo, UserPlus, X } from "phosphor-react";
+import { UserRoundPlus, X } from "lucide-react";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { invitationApi, APIError } from "@/lib/api-client";
 
 interface InviteCaregiverProps {
@@ -138,7 +139,7 @@ export function InviteCaregiver({ workspaceId }: InviteCaregiverProps) {
         onClick={() => setOpen(true)}
         className="btn-base btn-secondary touch-target inline-flex items-center gap-2"
       >
-        <UserPlus size={20} weight="bold" aria-hidden="true" />
+        <UserRoundPlus size={20} aria-hidden="true" />
         <span>{t("inviteButton")}</span>
       </button>
     );
@@ -166,7 +167,7 @@ export function InviteCaregiver({ workspaceId }: InviteCaregiverProps) {
             onClick={handleClose}
             className="btn-base btn-ghost btn-icon touch-target"
           >
-            <X size={20} weight="bold" aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -177,9 +178,9 @@ export function InviteCaregiver({ workspaceId }: InviteCaregiverProps) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex min-h-[56px] items-center justify-center gap-2 rounded-md bg-[var(--color-whatsapp)] px-4 py-3 text-base font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
+              className="flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-[var(--color-whatsapp)] px-4 py-3 text-base font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
             >
-              <WhatsappLogo size={22} weight="fill" aria-hidden="true" />
+              <WhatsAppIcon size={22} aria-hidden="true" />
               <span>{t("sendWhatsApp")}</span>
             </a>
             <p className="text-xs text-[var(--color-text-muted)]">{t("expiryHint")}</p>

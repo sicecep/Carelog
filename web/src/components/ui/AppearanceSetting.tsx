@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { CheckCircle, DeviceMobile, Sun } from "phosphor-react";
+import { CircleCheck, Smartphone, Sun } from "lucide-react";
 import { applyAppearance, type Appearance } from "@/lib/appearance";
 
 /**
@@ -18,7 +18,7 @@ export function AppearanceSetting({ initial }: { initial: Appearance }) {
   const [value, setValue] = useState<Appearance>(initial);
 
   const options: { id: Appearance; label: string; hint: string; Icon: typeof Sun }[] = [
-    { id: "system", label: t("appearanceSystem"), hint: t("appearanceSystemHint"), Icon: DeviceMobile },
+    { id: "system", label: t("appearanceSystem"), hint: t("appearanceSystemHint"), Icon: Smartphone },
     { id: "light", label: t("appearanceLight"), hint: t("appearanceLightHint"), Icon: Sun },
   ];
 
@@ -56,7 +56,6 @@ export function AppearanceSetting({ initial }: { initial: Appearance }) {
               />
               <Icon
                 size={26}
-                weight={on ? "fill" : "regular"}
                 aria-hidden="true"
                 className={on ? "shrink-0 text-[var(--color-accent-ink)]" : "shrink-0 text-[var(--color-text-muted)]"}
               />
@@ -71,7 +70,7 @@ export function AppearanceSetting({ initial }: { initial: Appearance }) {
                 <span className="block text-sm text-[var(--color-text-muted)]">{hint}</span>
               </span>
               {on && (
-                <CheckCircle size={24} weight="fill" aria-hidden="true" className="shrink-0 text-[var(--color-accent)]" />
+                <CircleCheck size={24} aria-hidden="true" className="shrink-0 text-[var(--color-accent)]" />
               )}
             </label>
           );

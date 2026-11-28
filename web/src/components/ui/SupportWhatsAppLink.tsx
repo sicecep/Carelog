@@ -1,6 +1,6 @@
 "use client";
 
-import { WhatsappLogo } from "phosphor-react";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 
 interface SupportWhatsAppLinkProps {
   /** Digits-only WhatsApp number of the platform owner (SUPPORT_WHATSAPP). */
@@ -23,9 +23,9 @@ export function SupportWhatsAppLink({ phone, message, label }: SupportWhatsAppLi
       href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="btn-base touch-target flex w-full items-center justify-center gap-2 rounded-md bg-[var(--color-whatsapp)] font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
+      className="btn-base touch-target flex w-full items-center justify-center gap-2 rounded-full bg-[var(--color-whatsapp)] font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
     >
-      <WhatsappLogo size={22} weight="fill" aria-hidden="true" />
+      <WhatsAppIcon size={22} aria-hidden="true" />
       {label}
     </a>
   );

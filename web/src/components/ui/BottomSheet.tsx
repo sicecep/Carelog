@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "phosphor-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface BottomSheetProps {
@@ -88,7 +88,7 @@ export function BottomSheet({
               aria-label={closeLabel}
               className="btn-base btn-ghost btn-icon touch-target shrink-0"
             >
-              <X size={20} weight="bold" aria-hidden="true" />
+              <X size={20} aria-hidden="true" />
             </Dialog.Close>
           </div>
           {children}

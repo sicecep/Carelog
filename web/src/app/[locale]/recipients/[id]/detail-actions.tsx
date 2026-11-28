@@ -5,7 +5,7 @@
 // shared with the home screen's quick-log tiles.
 
 import { useTranslations } from "next-intl";
-import { Plus, WarningOctagon } from "phosphor-react";
+import { Plus, OctagonAlert } from "lucide-react";
 import type { Module } from "@/lib/constants.generated";
 import { LogFlow } from "@/components/ui/LogFlow";
 
@@ -43,7 +43,7 @@ export function DetailActions({ recipientId, workspaceId, modules, shiftPrompt }
                 data-testid="open-logging"
                 className="btn-base btn-primary touch-target flex-[2] text-base"
               >
-                <Plus size={22} weight="bold" />
+                <Plus size={22} />
                 <span className="ml-1">{t("open")}</span>
               </button>
               <button
@@ -52,7 +52,7 @@ export function DetailActions({ recipientId, workspaceId, modules, shiftPrompt }
                 data-testid="open-incident"
                 className="btn-base btn-danger touch-target flex-[1] text-base"
               >
-                <WarningOctagon size={22} weight="bold" />
+                <OctagonAlert size={22} />
                 <span className="ml-1">{tIncidents("report")}</span>
               </button>
             </div>

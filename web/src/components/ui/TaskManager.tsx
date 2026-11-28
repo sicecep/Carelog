@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { CheckSquare, Plus, Trash, PencilSimple } from "phosphor-react";
+import { SquareCheck, Plus, Trash2, Pencil } from "lucide-react";
 import { TASK_STATUSES, type TaskStatus } from "@/lib/constants.generated";
 import {
   taskApi,
@@ -173,7 +173,7 @@ export function TaskManager({
           id="tasks-heading"
           className="flex items-center gap-2 text-lg font-semibold text-[var(--color-text)]"
         >
-          <CheckSquare size={20} weight="fill" aria-hidden="true" />
+          <SquareCheck size={20} aria-hidden="true" />
           {t("recipientTitle")}
         </h3>
         {canManage && !showForm && (
@@ -182,7 +182,7 @@ export function TaskManager({
             onClick={openCreate}
             className="btn-base btn-primary touch-target shrink-0 px-4"
           >
-            <Plus size={20} weight="bold" aria-hidden="true" />
+            <Plus size={20} aria-hidden="true" />
             <span className="hidden sm:inline">{t("add")}</span>
           </button>
         )}
@@ -349,7 +349,7 @@ export function TaskManager({
                         aria-label={t("editTitle")}
                         className="btn-base btn-secondary btn-icon touch-target"
                       >
-                        <PencilSimple size={18} weight="bold" aria-hidden="true" />
+                        <Pencil size={18} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -358,7 +358,7 @@ export function TaskManager({
                         aria-label={t("deleteAria", { title: task.title })}
                         className="btn-base btn-danger btn-icon touch-target"
                       >
-                        <Trash size={18} weight="bold" aria-hidden="true" />
+                        <Trash2 size={18} aria-hidden="true" />
                       </button>
                     </div>
                   )}

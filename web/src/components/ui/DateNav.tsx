@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CaretLeft, CaretRight } from "phosphor-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 /**
  * Date navigation for the recipient timeline (RPT-003 / OWN-009).
@@ -71,16 +71,16 @@ export function DateNav({
           data-testid="date-prev-disabled"
           className="touch-target inline-flex shrink-0 cursor-not-allowed items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-text-muted)] opacity-50"
         >
-          <CaretLeft size={24} weight="bold" aria-hidden="true" />
+          <ChevronLeft size={24} aria-hidden="true" />
         </span>
       ) : (
         <Link
           href={hrefFor(prev)}
           aria-label={t("prevDay")}
           data-testid="date-prev"
-          className="touch-target inline-flex shrink-0 items-center justify-center rounded-md border border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
+          className="touch-target inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
         >
-          <CaretLeft size={24} weight="bold" aria-hidden="true" />
+          <ChevronLeft size={24} aria-hidden="true" />
         </Link>
       )}
 
@@ -107,7 +107,7 @@ export function DateNav({
           <Link
             href={hrefFor(today)}
             data-testid="date-today"
-            className="touch-target inline-flex shrink-0 items-center rounded-md border border-[var(--color-border-control)] px-3 text-base text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
+            className="touch-target inline-flex shrink-0 items-center rounded-full border border-[var(--color-border-control)] px-3 text-base text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
           >
             {t("today")}
           </Link>
@@ -122,16 +122,16 @@ export function DateNav({
           data-testid="date-next-disabled"
           className="touch-target inline-flex shrink-0 cursor-not-allowed items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-text-muted)] opacity-50"
         >
-          <CaretRight size={24} weight="bold" aria-hidden="true" />
+          <ChevronRight size={24} aria-hidden="true" />
         </span>
       ) : (
         <Link
           href={hrefFor(next)}
           aria-label={t("nextDay")}
           data-testid="date-next"
-          className="touch-target inline-flex shrink-0 items-center justify-center rounded-md border border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
+          className="touch-target inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
         >
-          <CaretRight size={24} weight="bold" aria-hidden="true" />
+          <ChevronRight size={24} aria-hidden="true" />
         </Link>
       )}
     </nav>

@@ -1,12 +1,12 @@
 "use client";
 
 // Client pieces of the "Hari Ini" home screen. Client only because the sheets
-// hold open/close state and phosphor icons read React context; all data
+// hold open/close state; all data
 // arrives as props from the server page.
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { WarningOctagon, CaretRight, Warning } from "phosphor-react";
+import { OctagonAlert, ChevronRight, TriangleAlert } from "lucide-react";
 import type { LogCategory, Module } from "@/lib/constants.generated";
 import { CATEGORY_ORDER, CategoryIcon } from "@/components/ui/CategoryIcon";
 import { LogFlow } from "@/components/ui/LogFlow";
@@ -98,7 +98,7 @@ export function QuickLog({
             data-testid="home-open-incident"
             className="btn-base touch-target mt-4 w-full bg-[var(--color-surface)] text-base text-[var(--color-error-ink)] ring-2 ring-[var(--color-error)] ring-inset hover:bg-[var(--color-error-soft)]"
           >
-            <WarningOctagon size={22} aria-hidden="true" />
+            <OctagonAlert size={22} aria-hidden="true" />
             <span>{tIncidents("report")}</span>
           </button>
         </section>
@@ -150,7 +150,7 @@ export function RecipientTodayCard({ summary }: { summary: RecipientTodaySummary
         <h3 className="min-w-0 flex-1 text-lg font-semibold wrap-anywhere text-[var(--color-text)]">
           {summary.name}
         </h3>
-        <CaretRight size={22} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
+        <ChevronRight size={22} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-2">
         {stats.map((s) => (
@@ -171,7 +171,7 @@ export function RecipientTodayCard({ summary }: { summary: RecipientTodaySummary
                 : "bg-[var(--color-sev-high-soft)] text-[var(--color-sev-high-ink)]"
           }`}
         >
-          <Warning size={20} weight="fill" aria-hidden="true" className="shrink-0" />
+          <TriangleAlert size={20} aria-hidden="true" className="shrink-0" />
           <span>
             {t("incidentAlert", {
               count: summary.incidentCount,

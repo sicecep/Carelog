@@ -2,19 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  Info,
-  Warning,
-  WarningCircle,
-  WarningOctagon,
-  WhatsappLogo,
-  ArrowFatLinesDown,
-  HeartBreak,
-  FirstAidKit,
-  Brain,
-  HouseLine,
-  DotsThree,
-} from "phosphor-react";
+import { Info, TriangleAlert, CircleAlert, OctagonAlert, PersonStanding, Bandage, BriefcaseMedical, Brain, House, Ellipsis } from "lucide-react";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { cn } from "@/lib/utils";
 import {
   APIError,
@@ -74,7 +63,7 @@ async function notifyUrgent(title: string, body: string) {
 // Only the ring pulses; the tile itself stays still so the label is readable.
 const SEVERITY_TILES: {
   id: IncidentSeverity;
-  icon: typeof Warning;
+  icon: typeof TriangleAlert;
   labelKey: string;
   descKey: string;
   cls: string;
@@ -88,21 +77,21 @@ const SEVERITY_TILES: {
   },
   {
     id: "medium",
-    icon: Warning,
+    icon: TriangleAlert,
     labelKey: "severity.medium.label",
     descKey: "severity.medium.desc",
     cls: "border-sev-medium bg-sev-medium-soft text-sev-medium-ink",
   },
   {
     id: "high",
-    icon: WarningCircle,
+    icon: CircleAlert,
     labelKey: "severity.high.label",
     descKey: "severity.high.desc",
     cls: "border-sev-high bg-sev-high-soft text-sev-high-ink",
   },
   {
     id: "emergency",
-    icon: WarningOctagon,
+    icon: OctagonAlert,
     labelKey: "severity.emergency.label",
     descKey: "severity.emergency.desc",
     cls: "sev-emergency-ring border-sev-emergency bg-sev-emergency text-white hover:bg-sev-emergency-hover",
@@ -113,13 +102,13 @@ const SEVERITY_TILES: {
 // neutral chip, which read as unstyled and made the six options hard to scan
 // at a glance mid-incident — an icon gives each option a distinct shape
 // before the label is even read.
-const INCIDENT_TYPES: { id: IncidentType; icon: typeof Warning }[] = [
-  { id: "fall", icon: ArrowFatLinesDown },
-  { id: "injury", icon: HeartBreak },
-  { id: "medical", icon: FirstAidKit },
+const INCIDENT_TYPES: { id: IncidentType; icon: typeof TriangleAlert }[] = [
+  { id: "fall", icon: PersonStanding },
+  { id: "injury", icon: Bandage },
+  { id: "medical", icon: BriefcaseMedical },
   { id: "behavioral", icon: Brain },
-  { id: "environmental", icon: HouseLine },
-  { id: "other", icon: DotsThree },
+  { id: "environmental", icon: House },
+  { id: "other", icon: Ellipsis },
 ];
 
 const DESCRIPTION_MIN = 20;
@@ -319,7 +308,7 @@ export function IncidentSheet({
                   cls
                 )}
               >
-                <Icon size={28} weight="fill" aria-hidden="true" />
+                <Icon size={28} aria-hidden="true" />
                 <div className="flex flex-col">
                   <span className="text-base font-semibold">{t(labelKey)}</span>
                   <span className="text-sm opacity-80">{t(descKey)}</span>
@@ -347,7 +336,7 @@ export function IncidentSheet({
                     tile.cls
                   )}
                 >
-                  <tile.icon size={16} weight="fill" aria-hidden="true" />
+                  <tile.icon size={16} aria-hidden="true" />
                   {t(`severity.${severity}.label`)}
                 </span>
                 <button
@@ -388,7 +377,6 @@ export function IncidentSheet({
                   >
                     <Icon
                       size={20}
-                      weight={selected ? "fill" : "regular"}
                       className={selected ? "text-[var(--color-accent)]" : "text-[var(--color-text-muted)]"}
                       aria-hidden="true"
                     />
@@ -506,9 +494,9 @@ export function IncidentSheet({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-base touch-target flex w-full items-center justify-center gap-2 rounded-md bg-[var(--color-whatsapp)] text-base font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
+                className="btn-base touch-target flex w-full items-center justify-center gap-2 rounded-full bg-[var(--color-whatsapp)] text-base font-semibold text-[var(--color-whatsapp-ink)] hover:bg-[var(--color-whatsapp-hover)]"
               >
-                <WhatsappLogo size={24} weight="fill" aria-hidden="true" />
+                <WhatsAppIcon size={24} aria-hidden="true" />
                 <span>{t("shareWhatsApp")}</span>
               </a>
               <button

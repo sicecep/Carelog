@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Copy, Check } from "phosphor-react";
+import { Copy, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AdminUser, adminApi, APIError } from "@/lib/api-client";
 

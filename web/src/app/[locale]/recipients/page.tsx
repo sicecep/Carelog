@@ -112,8 +112,6 @@ export default async function RecipientsPage({ params }: RecipientsPageProps) {
               aria-label={t("addRecipientAria")}
               className="btn-base btn-primary touch-target flex items-center gap-2 px-4 text-sm"
             >
-              {/* Text "+" rather than a phosphor icon: this is a server
-                  component, and phosphor icons read IconContext (client-only). */}
               <span aria-hidden="true" className="text-base leading-none">+</span>
               <span>{dashboard("addRecipient")}</span>
             </Link>

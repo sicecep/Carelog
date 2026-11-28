@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { CheckSquare } from "phosphor-react";
+import { SquareCheck } from "lucide-react";
 import { TASK_STATUSES, type TaskStatus } from "@/lib/constants.generated";
 import { taskApi, APIError, type Task } from "@/lib/api-client";
 
@@ -80,7 +80,7 @@ export function HomeTasks({ workspaceId, locale, tasks, isOwner }: HomeTasksProp
         id="home-tasks-heading"
         className="flex items-center gap-2 text-lg font-semibold text-[var(--color-text)]"
       >
-        <CheckSquare size={20} weight="fill" aria-hidden="true" />
+        <SquareCheck size={20} aria-hidden="true" />
         {isOwner ? t("homeOwnerTitle") : t("homeTitle")}
       </h2>
 

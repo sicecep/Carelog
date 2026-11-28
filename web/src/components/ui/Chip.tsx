@@ -2,7 +2,7 @@
 
 import { forwardRef, ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
-import { Baby, User, Users, Heart, CheckCircle } from "phosphor-react";
+import { Baby, UserRound, UsersRound, Heart, CircleCheck } from "lucide-react";
 
 type CareTypeId = "infant" | "child" | "elderly" | "patient";
 
@@ -17,8 +17,8 @@ export interface CareTypeChipProps
 
 const icons = {
   infant: Baby,
-  child: User,
-  elderly: Users,
+  child: UserRound,
+  elderly: UsersRound,
   patient: Heart,
 };
 
@@ -44,7 +44,7 @@ export const CareTypeChip = forwardRef<HTMLButtonElement, CareTypeChipProps>(
           "w-12 h-12 rounded-full flex items-center justify-center mb-1 transition-colors",
           selected ? "bg-[var(--color-accent)] text-[var(--color-text-inverse)]" : "bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
         )}>
-          <Icon size={28} weight={selected ? "fill" : "regular"} />
+          <Icon size={28} />
         </div>
         <span className={cn(
           "text-base font-semibold",
@@ -55,7 +55,7 @@ export const CareTypeChip = forwardRef<HTMLButtonElement, CareTypeChipProps>(
         {selected && (
           <div className="absolute top-2 right-2">
             <div className="w-5 h-5 bg-[var(--color-accent)] rounded-full flex items-center justify-center shadow-sm">
-              <CheckCircle size={14} weight="fill" className="text-[var(--color-text-inverse)]" />
+              <CircleCheck size={14} className="text-[var(--color-text-inverse)]" />
             </div>
           </div>
         )}

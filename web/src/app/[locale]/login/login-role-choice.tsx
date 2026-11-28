@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { CaretRight, Heart, House, type Icon } from "phosphor-react";
+import { ChevronRight, HeartHandshake, House, type LucideIcon } from "lucide-react";
 import {
   type LoginRole,
   readLoginRole,
@@ -48,7 +48,7 @@ export function LoginRoleChoice({ supportWhatsApp, initialRole }: LoginRoleChoic
         <h2 className="mb-4 text-2xl font-semibold text-[var(--color-text)]">{t("whoAreYou")}</h2>
         <div className="space-y-3">
           <RoleCard
-            icon={Heart}
+            icon={HeartHandshake}
             tone="highlight"
             label={t("roleCaregiver")}
             hint={t("roleCaregiverHint")}
@@ -89,9 +89,9 @@ export function LoginRoleChoice({ supportWhatsApp, initialRole }: LoginRoleChoic
           }`}
         >
           {role === "caregiver" ? (
-            <Heart size={18} weight="fill" aria-hidden="true" />
+            <HeartHandshake size={18} aria-hidden="true" />
           ) : (
-            <House size={18} weight="fill" aria-hidden="true" />
+            <House size={18} aria-hidden="true" />
           )}
           {role === "caregiver" ? t("roleCaregiverShort") : t("roleOwnerShort")}
         </p>
@@ -130,7 +130,7 @@ export function LoginRoleChoice({ supportWhatsApp, initialRole }: LoginRoleChoic
 }
 
 interface RoleCardProps {
-  icon: Icon;
+  icon: LucideIcon;
   /** Caregiver = kunyit, owner = teal: the two doors read differently. */
   tone: "highlight" | "accent";
   label: string;
@@ -153,13 +153,13 @@ function RoleCard({ icon: IconComponent, tone, label, hint, onSelect }: RoleCard
             : "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
         }`}
       >
-        <IconComponent size={28} weight="fill" aria-hidden="true" />
+        <IconComponent size={28} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-lg font-semibold text-[var(--color-text)]">{label}</span>
         <span className="mt-0.5 block text-base text-[var(--color-text-muted)]">{hint}</span>
       </span>
-      <CaretRight size={22} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
+      <ChevronRight size={22} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
     </button>
   );
 }
