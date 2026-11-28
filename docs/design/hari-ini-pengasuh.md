@@ -112,8 +112,15 @@ tidak menambah catatan." Then "Catatan hari ini" with full attribution.
 
 ## 7. Decisions (2026-11-28, when building)
 
-- **Shift card removed** as in §6.1. It was the only check-in point, so caregivers cannot check in
-  until a new place for it is designed; existing shift history and Linimasa shift cards stay.
+- **Shift card removed** as in §6.1, then **replaced the same day by a shift row** (option B of three
+  mockups, approved 2026-11-28): directly under the recipient card, caregivers only. Off shift it
+  is the DESIGN.md §8.8 "belum bertugas" banner (`warning-soft`, clock icon, "Belum bertugas / Mulai
+  saat Anda mulai merawat", primary "Mulai shift"); on shift it is `success-soft` with "Bertugas
+  sejak {time}", the elapsed time and a secondary "Akhiri" that opens a sheet for the optional
+  handoff note (SFT-002/003). Rejected: a status pill in the header (A, too quiet for older
+  caregivers) and a fixed button above the bottom nav (C, a second loud forest button).
+- **No check-in nudge:** logging is never blocked or interrupted by the shift state (PRD SFT-001(4)
+  soft-block deliberately not rebuilt).
 - **"Urungkan" built:** the API reopens a done task as `todo` (an `in_progress` task comes back as
   `todo`).
 - **Owner name:** the owner's first name from their account ("Bersama Dewi & Rini"), owner first.
