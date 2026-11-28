@@ -434,6 +434,13 @@ export function TimelineList({
                       {tLogging(`subcategories.${entry.category}.${entry.subcategory}`)}
                     </span>
                   )}
+                  {/* DESIGN.md §8.4: a quick end-of-day fill, so parents read
+                      the count as a summary, not a real-time log. */}
+                  {entry.is_summary && (
+                    <span className="rounded-sm bg-[var(--color-info-soft)] px-2 py-0.5 text-sm font-medium text-[var(--color-info-ink)]">
+                      {t("summaryBadge")}
+                    </span>
+                  )}
                 </div>
                 {entry.value_text && (
                   <p className="mt-1 text-base text-[var(--color-text)]">{entry.value_text}</p>

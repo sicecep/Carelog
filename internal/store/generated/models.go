@@ -181,6 +181,7 @@ type ReportEntry struct {
 	PhotoUrls   []string           `json:"photo_urls"`
 	OccurredAt  pgtype.Timestamptz `json:"occurred_at"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	IsSummary   bool               `json:"is_summary"`
 }
 
 type Shift struct {

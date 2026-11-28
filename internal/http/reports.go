@@ -59,6 +59,9 @@ type EntryResponse struct {
 	PhotoUrls   []string    `json:"photo_urls"`
 	OccurredAt  string      `json:"occurred_at"`
 	CreatedAt   string      `json:"created_at"`
+	// IsSummary marks entries written by the day-end summary (CGR-007), so
+	// Hari Ini can show "Sudah diisi" and the timeline its "Ringkasan" badge.
+	IsSummary bool `json:"is_summary"`
 	// Contributor attribution (RPT-001). Always populated: on create it comes
 	// from the caller, on the timeline from the joined report. Emitting a zero
 	// UUID here would be indistinguishable from real data to a client.
@@ -85,6 +88,7 @@ func toEntryResponse(e store.ReportEntry, contributorID uuid.UUID, contributorNa
 		Category:   e.Category,
 		OccurredAt: e.OccurredAt.Time.Format("2006-01-02T15:04:05Z07:00"),
 		CreatedAt:  e.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),
+		IsSummary:  e.IsSummary,
 
 		ContributorID:   contributorID,
 		ContributorName: contributorName,
@@ -126,6 +130,7 @@ func toTimelineEntryResponse(
 	photoUrls []string,
 	occurredAt pgtype.Timestamptz,
 	createdAt pgtype.Timestamptz,
+	isSummary bool,
 	contributorID uuid.UUID,
 	contributorName string,
 	contributorRole string,
@@ -136,6 +141,7 @@ func toTimelineEntryResponse(
 		Category:        category,
 		OccurredAt:      occurredAt.Time.Format("2006-01-02T15:04:05Z07:00"),
 		CreatedAt:       createdAt.Time.Format("2006-01-02T15:04:05Z07:00"),
+		IsSummary:       isSummary,
 		ContributorID:   contributorID,
 		ContributorName: contributorName,
 		ContributorRole: contributorRole,
@@ -309,6 +315,7 @@ func (h *ReportHandlers) handleGetTimeline(w http.ResponseWriter, r *http.Reques
 			row.PhotoUrls,
 			row.OccurredAt,
 			row.CreatedAt,
+			row.IsSummary,
 			row.ContributorID,
 			contributorName,
 			row.ContributorRole,

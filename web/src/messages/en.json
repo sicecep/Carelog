@@ -206,7 +206,8 @@
     "editOpen": "Edit profile",
     "editModules": "Activities to log",
     "editModulesHint": "These are the choices a caregiver sees when logging. Any care type can use any activity.",
-    "editModulesRequired": "Choose at least one activity."
+    "editModulesRequired": "Choose at least one activity.",
+    "summaryBadge": "Summary"
   },
   "recipientDetails": {
     "heading": "Profile details",
@@ -863,7 +864,6 @@
     "allCategories": "All categories",
     "tileAriaBy": "Log {category}, last {time} by {name}",
     "summaryCardTitle": "End-of-day summary",
-    "summaryCardHint": "Fill in before you leave",
     "instructionMore": "Read more",
     "viewerBanner": "You are a <b>Viewer</b>: you can see all of {name}'s entries but can't add any.",
     "noRecipientTitle": "No one to care for yet",
@@ -872,6 +872,8 @@
     "signedInAs": "Signed in as {username}",
     "loadErrorTitle": "Today couldn't be loaded",
     "loadErrorBody": "Check your internet, then try again. Your data is safe.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "summaryCardPending": "Not filled in yet · do it before you leave",
+    "summaryCardDone": "Filled in · {time}"
   }
 }
