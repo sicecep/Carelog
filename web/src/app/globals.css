@@ -220,9 +220,10 @@
   --font-mono: ui-monospace, monospace;
 }
 
-/* Dark mode (DESIGN.md §2.5). Follows the phone's setting; a `.light` class
-   on <html> opts out — set by Akun → Tampilan → "Selalu terang"
-   (lib/appearance.ts, read in the [locale] layout). This redefines
+/* Dark mode (DESIGN.md §2.5). Off by default: the [locale] layout puts a
+   `.light` class on <html> unless the device chose Akun → Tampilan →
+   "Ikuti pengaturan HP" (lib/appearance.ts); then it follows the phone's
+   setting. This redefines
    the REAL tokens that components read — the old version only switched the
    aliases above, which nothing reads, and produced dark text on a dark page.
    The aliases need no override: they resolve through these tokens.

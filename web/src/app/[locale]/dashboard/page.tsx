@@ -1,5 +1,4 @@
 import Link from "next/link";
-import type { Viewport } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -37,15 +36,6 @@ interface DashboardPageProps {
   /** `r`: the recipient a caregiver is looking at (switcher). */
   searchParams: Promise<{ r?: string }>;
 }
-
-// The home screen opens on a teal hero band, so the phone's system bar takes
-// the accent too and the top of the screen reads as one surface.
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0E6B73" },
-    { media: "(prefers-color-scheme: dark)", color: "#123A3D" },
-  ],
-};
 
 // How many of today's entries the home screen previews; the rest are one tap
 // away on the recipient's timeline.

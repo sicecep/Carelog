@@ -1,14 +1,4 @@
-import type { Viewport } from "next";
 import type { ReactNode } from "react";
-
-// Sign-in and sign-up pages open on the teal hero, so the phone's system bar
-// takes the hero colour too (light/dark). Pages re-export this as `viewport`.
-export const authViewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0E6B73" },
-    { media: "(prefers-color-scheme: dark)", color: "#123A3D" },
-  ],
-};
 
 interface AuthShellProps {
   appName: string;

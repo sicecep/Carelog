@@ -135,11 +135,13 @@ the entry card. Entries from other contributors shown to a caregiver (RPT-005) u
 
 ### 2.5 Dark mode
 
-Dark mode follows the phone's setting (`prefers-color-scheme`). A `.light` class on `<html>`
-opts out: **Akun → Tampilan** offers "Ikuti pengaturan HP" (default) or "Selalu terang", stored
-per device in the `cl_appearance` cookie and read by the `[locale]` layout so the first paint is
-already right (`lib/appearance.ts`). There is no "always dark": it would need a second copy of
-the dark token block, and people who want dark already set it on their phone. It works by **redefining the same tokens**
+**Light is the default** (decided 2026-11-28). The `[locale]` layout puts a `.light` class on
+`<html>`, which opts out of the dark tokens. **Akun → Tampilan** offers "Selalu terang" (default)
+or "Ikuti pengaturan HP"; choosing the second stores `cl_appearance=system` per device, and the
+page then follows the phone's `prefers-color-scheme`. The cookie is read by the `[locale]` layout
+so the first paint is already right, and `generateViewport` sets the system-bar colour to match
+(`lib/appearance.ts`). There is no "always dark": it would need a second copy of the dark token
+block, and people who want dark already set it on their phone. It works by **redefining the same tokens**
 in one `@media (prefers-color-scheme: dark)` block in `globals.css`, so components never need
 Tailwind `dark:` utilities or raw palette classes (`gray-900`, `bg-white`). Those don't switch
 with the tokens, so they aren't used. The only deliberate exceptions are white text on the
@@ -730,7 +732,7 @@ revamped, not all at once.
 |---|---|---|
 | ~~Severity colours~~ | **Done.** `IncidentSheet.tsx`, the recipient incident list and the alert email use `--color-sev-*`; Low is green | — |
 | ~~Emergency badge~~ | **Done.** Solid fill + `.sev-emergency-ring` (only the ring pulses) | — |
-| ~~Dark mode~~ | **Done.** Full dark token set (§2.5) follows the phone setting; ~155 raw palette classes and all `dark:` utilities replaced with tokens across 21 files; off-brand blue primary buttons on auth/PIN screens now use the accent | — |
+| ~~Dark mode~~ | **Done.** Full dark token set (§2.5), opt-in via "Ikuti pengaturan HP" (light by default since 2026-11-28); ~155 raw palette classes and all `dark:` utilities replaced with tokens across 21 files; off-brand blue primary buttons on auth/PIN screens now use the accent | — |
 | ~~Focus ring~~ | **Done.** `--shadow-focus` (bg gap + 2px accent ring, 4.7–5.0:1 light / 7.5:1 dark), unlayered so `shadow-*` can't hide it; 3 per-component `focus:ring` overrides removed; focus no longer lightens borders | — |
 | ~~WhatsApp share buttons~~ | **Done.** `--color-whatsapp` / `-hover` / `-ink`: dark text `#111B21` on brand green `#25D366` (8.8:1, 7.1:1 on hover), same in both themes; replaces `hover:opacity-90`, which faded the text | — |
 | ~~Input / chip outlines~~ | **Done.** `--color-border-control` on inputs, selects, outline buttons, chips, toggles and the switch track; input focus is `accent`. Also removed a self-referencing `--color-border` alias that had made every `var(--color-border)` invalid in light mode | — |

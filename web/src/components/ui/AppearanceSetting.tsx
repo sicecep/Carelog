@@ -6,8 +6,8 @@ import { CircleCheck, Smartphone, Sun } from "lucide-react";
 import { applyAppearance, type Appearance } from "@/lib/appearance";
 
 /**
- * Akun → Tampilan: follow the phone's light/dark setting (default) or always
- * stay light. Per device (a cookie), applied at once without a reload.
+ * Akun → Tampilan: always light (default) or follow the phone's light/dark
+ * setting. Per device (a cookie), applied at once without a reload.
  *
  * Native radio inputs stretched over big cards: keyboard and screen readers
  * get a real radio group, and each option is a ≥ 56px target. Selection shows by
@@ -18,8 +18,8 @@ export function AppearanceSetting({ initial }: { initial: Appearance }) {
   const [value, setValue] = useState<Appearance>(initial);
 
   const options: { id: Appearance; label: string; hint: string; Icon: typeof Sun }[] = [
-    { id: "system", label: t("appearanceSystem"), hint: t("appearanceSystemHint"), Icon: Smartphone },
     { id: "light", label: t("appearanceLight"), hint: t("appearanceLightHint"), Icon: Sun },
+    { id: "system", label: t("appearanceSystem"), hint: t("appearanceSystemHint"), Icon: Smartphone },
   ];
 
   return (

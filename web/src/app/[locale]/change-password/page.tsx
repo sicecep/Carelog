@@ -4,9 +4,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { authApi, APIError, type MeResponse } from "@/lib/api-client";
 import { ChangePasswordForm } from "./change-password-form";
-import { AuthCompact, AuthShell, authViewport } from "@/components/ui/AuthShell";
-
-export const viewport = authViewport;
+import { AuthCompact, AuthShell } from "@/components/ui/AuthShell";
 
 interface ChangePasswordPageProps {
   params: Promise<{ locale: string }>;

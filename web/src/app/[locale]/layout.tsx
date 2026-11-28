@@ -5,11 +5,35 @@ import { notFound } from "next/navigation";
 import { locales, type Locale } from "@/i18n";
 import { Toaster } from "@/components/ui/Toaster";
 import { bodyClassName, htmlClassName } from "../fonts";
-import { APPEARANCE_COOKIE, parseAppearance } from "@/lib/appearance";
+import type { Viewport } from "next";
+import {
+  APPEARANCE_COOKIE,
+  THEME_COLOR_DARK,
+  THEME_COLOR_LIGHT,
+  parseAppearance,
+} from "@/lib/appearance";
 
 interface LocaleLayoutProps {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
+}
+
+async function readAppearance() {
+  return parseAppearance((await cookies()).get(APPEARANCE_COOKIE)?.value);
+}
+
+// The system bar follows the page: light by default, and dark only for
+// devices that chose "Ikuti pengaturan HP" while the phone is in dark mode.
+export async function generateViewport(): Promise<Viewport> {
+  if ((await readAppearance()) === "light") {
+    return { themeColor: THEME_COLOR_LIGHT };
+  }
+  return {
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color: THEME_COLOR_LIGHT },
+      { media: "(prefers-color-scheme: dark)", color: THEME_COLOR_DARK },
+    ],
+  };
 }
 
 export default async function LocaleLayout({
@@ -29,9 +53,10 @@ export default async function LocaleLayout({
 
   const messages = await getMessages({ locale: locale as Locale });
 
-  // Akun → Tampilan: "Selalu terang" adds `.light`, which opts out of the
-  // dark tokens in globals.css. Read here so the first paint is right.
-  const appearance = parseAppearance((await cookies()).get(APPEARANCE_COOKIE)?.value);
+  // Akun → Tampilan: light is the default and adds `.light`, which opts out
+  // of the dark tokens in globals.css; only "Ikuti pengaturan HP" leaves it
+  // off. Read here so the first paint is right.
+  const appearance = await readAppearance();
 
   // This layout owns <html> so `lang` follows the route locale; screen readers
   // pick pronunciation from it (DESIGN.md §11).

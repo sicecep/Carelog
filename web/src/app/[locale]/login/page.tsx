@@ -1,9 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { isLoginRole } from "@/lib/login-role";
 import { LoginRoleChoice } from "./login-role-choice";
-import { AuthShell, authViewport } from "@/components/ui/AuthShell";
-
-export const viewport = authViewport;
+import { AuthShell } from "@/components/ui/AuthShell";
 
 interface LoginPageProps {
   params: Promise<{ locale: string }>;
