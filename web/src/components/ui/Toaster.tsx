@@ -40,6 +40,10 @@ export function Toaster() {
           default:
             "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--color-text)]",
           icon: "shrink-0",
+          // e.g. "Urungkan" after a task is marked done: a 56px pill so it
+          // is as easy to hit as any other control (DESIGN.md §7).
+          actionButton:
+            "ml-auto min-h-14 shrink-0 rounded-full px-4 text-base font-semibold underline",
         },
       }}
     />

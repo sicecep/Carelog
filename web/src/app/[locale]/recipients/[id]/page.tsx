@@ -64,7 +64,6 @@ export default async function RecipientDetailPage({
   let members: Member[] = [];
   let tasks: Task[] = [];
   let shifts: ShiftRow[] = [];
-  let callerActiveShift: ShiftRow | undefined;
   let workspaceTimezone = "Asia/Jakarta";
   let currentUserId = "";
   let redirectToLogin = false;
@@ -151,16 +150,6 @@ export default async function RecipientDetailPage({
       if (tasksRes.status === "fulfilled") tasks = tasksRes.value.data ?? [];
       if (shiftsRes.status === "fulfilled") shifts = shiftsRes.value.data ?? [];
 
-      // SFT-001 #4: a caregiver's own open shift decides whether the
-      // logging soft-block applies. Separate from the RPT-004 card data
-      // above, which is an owner-only report. A 404 is the normal
-      // "not on shift" answer, so it is swallowed.
-      if (!isOwner) {
-        const mine = await shiftApi
-          .getActive(workspace.id, forwarded)
-          .catch(() => null);
-        callerActiveShift = mine?.data ?? undefined;
-      }
 
       // The API is the authority on the history window: a 403 here means the
       // requested day is behind the plan's paywall. Detected from the real
@@ -445,14 +434,6 @@ export default async function RecipientDetailPage({
                 recipientId={recipient.id}
                 workspaceId={workspaceId}
                 modules={recipient.enabled_modules}
-                // SFT-001 #4: only caregivers get the soft-block. `shifts`
-                // holds the caller's own active shift for that role, so an
-                // empty array means "off shift".
-                shiftPrompt={
-                  !isOwner && currentUserId
-                    ? { caregiverId: currentUserId, offShift: !callerActiveShift }
-                    : undefined
-                }
               />
             )}
           </>

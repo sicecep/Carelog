@@ -13,7 +13,8 @@
     "filter": "Filter",
     "clear": "Clear",
     "back": "Back",
-    "toastRegion": "Notifications"
+    "toastRegion": "Notifications",
+    "close": "Close"
   },
   "nav": {
     "dashboard": "Home",
@@ -466,8 +467,6 @@
     "passwordSet": "Set a password"
   },
   "shifts": {
-    "startShift": "Start Shift",
-    "endShift": "End Shift",
     "shiftsSectionLabel": "Shifts on this day",
     "stillOnShift": "Still on shift",
     "activeBadge": "Active",
@@ -485,24 +484,7 @@
     "filterFrom": "From",
     "filterTo": "To",
     "filterClear": "Clear filters",
-    "statusLabel": "Shift status",
-    "onShiftLabel": "On shift",
-    "onShiftSince": "Started at {time}",
-    "offShiftLabel": "Off shift",
-    "offShiftBody": "Start your shift when you begin caring today.",
-    "checkingIn": "Starting…",
-    "checkingOut": "Ending…",
-    "checkInError": "Could not start the shift. Please try again.",
-    "checkOutError": "Could not end the shift. Please try again.",
-    "handoffPromptLabel": "Handoff note for the next caregiver",
-    "handoffPromptOptional": "optional",
-    "handoffPlaceholder": "Anything the next caregiver should know…",
-    "confirmEndShift": "End shift",
-    "cancel": "Cancel",
-    "nudgeTitle": "Start your shift first?",
-    "nudgeBody": "Checking in helps the family see who is on shift right now. You can also log without checking in.",
-    "nudgeStart": "Start shift and log",
-    "nudgeSkip": "Log without checking in"
+    "onShiftSince": "Started at {time}"
   },
   "summarysheet": {
     "title": "Day-End Summary",
@@ -717,7 +699,12 @@
     "homeEmpty": "No open tasks. You're all caught up.",
     "homeOwnerTitle": "Tasks",
     "homeOwnerEmpty": "No open tasks across your care profiles.",
-    "viewAll": "View profile"
+    "viewAll": "View profile",
+    "homeTitleCount": "My tasks ({count})",
+    "homeAll": "All",
+    "completeAria": "Mark done: {title}",
+    "completedToast": "Task done",
+    "undo": "Undo"
   },
   "notifications": {
     "title": "Notifications",
@@ -849,13 +836,13 @@
     "quickLog": "Quick log",
     "quickLogFor": "Quick log for {name}",
     "tileLast": "last {time}",
-    "tileNone": "not yet",
+    "tileNone": "Not yet",
     "tileAria": "Log {category}, last at {time}",
     "tileAriaNone": "Log {category}, nothing yet today",
     "moreCategories": "Other categories",
     "recentHeading": "Today's entries",
     "seeAll": "See all",
-    "emptyToday": "Nothing logged today yet. Tap a button above to log.",
+    "emptyToday": "No entries yet today. Tap one of the tiles above to log.",
     "standingNote": "Instructions from the owner",
     "noRecipientsCaregiver": "No one has been assigned to you yet. Please contact the owner.",
     "lastMeal": "Last meal",
@@ -865,6 +852,26 @@
     "onDuty": "{names} on duty",
     "nobodyOnDuty": "Nobody on duty yet",
     "incidentAlert": "{count, plural, one {# incident today} other {# incidents today}} · highest: {severity}",
-    "openTimeline": "Open {name}'s timeline"
+    "openTimeline": "Open {name}'s timeline",
+    "greeting": "{period, select, morning {Good morning} afternoon {Good afternoon} evening {Good evening} other {Good evening}}, {name} 💚",
+    "subline": "Let's make {name}'s day a good one.",
+    "ageYears": "{count, plural, one {# year} other {# years}}",
+    "ageMonths": "{count, plural, one {# month} other {# months}}",
+    "ageNewborn": "Newborn",
+    "careTeam": "With {names}",
+    "namesAnd": "&",
+    "allCategories": "All categories",
+    "tileAriaBy": "Log {category}, last {time} by {name}",
+    "summaryCardTitle": "End-of-day summary",
+    "summaryCardHint": "Fill in before you leave",
+    "instructionMore": "Read more",
+    "viewerBanner": "You are a <b>Viewer</b>: you can see all of {name}'s entries but can't add any.",
+    "noRecipientTitle": "No one to care for yet",
+    "noRecipientBody": "The owner hasn't assigned you to anyone yet. Ask them to add you, then check again.",
+    "checkAgain": "Check again",
+    "signedInAs": "Signed in as {username}",
+    "loadErrorTitle": "Today couldn't be loaded",
+    "loadErrorBody": "Check your internet, then try again. Your data is safe.",
+    "retry": "Try again"
   }
 }

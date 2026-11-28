@@ -1,40 +1,40 @@
 "use client";
 
 // Client pieces of the "Hari Ini" home screen. Client only because the sheets
-// hold open/close state; all data
-// arrives as props from the server page.
+// hold open/close state; all data arrives as props from the server page.
 
 import Link from "next/link";
+import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { OctagonAlert, ChevronRight, TriangleAlert } from "lucide-react";
+import { OctagonAlert, ChevronRight, TriangleAlert, NotebookPen } from "lucide-react";
 import type { LogCategory, Module } from "@/lib/constants.generated";
-import { CATEGORY_ORDER, CategoryIcon } from "@/components/ui/CategoryIcon";
+import { CATEGORY_ORDER, categoryStyle } from "@/components/ui/CategoryIcon";
 import { LogFlow } from "@/components/ui/LogFlow";
+import { SummarySheet } from "@/components/ui/SummarySheet";
+
+/** Today's latest entry in a category: its time, and the logger's first
+ *  name when it wasn't the signed-in user. */
+export interface LastLogged {
+  time: string;
+  by?: string;
+}
 
 interface QuickLogProps {
   recipientId: string;
-  recipientName: string;
   workspaceId: string;
   modules: readonly Module[];
-  /** Today's last entry time per category, already formatted ("12.10"). */
-  lastLogged: Partial<Record<LogCategory, string>>;
-  shiftPrompt?: { caregiverId: string; offShift: boolean };
+  lastLogged: Partial<Record<LogCategory, LastLogged>>;
 }
 
 /**
- * "Catat cepat": one tile per enabled category. A tile opens the logging
- * sheet straight on that category's options, so a log is tile → option →
- * saved (DESIGN.md rule 1: ≤ 3 taps). Each tile also shows when it was last
- * logged today, so a caregiver can see at a glance what is still missing.
+ * "Catat cepat" (docs/design/hari-ini-pengasuh.md §0): one pastel tile per
+ * enabled category. A tile opens the logging sheet straight on that
+ * category's options, so a log is tile → option → saved (DESIGN.md rule 1:
+ * ≤ 3 taps). Each tile shows when it was last logged today and, if someone
+ * else logged it, who. Below: "Catat insiden" and the end-of-day summary card.
  */
-export function QuickLog({
-  recipientId,
-  recipientName,
-  workspaceId,
-  modules,
-  lastLogged,
-  shiftPrompt,
-}: QuickLogProps) {
+export function QuickLog({ recipientId, workspaceId, modules, lastLogged }: QuickLogProps) {
   const t = useTranslations("today");
   const tCategories = useTranslations("reports.categories");
   const tIncidents = useTranslations("incidents");
@@ -44,21 +44,28 @@ export function QuickLog({
     modules.length === 0 ? CATEGORY_ORDER : CATEGORY_ORDER.filter((c) => modules.includes(c));
 
   return (
-    <LogFlow
-      recipientId={recipientId}
-      workspaceId={workspaceId}
-      modules={modules}
-      shiftPrompt={shiftPrompt}
-    >
+    <LogFlow recipientId={recipientId} workspaceId={workspaceId} modules={modules}>
       {({ openLogging, openIncident }) => (
-        <section aria-labelledby="quick-log-heading">
-          <h2 id="quick-log-heading" className="mb-3 text-xl font-semibold text-[var(--color-text)]">
-            {t("quickLogFor", { name: recipientName })}
-          </h2>
+        <section aria-labelledby="quick-log-heading" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="quick-log-heading" className="text-xl font-semibold text-[var(--color-text)]">
+              {t("quickLog")}
+            </h2>
+            <button
+              type="button"
+              onClick={() => openLogging()}
+              data-testid="quick-log-all"
+              className="touch-target inline-flex items-center px-2 text-base font-medium text-[var(--color-accent)]"
+            >
+              {t("allCategories")}
+            </button>
+          </div>
+
           <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
             {categories.map((cat) => {
               const last = lastLogged[cat];
               const label = tCategories(cat);
+              const { icon: Icon, soft, ink } = categoryStyle(cat);
               return (
                 <li key={cat}>
                   <button
@@ -66,44 +73,99 @@ export function QuickLog({
                     onClick={() => openLogging(cat)}
                     data-testid={`quick-log-${cat}`}
                     aria-label={
-                      last
-                        ? t("tileAria", { category: label, time: last })
-                        : t("tileAriaNone", { category: label })
+                      !last
+                        ? t("tileAriaNone", { category: label })
+                        : last.by
+                          ? t("tileAriaBy", { category: label, time: last.time, name: last.by })
+                          : t("tileAria", { category: label, time: last.time })
                     }
-                    className="flex h-full min-h-28 w-full flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface)] px-1 py-3 text-center transition-transform duration-[120ms] hover:bg-[var(--color-surface-hover)] active:scale-[0.97]"
+                    className={`flex h-full min-h-30 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-3 text-center transition-transform duration-[120ms] active:scale-[0.97] ${soft}`}
                   >
-                    <CategoryIcon category={cat} size="lg" />
+                    <Icon size={28} aria-hidden="true" className={`mb-1 ${ink}`} />
                     <span className="text-base font-medium leading-tight text-[var(--color-text)]">
                       {label}
                     </span>
-                    <span
-                      aria-hidden="true"
-                      className={`rounded-full px-2 text-sm tabular-nums ${
-                        last
-                          ? "bg-[var(--color-highlight-soft)] text-[var(--color-highlight-ink)]"
-                          : "text-[var(--color-text-muted)]"
-                      }`}
-                    >
-                      {last ?? t("tileNone")}
+                    <span aria-hidden="true" className="text-base tabular-nums text-[var(--color-text-muted)]">
+                      {last?.time ?? t("tileNone")}
                     </span>
+                    {last?.by && (
+                      <span aria-hidden="true" className="text-base leading-tight wrap-anywhere text-[var(--color-text-muted)]">
+                        {last.by}
+                      </span>
+                    )}
                   </button>
                 </li>
               );
             })}
           </ul>
-          {/* Incident reporting never waits behind the shift nudge. */}
+
           <button
             type="button"
             onClick={openIncident}
             data-testid="home-open-incident"
-            className="btn-base touch-target mt-4 w-full bg-[var(--color-surface)] text-base text-[var(--color-error-ink)] ring-2 ring-[var(--color-error)] ring-inset hover:bg-[var(--color-error-soft)]"
+            className="btn-base touch-target w-full bg-[var(--color-surface)] text-base text-[var(--color-error-ink)] ring-2 ring-[var(--color-error)] ring-inset hover:bg-[var(--color-error-soft)]"
           >
             <OctagonAlert size={22} aria-hidden="true" />
             <span>{tIncidents("report")}</span>
           </button>
+
+          <DaySummaryCard recipientId={recipientId} workspaceId={workspaceId} modules={modules} />
         </section>
       )}
     </LogFlow>
+  );
+}
+
+/**
+ * "Ringkasan akhir hari": a terracotta-soft card that opens the CGR-007
+ * day-end count summary. The API does not yet say whether today's summary
+ * was filed, so the card always shows the reminder line.
+ */
+function DaySummaryCard({
+  recipientId,
+  workspaceId,
+  modules,
+}: {
+  recipientId: string;
+  workspaceId: string;
+  modules: readonly Module[];
+}) {
+  const t = useTranslations("today");
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const handleLogged = useCallback(() => router.refresh(), [router]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        data-testid="home-day-summary"
+        className="flex min-h-14 w-full items-center gap-3 rounded-lg bg-[var(--color-highlight-soft)] p-4 text-left transition-transform duration-[120ms] active:scale-[0.99]"
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-highlight-ink)]"
+        >
+          <NotebookPen size={24} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold text-[var(--color-text)]">
+            {t("summaryCardTitle")}
+          </span>
+          <span className="block text-base text-[var(--color-text-muted)]">{t("summaryCardHint")}</span>
+        </span>
+        <ChevronRight size={22} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
+      </button>
+      <SummarySheet
+        open={open}
+        onClose={() => setOpen(false)}
+        recipientId={recipientId}
+        workspaceId={workspaceId}
+        modules={[...modules]}
+        onLogged={handleLogged}
+      />
+    </>
   );
 }
 
