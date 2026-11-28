@@ -20,20 +20,8 @@ import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatClock } from "@/lib/format-time";
 import { EditRecipientSheet } from "@/components/ui/EditRecipientSheet";
 import { ageFrom } from "@/lib/recipient-details";
+import { formatVitalMeasurement } from "@/lib/vitals";
 
-// formatVitalMeasurement renders a stored vital for the timeline (CGR-009):
-// single-field vitals as "36.8 °C", blood pressure as "120/80 mmHg".
-function formatVitalMeasurement(subcategory: string, values: Record<string, number>): string {
-  const spec = VITAL_SPECS[subcategory];
-  if (!spec) return "";
-  if (values.systolic !== undefined && values.diastolic !== undefined) {
-    return `${values.systolic}/${values.diastolic} ${spec.unit}`;
-  }
-  if (values.value !== undefined) {
-    return `${values.value} ${spec.unit}`;
-  }
-  return "";
-}
 
 const careTypeIcons = {
   infant: Baby,

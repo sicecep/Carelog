@@ -505,12 +505,13 @@ the page sits on cream. Specs: `docs/design/hari-ini-pengasuh.md` (approved) and
     handoff-note sheet. No "start your shift first?" nudge: logging is never blocked.
   - Viewers see the recipient card, a "Pemantau" info banner, the instruction and the entries;
     no tiles, incident button, summary card or tasks.
-- **Owner** (`docs/design/hari-ini-pengelola.md`, approved): greeting "Halo, {name} 👋 / Bagaimana hari {recipient}?", the recipient
+- **Owner** (`docs/design/hari-ini-pengelola.md`, built 2026-11-28 in `dashboard/owner-today.tsx`): greeting "Halo, {name} 👋 / Bagaimana hari {recipient}?", the recipient
   card on terracotta-soft, "Hari ini, {date}", a 2×2 grid of summary tiles (counts from today's
   entries, never durations the app doesn't record), the "Ringkasan hari ini sudah diisi" success
-  card, and "Lihat semua catatan hari ini". Open incidents go above the recipient card. The
-  tiles are the recipient's first four active modules; 2+ recipients get pills, with "Lainnya (n)"
-  opening a picker sheet when they don't fit.
+  card, "Lihat semua catatan hari ini", then "Tugas (n)". An unacknowledged incident from the last
+  week goes above the recipient card. The tiles are the recipient's first four active modules;
+  up to three recipients get pills, four or more get the selected pill plus "Lainnya (n)", which
+  opens the "Pilih penerima" sheet.
 - The sheets are shared with the recipient page through `components/ui/LogFlow.tsx`.
 
 ### 8.14 Sign-in screens

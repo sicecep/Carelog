@@ -55,3 +55,21 @@ sheet (DESIGN.md §8.6).
 5. Day-summary status: needs to know whether a summary was submitted today and by whom (depends
    on the summary marker from [summary-sheet.md](summary-sheet.md) §5).
 6. Archive/restore stays on the Terawat tab.
+
+## 6. Decisions (2026-11-28, when building)
+
+- **Open incident** = not yet acknowledged by the owner (`acknowledged_at` empty), from the last 7
+  days. The banner links to the recipient page on the incident's day, where it can be acknowledged.
+- **Switcher:** up to three recipients scroll as pills in one row; with four or more, only the
+  selected pill stays and the rest move behind "Lainnya (n)" (two long names plus "Lainnya" don't
+  fit 360px). The picker's status lines and severity dots come from today's entry counts and the
+  open incidents.
+- **Tiles:** counts add a day-summary entry's own count (`is_summary` + `value_number`); mood
+  shows the latest mood label, health the latest vital ("36.8 °C"). Tiles link to the recipient
+  Linimasa; it has no category filter yet, so it opens unfiltered (follow-up).
+- **Day summary card** uses `is_summary`: who filed it and when; otherwise "belum diisi" with the
+  assigned caregivers' first names, or the empty-day copy when nothing is logged.
+- **Tasks kept** (owner's call): "Tugas (n)" below "Lihat semua catatan hari ini", the same
+  component as the caregiver home (top 3, overdue first, circle + "Urungkan"). `HomeTasks` removed.
+- **"Who is on duty"** line removed with the old hero, as §5.1 says. The photo is the initial
+  until recipient photos exist.

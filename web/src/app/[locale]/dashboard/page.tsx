@@ -27,21 +27,17 @@ import {
 } from "@/lib/api-client";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { EmptyState } from "./recipients-section";
-import {
-  QuickLog,
-  RecipientTodayCard,
-  type LastLogged,
-  type RecipientTodaySummary,
-} from "./today-client";
-import { HomeTasks } from "@/components/ui/HomeTasks";
+import { QuickLog, type LastLogged } from "./today-client";
+import { OwnerToday, type OwnerTodayProps } from "./owner-today";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { ShiftRow } from "@/components/ui/ShiftRow";
 import { StandingInstruction } from "@/components/ui/StandingInstruction";
 import { TodayTasks, type TodayTask } from "@/components/ui/TodayTasks";
 import { TimelineList } from "../recipients/[id]/detail-sections";
 import { DEFAULT_TIMEZONE, formatClock } from "@/lib/format-time";
-import { dayInTimezone } from "@/lib/day";
-import { ageBetween, clockInTimezone, dayPeriod, firstName, joinNames } from "@/lib/today";
+import { dayInTimezone, shiftDay } from "@/lib/day";
+import { ageFrom } from "@/lib/recipient-details";
+import { clockInTimezone, dayPeriod, firstName, joinNames } from "@/lib/today";
 import { MODULES, type LogCategory, type Module } from "@/lib/constants.generated";
 
 interface DashboardPageProps {
@@ -61,24 +57,6 @@ interface ParentNote {
 
 const isModule = (m: string): m is Module => (MODULES as readonly string[]).includes(m);
 const nameOf = (r: Recipient) => r.display_name?.trim() || r.full_name;
-
-/** Latest occurred_at per category, formatted as a wall-clock time. */
-function lastLoggedByCategory(
-  entries: ReportEntry[],
-  locale: string,
-  timezone: string
-): Partial<Record<LogCategory, string>> {
-  const latest: Partial<Record<LogCategory, string>> = {};
-  for (const e of entries) {
-    const prev = latest[e.category];
-    if (!prev || e.occurred_at > prev) latest[e.category] = e.occurred_at;
-  }
-  const out: Partial<Record<LogCategory, string>> = {};
-  for (const [cat, iso] of Object.entries(latest) as [LogCategory, string][]) {
-    out[cat] = formatClock(iso, locale, timezone);
-  }
-  return out;
-}
 
 /** Caregiver tiles: the latest entry per category, with the logger's first
  *  name when it wasn't the viewer (spec §1.7). */
@@ -104,6 +82,10 @@ function lastLoggedWithContributor(
 }
 
 const MINUTE_MS = 60_000;
+// An unacknowledged incident from the last week counts as open on the owner home.
+const OPEN_INCIDENT_DAYS = 6;
+// Must match MAX_PILLS in owner-today.tsx: more recipients than this use "Lainnya".
+const MAX_SWITCHER_PILLS = 3;
 
 /** Whole minutes from an ISO time until now; 0 for a clock-skewed future time. */
 const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / MINUTE_MS));
@@ -153,13 +135,6 @@ function careTeamNames(members: Member[], assigned: AssignedCaregiver[], viewerI
   return names;
 }
 
-const SEVERITY_ORDER = ["low", "medium", "high", "emergency"] as const;
-function topSeverity(incidents: Incident[]): RecipientTodaySummary["topSeverity"] {
-  let top = -1;
-  for (const i of incidents) top = Math.max(top, SEVERITY_ORDER.indexOf(i.severity));
-  return top >= 0 ? SEVERITY_ORDER[top] : undefined;
-}
-
 /**
  * "Hari Ini" — the home screen (DESIGN.md §8.13).
  *
@@ -173,7 +148,6 @@ function topSeverity(incidents: Incident[]): RecipientTodaySummary["topSeverity"
 export default async function DashboardPage({ params, searchParams }: DashboardPageProps) {
   const { locale } = await params;
   const { r: selectedParam } = await searchParams;
-  const t = await getTranslations({ locale, namespace: "dashboard" });
   const tToday = await getTranslations({ locale, namespace: "today" });
   const tTasks = await getTranslations({ locale, namespace: "tasks" });
 
@@ -231,9 +205,9 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
         // notification failure must not blank the home screen.
         taskApi.listMine(workspace.id, forwarded).catch(() => null),
         notificationApi.list(workspace.id, forwarded).catch(() => null),
-        // Caregiver home: the care team ("Bersama …") and the caller's own
-        // username for the no-recipient state. Non-fatal.
-        isOwner ? Promise.resolve(null) : memberApi.list(workspace.id, forwarded).catch(() => null),
+        // The care team ("Bersama …" / "dirawat …") and, for caregivers, the
+        // caller's own username for the no-recipient state. Non-fatal.
+        memberApi.list(workspace.id, forwarded).catch(() => null),
         // "Today" and every time on the page are in the workspace's zone
         // (not the server's or the phone's). Non-fatal: falls back to
         // DEFAULT_TIMEZONE.
@@ -288,13 +262,14 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   // ── Today's data ────────────────────────────────────────────────────────
   // Every fetch below is non-fatal: a missing timeline must not blank the
   // home screen, it just shows fewer numbers.
-  const selected = isOwner ? undefined : (active.find((r) => r.id === selectedParam) ?? active[0]);
+  const selected = active.find((r) => r.id === selectedParam) ?? active[0];
   let selectedEntries: ReportEntry[] = [];
+  let selectedEntriesFailed = false;
   let selectedIncidents: Incident[] = [];
   let standingNote = "";
   let assigned: AssignedCaregiver[] = [];
-  let summaries: RecipientTodaySummary[] = [];
-  let onDuty: string[] = [];
+  let openIncidents: Incident[] = [];
+  const pickerStats: OwnerTodayProps["pickerStats"] = {};
 
   if (workspace && selected) {
     const [entriesRes, incidentsRes, notesRes, assignedRes] = await Promise.allSettled([
@@ -308,6 +283,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
     ]);
     if (assignedRes.status === "fulfilled") assigned = assignedRes.value.data ?? [];
     if (entriesRes.status === "fulfilled") selectedEntries = entriesRes.value.data ?? [];
+    else selectedEntriesFailed = true;
     if (incidentsRes.status === "fulfilled") selectedIncidents = incidentsRes.value.data ?? [];
     if (notesRes.status === "fulfilled") {
       standingNote =
@@ -316,33 +292,32 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   }
 
   if (workspace && isOwner && active.length > 0) {
-    const perRecipient = await Promise.all(
-      active.map(async (r) => {
-        const [entriesRes, incidentsRes] = await Promise.allSettled([
-          recipientApi.getTimeline(workspace.id, r.id, today, forwarded),
-          incidentApi.listForRecipient(workspace.id, r.id, today, forwarded),
-        ]);
-        const entries = entriesRes.status === "fulfilled" ? (entriesRes.value.data ?? []) : [];
-        const incidents = incidentsRes.status === "fulfilled" ? (incidentsRes.value.data ?? []) : [];
-        const last = lastLoggedByCategory(entries, locale, workspaceTimezone);
-        return {
-          id: r.id,
-          name: nameOf(r),
-          lastMeal: last.meal,
-          lastMedication: last.medication,
-          entryCount: entries.length,
-          incidentCount: incidents.length,
-          topSeverity: topSeverity(incidents),
-        } satisfies RecipientTodaySummary;
-      })
-    );
-    summaries = perRecipient;
-    // Shifts are workspace-wide (a caregiver isn't on shift "for" one
-    // recipient), so who is on duty is one line in the hero, not per card.
-    const shifts = await shiftApi.list(workspace.id, { date: today }, forwarded).catch(() => null);
-    onDuty = [
-      ...new Set((shifts?.data ?? []).filter((s) => !s.checked_out_at).map((s) => s.caregiver_name)),
-    ];
+    // Owner: unacknowledged incidents of the last week (an incident stays
+    // "open" until the owner acknowledges it), and, when the pills overflow
+    // into "Lainnya", today's entry count per recipient for the picker.
+    const openRes = await incidentApi
+      .list(workspace.id, { from: shiftDay(today, -OPEN_INCIDENT_DAYS), to: today }, forwarded)
+      .catch(() => null);
+    const open = (openRes?.data ?? []).filter((i) => !i.acknowledged_at);
+    openIncidents = open
+      .filter((i) => i.recipient_id === selected?.id)
+      .sort((a, b) => b.severity_rank - a.severity_rank || b.occurred_at.localeCompare(a.occurred_at));
+    if (active.length > MAX_SWITCHER_PILLS) {
+      const counts = await Promise.all(
+        active.map((r) =>
+          r.id === selected?.id
+            ? Promise.resolve(selectedEntries.length)
+            : recipientApi
+                .getTimeline(workspace.id, r.id, today, forwarded)
+                .then((res) => res.data?.length ?? 0)
+                .catch(() => 0)
+        )
+      );
+      active.forEach((r, i) => {
+        const mine = open.filter((x) => x.recipient_id === r.id).sort((a, b) => b.severity_rank - a.severity_rank);
+        pickerStats[r.id] = { entries: counts[i], openIncidents: mine.length, topSeverity: mine[0]?.severity };
+      });
+    }
   }
 
   const recentEntries = [...selectedEntries]
@@ -388,13 +363,13 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
     const writer = !isViewer;
     const nowClock = clockInTimezone(new Date(), workspaceTimezone);
     const recipientName = selected ? nameOf(selected) : "";
-    const age = selected ? ageBetween(selected.date_of_birth, today) : undefined;
+    const age = selected ? ageFrom(selected.date_of_birth, today) : null;
     const ageLabel = !age
       ? ""
-      : age.years > 0
-        ? tToday("ageYears", { count: age.years })
-        : age.months > 0
-          ? tToday("ageMonths", { count: age.months })
+      : age.unit === "years"
+        ? tToday("ageYears", { count: age.count })
+        : age.count > 0
+          ? tToday("ageMonths", { count: age.count })
           : tToday("ageNewborn");
     const team = careTeamNames(members, assigned, viewerId);
     const ownUsername = members.find((m) => m.user_id === viewerId)?.username;
@@ -589,60 +564,36 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
 
       {!me ? (
         <main className="mx-auto max-w-5xl px-5 py-8 md:px-6">{loadError}</main>
+      ) : isOwner && workspace && selected && !loadFailed ? (
+        <OwnerToday
+          locale={locale}
+          workspaceId={workspace.id}
+          timezone={workspaceTimezone}
+          today={today}
+          todayLabel={todayLabel}
+          ownerName={displayName}
+          bell={bell}
+          recipients={active}
+          selected={selected}
+          entries={selectedEntriesFailed ? undefined : selectedEntries}
+          openIncidents={openIncidents}
+          carers={careTeamNames([], assigned, me.user.id)}
+          pickerStats={pickerStats}
+          tasks={todayTasks(myTasks, today, clockInTimezone(new Date(), workspaceTimezone), locale, tTasks("dueToday"))}
+        />
       ) : isOwner ? (
         <>
-          {/* Owner header: greeting, who is on duty, the bell. The owner
-              home has its own spec (hari-ini-pengelola.md), not built yet. */}
-          <section className="mx-auto max-w-5xl px-5 pt-2 pb-2 md:px-6 md:pt-8">
+          {/* Owner with no recipient yet, or a failed load: greeting + the
+              onboarding prompt or the error card. */}
+          <section className="mx-auto max-w-5xl px-5 pt-2 md:px-6 md:pt-8">
             <div className="flex items-start justify-between gap-4">
-              {/* min-w-0 + wrap-anywhere: a name with no spaces must not
-                  push the bell off a 360px screen. */}
-              <div className="min-w-0 flex-1">
-                <h1 className="text-2xl font-bold wrap-anywhere text-[var(--color-text)]">
-                  {tToday("greetingOwner", { name: displayName })}
-                </h1>
-                <p className="mt-1 text-base text-[var(--color-text-muted)]">{todayLabel}</p>
-                <p className="mt-1 text-base wrap-anywhere text-[var(--color-text-muted)]">
-                  {onDuty.length > 0
-                    ? tToday("onDuty", { names: onDuty.join(", ") })
-                    : tToday("nobodyOnDuty")}
-                </p>
-              </div>
+              <h1 className="min-w-0 flex-1 text-[22px] leading-[1.3] font-bold wrap-anywhere text-[var(--color-text)]">
+                {tToday("greetingOwner", { name: firstName(displayName) })}
+              </h1>
               {bell}
             </div>
           </section>
-
-          <main className="mx-auto max-w-5xl space-y-8 px-5 py-6 md:px-6">
-            {loadFailed ? (
-              loadError
-            ) : (
-              <>
-                {/* Owner: today at a glance, one card per recipient. The
-                    full list (with archive/restore) is the Terawat tab. */}
-                <section aria-labelledby="recipients-heading">
-                  <h2 id="recipients-heading" className="mb-3 text-xl font-semibold text-[var(--color-text)]">
-                    {t("recipientsHeading")}
-                  </h2>
-                  {active.length === 0 ? (
-                    <EmptyState />
-                  ) : (
-                    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                      {summaries.map((s) => (
-                        <li key={s.id}>
-                          <RecipientTodayCard summary={s} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-
-                {/* TSK-002: the caller's tasks, sorted by due time. */}
-                {workspace && (
-                  <HomeTasks workspaceId={workspace.id} locale={locale} tasks={myTasks} isOwner />
-                )}
-              </>
-            )}
-          </main>
+          <main className="mx-auto max-w-5xl px-5 py-6 md:px-6">{loadFailed ? loadError : <EmptyState />}</main>
         </>
       ) : (
         renderCaregiverHome()

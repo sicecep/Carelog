@@ -3,11 +3,10 @@
 // Client pieces of the "Hari Ini" home screen. Client only because the sheets
 // hold open/close state; all data arrives as props from the server page.
 
-import Link from "next/link";
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
-import { OctagonAlert, ChevronRight, TriangleAlert, NotebookPen, CircleCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { OctagonAlert, ChevronRight, NotebookPen, CircleCheck } from "lucide-react";
 import type { LogCategory, Module } from "@/lib/constants.generated";
 import { CATEGORY_ORDER, categoryStyle } from "@/components/ui/CategoryIcon";
 import { LogFlow } from "@/components/ui/LogFlow";
@@ -183,82 +182,5 @@ function DaySummaryCard({
         onLogged={handleLogged}
       />
     </>
-  );
-}
-
-export interface RecipientTodaySummary {
-  id: string;
-  name: string;
-  lastMeal?: string;
-  lastMedication?: string;
-  entryCount: number;
-  incidentCount: number;
-  /** i18n key suffix of the most severe incident today, if any. */
-  topSeverity?: "low" | "medium" | "high" | "emergency";
-}
-
-/** Owner home: one card per recipient with today at a glance. The whole
- *  card opens the recipient's timeline. */
-export function RecipientTodayCard({ summary }: { summary: RecipientTodaySummary }) {
-  const t = useTranslations("today");
-  const tDashboard = useTranslations("dashboard");
-  const tSeverity = useTranslations("incidents.severities");
-  const locale = useLocale();
-  const initial = summary.name.trim().charAt(0).toUpperCase();
-
-  const stats = [
-    { label: t("lastMeal"), value: summary.lastMeal ?? "—" },
-    { label: t("lastMedication"), value: summary.lastMedication ?? "—" },
-    { label: t("entriesToday"), value: String(summary.entryCount) },
-    { label: t("incidentsToday"), value: String(summary.incidentCount) },
-  ];
-
-  return (
-    <Link
-      href={`/${locale}/recipients/${summary.id}`}
-      aria-label={tDashboard("openRecipient", { name: summary.name })}
-      className="card block transition-colors hover:bg-[var(--color-surface-hover)]"
-    >
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-lg font-semibold text-[var(--color-accent-ink)]"
-        >
-          {initial}
-        </span>
-        <h3 className="min-w-0 flex-1 text-lg font-semibold wrap-anywhere text-[var(--color-text)]">
-          {summary.name}
-        </h3>
-        <ChevronRight size={22} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-2">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-md bg-[var(--color-bg)] px-3 py-2">
-            <dt className="text-sm text-[var(--color-text-muted)]">{s.label}</dt>
-            <dd className="text-lg font-semibold tabular-nums text-[var(--color-text)]">{s.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {summary.topSeverity && (
-        // Status = colour + icon + text (DESIGN.md rule 8).
-        <p
-          className={`mt-3 flex items-center gap-2 rounded-md px-3 py-2 text-base font-medium ${
-            summary.topSeverity === "low"
-              ? "bg-[var(--color-sev-low-soft)] text-[var(--color-sev-low-ink)]"
-              : summary.topSeverity === "medium"
-                ? "bg-[var(--color-sev-medium-soft)] text-[var(--color-sev-medium-ink)]"
-                : "bg-[var(--color-sev-high-soft)] text-[var(--color-sev-high-ink)]"
-          }`}
-        >
-          <TriangleAlert size={20} aria-hidden="true" className="shrink-0" />
-          <span>
-            {t("incidentAlert", {
-              count: summary.incidentCount,
-              severity: tSeverity(summary.topSeverity),
-            })}
-          </span>
-        </p>
-      )}
-    </Link>
   );
 }
