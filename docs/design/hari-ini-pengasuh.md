@@ -117,8 +117,9 @@ tidak menambah catatan." Then "Catatan hari ini" with full attribution.
 - **"Urungkan" built:** the API reopens a done task as `todo` (an `in_progress` task comes back as
   `todo`).
 - **Owner name:** the owner's first name from their account ("Bersama Dewi & Rini"), owner first.
-- **Ringkasan card status:** the entries the page receives don't say which ones came from a day
-  summary, so the card always shows "Isi sebelum pulang". "Sudah diisi · {time}" needs the API to
-  expose it (follow-up).
+- **Ringkasan card status:** entries carry `is_summary` (migration
+  `20261128100000_report_entry_is_summary`), so the card shows "Belum diisi · isi sebelum pulang" or
+  "Sudah diisi · {time}" (latest summary today, by anyone). Summaries filed into an existing
+  detailed report before that migration can't be recovered and read as not filed.
 - **Not built yet:** the tile flash after saving (§3), the task detail sheet (§4, rows link
   nowhere for now), and the fade edge on an overflowing recipient pill row.

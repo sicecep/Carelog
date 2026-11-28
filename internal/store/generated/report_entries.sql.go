@@ -13,9 +13,9 @@ import (
 )
 
 const createReportEntry = `-- name: CreateReportEntry :one
-INSERT INTO report_entries (report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, created_at
+INSERT INTO report_entries (report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, is_summary)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, created_at, is_summary
 `
 
 type CreateReportEntryParams struct {
@@ -27,6 +27,7 @@ type CreateReportEntryParams struct {
 	ValueJson   []byte             `json:"value_json"`
 	PhotoUrls   []string           `json:"photo_urls"`
 	OccurredAt  pgtype.Timestamptz `json:"occurred_at"`
+	IsSummary   bool               `json:"is_summary"`
 }
 
 func (q *Queries) CreateReportEntry(ctx context.Context, arg CreateReportEntryParams) (ReportEntry, error) {
@@ -39,6 +40,7 @@ func (q *Queries) CreateReportEntry(ctx context.Context, arg CreateReportEntryPa
 		arg.ValueJson,
 		arg.PhotoUrls,
 		arg.OccurredAt,
+		arg.IsSummary,
 	)
 	var i ReportEntry
 	err := row.Scan(
@@ -52,6 +54,7 @@ func (q *Queries) CreateReportEntry(ctx context.Context, arg CreateReportEntryPa
 		&i.PhotoUrls,
 		&i.OccurredAt,
 		&i.CreatedAt,
+		&i.IsSummary,
 	)
 	return i, err
 }
@@ -84,7 +87,8 @@ SELECT
     e.value_json,
     e.photo_urls,
     e.occurred_at,
-    e.created_at
+    e.created_at,
+    e.is_summary
 FROM report_entries e
 JOIN daily_reports r ON r.id = e.report_id
 WHERE e.id = $1 AND r.workspace_id = $2
@@ -109,12 +113,13 @@ func (q *Queries) GetReportEntry(ctx context.Context, arg GetReportEntryParams) 
 		&i.PhotoUrls,
 		&i.OccurredAt,
 		&i.CreatedAt,
+		&i.IsSummary,
 	)
 	return i, err
 }
 
 const listReportEntries = `-- name: ListReportEntries :many
-SELECT id, report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, created_at FROM report_entries
+SELECT id, report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, created_at, is_summary FROM report_entries
 WHERE report_id = $1
 ORDER BY occurred_at
 `
@@ -139,6 +144,7 @@ func (q *Queries) ListReportEntries(ctx context.Context, reportID uuid.UUID) ([]
 			&i.PhotoUrls,
 			&i.OccurredAt,
 			&i.CreatedAt,
+			&i.IsSummary,
 		); err != nil {
 			return nil, err
 		}
@@ -162,6 +168,7 @@ SELECT
     e.photo_urls,
     e.occurred_at,
     e.created_at,
+    e.is_summary,
     r.id AS report_id,
     r.contributor_id,
     r.contributor_role,
@@ -193,6 +200,7 @@ type ListReportEntriesByRecipientAndDateRow struct {
 	PhotoUrls       []string           `json:"photo_urls"`
 	OccurredAt      pgtype.Timestamptz `json:"occurred_at"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	IsSummary       bool               `json:"is_summary"`
 	ReportID_2      uuid.UUID          `json:"report_id_2"`
 	ContributorID   uuid.UUID          `json:"contributor_id"`
 	ContributorRole string             `json:"contributor_role"`
@@ -221,6 +229,7 @@ func (q *Queries) ListReportEntriesByRecipientAndDate(ctx context.Context, arg L
 			&i.PhotoUrls,
 			&i.OccurredAt,
 			&i.CreatedAt,
+			&i.IsSummary,
 			&i.ReportID_2,
 			&i.ContributorID,
 			&i.ContributorRole,
@@ -242,7 +251,7 @@ SET category = $2, subcategory = $3, value_text = $4, value_number = $5, value_j
 WHERE report_entries.id = $1 AND EXISTS (
     SELECT 1 FROM daily_reports r WHERE r.id = report_entries.report_id AND r.workspace_id = $8
 )
-RETURNING id, report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, created_at
+RETURNING id, report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, created_at, is_summary
 `
 
 type UpdateReportEntryParams struct {
@@ -279,6 +288,7 @@ func (q *Queries) UpdateReportEntry(ctx context.Context, arg UpdateReportEntryPa
 		&i.PhotoUrls,
 		&i.OccurredAt,
 		&i.CreatedAt,
+		&i.IsSummary,
 	)
 	return i, err
 }

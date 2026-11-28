@@ -131,7 +131,9 @@ CREATE TABLE report_entries (
     -- URLs produced by the upload endpoint only — never arbitrary user input.
     photo_urls    TEXT[] NOT NULL DEFAULT '{}',
     occurred_at   TIMESTAMPTZ NOT NULL,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- CGR-007: written by the day-end summary (Hari Ini "Sudah diisi").
+    is_summary    BOOLEAN NOT NULL DEFAULT false
 );
 
 CREATE INDEX idx_report_entries_report_occurred ON report_entries(report_id, occurred_at);

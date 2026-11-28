@@ -240,6 +240,8 @@ export interface ReportEntry {
   contributor_id: string;
   contributor_name: string;
   contributor_role: string;
+  /** Written by the day-end summary (CGR-007): Hari Ini "Sudah diisi", timeline "Ringkasan" badge. */
+  is_summary: boolean;
 }
 
 export interface SummaryItem {

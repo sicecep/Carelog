@@ -384,6 +384,11 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
     const team = careTeamNames(members, assigned, viewerId);
     const ownUsername = members.find((m) => m.user_id === viewerId)?.username;
     const tasks = writer ? todayTasks(myTasks, today, nowClock, locale, tTasks("dueToday")) : [];
+    // Latest day-end summary entry today, by anyone (spec §0 "Sudah diisi · {time}").
+    const lastSummary = selectedEntries
+      .filter((e) => e.is_summary)
+      .reduce<string | undefined>((latest, e) => (!latest || e.occurred_at > latest ? e.occurred_at : latest), undefined);
+    const summaryFiledAt = lastSummary ? formatClock(lastSummary, locale, workspaceTimezone) : undefined;
 
     return (
       <>
@@ -504,6 +509,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
                   workspaceId={workspace.id}
                   modules={(selected.enabled_modules ?? []).filter(isModule)}
                   lastLogged={lastLoggedWithContributor(selectedEntries, viewerId, locale, workspaceTimezone)}
+                  summaryFiledAt={summaryFiledAt}
                 />
               )}
 
