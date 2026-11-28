@@ -12,8 +12,9 @@ interface AppHeaderProps {
   /** Detail pages: the title shown next to the back button on phones. */
   title?: string;
   /**
-   * "accent": on phones the bar is teal and flows into the page's teal hero
-   * band (the "Hari Ini" home). Desktop keeps the plain surface bar.
+   * "accent": the "Hari Ini" home. On phones the page's own greeting header
+   * replaces the wordmark, so the bar collapses to nothing but the bottom
+   * tab bar (brand v2: no hero band). Desktop keeps the plain surface bar.
    */
   tone?: "surface" | "accent";
 }
@@ -37,13 +38,17 @@ export async function AppHeader({ locale, backHref, backLabel, title, tone = "su
 
   return (
     <header
-      className={`sticky top-0 z-10 border-b pt-[env(safe-area-inset-top)] md:border-[var(--color-border)] md:bg-[var(--color-surface)] ${
+      className={`z-10 border-b pt-[env(safe-area-inset-top)] md:sticky md:top-0 md:border-[var(--color-border)] md:bg-[var(--color-surface)] ${
         accent
-          ? "border-transparent bg-[var(--color-hero)]"
-          : "border-[var(--color-border)] bg-[var(--color-surface)]"
+          ? "border-transparent bg-[var(--color-bg)]"
+          : "sticky top-0 border-[var(--color-border)] bg-[var(--color-surface)]"
       }`}
     >
-      <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-2 px-2 sm:px-6">
+      <div
+        className={`mx-auto flex max-w-5xl items-center justify-between gap-2 px-2 sm:px-6 md:min-h-16 ${
+          accent ? "" : "min-h-16"
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-1 md:gap-3">
           {backHref && <AppBarBack href={backHref} label={back} />}
           {backHref && title ? (
@@ -59,7 +64,7 @@ export async function AppHeader({ locale, backHref, backLabel, title, tone = "su
             <Wordmark
               locale={locale}
               label={common("appName")}
-              className={`inline-flex px-2 md:px-0 ${accent ? "text-[var(--color-on-hero)] md:text-[var(--color-accent-ink)]" : ""}`}
+              className={accent ? "hidden md:inline-flex" : "inline-flex px-2 md:px-0"}
             />
           )}
         </div>

@@ -110,9 +110,15 @@ tidak menambah catatan." Then "Catatan hari ini" with full attribution.
 8. Empty / no-recipient / error states as in §3 (no-recipient and error get the full empty-state
    pattern from DESIGN.md §8.12).
 
-## 7. Open questions
+## 7. Decisions (2026-11-28, when building)
 
-- "Urungkan" for task completion is new behaviour (the API must support reopening, which
-  `tasks.reopen` suggests it does). Confirm before building.
-- Which owner name appears in "Dirawat bersama": display name or "Mama/Papa" style label? Today the
-  owner has only a display name.
+- **Shift card removed** as in §6.1. It was the only check-in point, so caregivers cannot check in
+  until a new place for it is designed; existing shift history and Linimasa shift cards stay.
+- **"Urungkan" built:** the API reopens a done task as `todo` (an `in_progress` task comes back as
+  `todo`).
+- **Owner name:** the owner's first name from their account ("Bersama Dewi & Rini"), owner first.
+- **Ringkasan card status:** the entries the page receives don't say which ones came from a day
+  summary, so the card always shows "Isi sebelum pulang". "Sudah diisi · {time}" needs the API to
+  expose it (follow-up).
+- **Not built yet:** the tile flash after saving (§3), the task detail sheet (§4, rows link
+  nowhere for now), and the fade edge on an overflowing recipient pill row.

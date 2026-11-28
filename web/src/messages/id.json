@@ -13,7 +13,8 @@
     "filter": "Filter",
     "clear": "Bersihkan",
     "back": "Kembali",
-    "toastRegion": "Notifikasi"
+    "toastRegion": "Notifikasi",
+    "close": "Tutup"
   },
   "nav": {
     "dashboard": "Beranda",
@@ -466,8 +467,6 @@
     "passwordSet": "Atur kata sandi"
   },
   "shifts": {
-    "startShift": "Mulai Shift",
-    "endShift": "Akhiri Shift",
     "shiftsSectionLabel": "Shift pada hari ini",
     "stillOnShift": "Masih bertugas",
     "activeBadge": "Aktif",
@@ -485,24 +484,7 @@
     "filterFrom": "Dari",
     "filterTo": "Sampai",
     "filterClear": "Hapus filter",
-    "statusLabel": "Status shift",
-    "onShiftLabel": "Sedang bertugas",
-    "onShiftSince": "Dimulai pukul {time}",
-    "offShiftLabel": "Belum bertugas",
-    "offShiftBody": "Mulai shift ketika Anda mulai merawat hari ini.",
-    "checkingIn": "Memulai…",
-    "checkingOut": "Mengakhiri…",
-    "checkInError": "Gagal memulai shift. Silakan coba lagi.",
-    "checkOutError": "Gagal mengakhiri shift. Silakan coba lagi.",
-    "handoffPromptLabel": "Catatan serah terima untuk pengasuh berikutnya",
-    "handoffPromptOptional": "opsional",
-    "handoffPlaceholder": "Hal yang perlu diketahui pengasuh berikutnya…",
-    "confirmEndShift": "Akhiri shift",
-    "cancel": "Batal",
-    "nudgeTitle": "Mulai shift dulu?",
-    "nudgeBody": "Check-in membantu keluarga melihat siapa yang sedang bertugas sekarang. Anda juga bisa mencatat tanpa check-in.",
-    "nudgeStart": "Mulai shift dan catat",
-    "nudgeSkip": "Catat tanpa check-in"
+    "onShiftSince": "Dimulai pukul {time}"
   },
   "summarysheet": {
     "title": "Ringkasan Akhir Hari",
@@ -717,7 +699,12 @@
     "homeEmpty": "Tidak ada tugas terbuka. Semua sudah selesai.",
     "homeOwnerTitle": "Tugas",
     "homeOwnerEmpty": "Tidak ada tugas terbuka di profil perawatan Anda.",
-    "viewAll": "Lihat profil"
+    "viewAll": "Lihat profil",
+    "homeTitleCount": "Tugas saya ({count})",
+    "homeAll": "Semua",
+    "completeAria": "Tandai selesai: {title}",
+    "completedToast": "Tugas selesai",
+    "undo": "Urungkan"
   },
   "notifications": {
     "title": "Notifikasi",
@@ -849,13 +836,13 @@
     "quickLog": "Catat cepat",
     "quickLogFor": "Catat cepat untuk {name}",
     "tileLast": "terakhir {time}",
-    "tileNone": "belum",
+    "tileNone": "Belum",
     "tileAria": "Catat {category}, terakhir {time}",
     "tileAriaNone": "Catat {category}, belum ada hari ini",
     "moreCategories": "Kategori lain",
     "recentHeading": "Catatan hari ini",
     "seeAll": "Lihat semua",
-    "emptyToday": "Belum ada catatan hari ini. Ketuk salah satu tombol di atas untuk mencatat.",
+    "emptyToday": "Belum ada catatan hari ini. Ketuk salah satu ubin di atas untuk mencatat.",
     "standingNote": "Instruksi dari pengelola",
     "noRecipientsCaregiver": "Belum ada penerima perawatan yang ditugaskan ke Anda. Hubungi pengelola.",
     "lastMeal": "Makan terakhir",
@@ -865,6 +852,26 @@
     "onDuty": "{names} sedang bertugas",
     "nobodyOnDuty": "Belum ada yang bertugas",
     "incidentAlert": "{count, plural, other {# insiden hari ini}} · tertinggi: {severity}",
-    "openTimeline": "Buka linimasa {name}"
+    "openTimeline": "Buka linimasa {name}",
+    "greeting": "{period, select, morning {Selamat pagi} afternoon {Selamat siang} evening {Selamat sore} other {Selamat malam}}, {name} 💚",
+    "subline": "Mari buat hari {name} menyenangkan.",
+    "ageYears": "{count, plural, other {# tahun}}",
+    "ageMonths": "{count, plural, other {# bulan}}",
+    "ageNewborn": "Baru lahir",
+    "careTeam": "Bersama {names}",
+    "namesAnd": "&",
+    "allCategories": "Semua kategori",
+    "tileAriaBy": "Catat {category}, terakhir {time} oleh {name}",
+    "summaryCardTitle": "Ringkasan akhir hari",
+    "summaryCardHint": "Isi sebelum pulang",
+    "instructionMore": "Baca selengkapnya",
+    "viewerBanner": "Anda <b>Pemantau</b>: bisa melihat semua catatan {name}, tetapi tidak menambah catatan.",
+    "noRecipientTitle": "Belum ada yang Anda rawat",
+    "noRecipientBody": "Pengelola belum menugaskan Anda ke seseorang. Minta pengelola menambahkan Anda, lalu cek lagi.",
+    "checkAgain": "Cek lagi",
+    "signedInAs": "Masuk sebagai {username}",
+    "loadErrorTitle": "Hari ini belum bisa dimuat",
+    "loadErrorBody": "Periksa internet Anda, lalu coba lagi. Data Anda aman.",
+    "retry": "Coba lagi"
   }
 }

@@ -498,7 +498,12 @@ the page sits on cream. Specs: `docs/design/hari-ini-pengasuh.md` (approved) and
     logged it, their first name. A tile opens the logging sheet straight on that category's
     options (`LoggingSheet initialCategory`), so a log is three taps.
   - A full-width "Catat insiden" danger-outline button, the "Ringkasan akhir hari" card
-    (terracotta-soft, opens SummarySheet), then tasks and today's latest entries.
+    (terracotta-soft, opens SummarySheet), then "Tugas saya (n)" (up to 3, overdue first; a 56px
+    circle finishes a task, the toast offers "Urungkan") and today's latest entries.
+  - No shift card and no "start your shift first?" nudge (spec §6.1, phase 1, built 2026-11-28).
+    Caregivers cannot check in until a new place for it is designed.
+  - Viewers see the recipient card, a "Pemantau" info banner, the instruction and the entries;
+    no tiles, incident button, summary card or tasks.
 - **Owner** (`docs/design/hari-ini-pengelola.md`, approved): greeting "Halo, {name} 👋 / Bagaimana hari {recipient}?", the recipient
   card on terracotta-soft, "Hari ini, {date}", a 2×2 grid of summary tiles (counts from today's
   entries, never durations the app doesn't record), the "Ringkasan hari ini sudah diisi" success
@@ -744,7 +749,7 @@ revamped, not all at once.
 | ~~Fonts~~ | **Done.** Plus Jakarta Sans (`--font-heading`, applied to `h1`–`h4`) + Inter (`--font-sans`) via `app/fonts.ts` | — |
 | ~~Icons~~ | **Done.** `lucide-react` 1.73.0 with the §9 mapping, default 2px stroke (1.75 where Phosphor was thin); no filled icons. WhatsApp keeps its brand glyph (`components/ui/WhatsAppIcon.tsx`), as Lucide ships no brand logos | — |
 | ~~Radii and buttons~~ | **Done.** §5 radii and shadows; `.btn-base` and bespoke action buttons are `rounded-full` | Chips, option rows, segments and the PIN pad keep their radii until their page redesigns |
-| Quick-log tiles | White tiles with a category circle and a kunyit time pill | Pastel category tiles (§8.3) |
+| ~~Quick-log tiles~~ | **Done.** Pastel category tiles on Hari Ini (§8.3) with the last time and, for someone else's entry, their first name | — |
 | Sign-in screens (`AuthShell`) | Teal hero | Redesign in brand v2 (page 10) |
 
 ---

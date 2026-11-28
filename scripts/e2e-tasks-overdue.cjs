@@ -113,17 +113,23 @@ async function main() {
       iOverdue > -1 && iFuture > -1 && iOverdue < iFuture,
       `overdue@${iOverdue} future@${iFuture}`);
 
-    // ── TSK-002: advance from the HOME screen, no profile visit ───────────
-    const advanceBtn = cg.page.locator("button", { hasText: "Tandai Sedang dikerjakan" }).first();
-    const advanceCount = await advanceBtn.count();
-    check("H6. advance button on home screen", advanceCount >= 1, `count=${advanceCount}`);
-    if (advanceCount >= 1) {
-      await advanceBtn.click();
+    // ── TSK-002: finish from the HOME screen, then undo (Hari Ini §4) ─────
+    const doneBtn = cg.page.locator(`[data-testid='home-task-done-${overdueTaskId}']`);
+    const doneCount = await doneBtn.count();
+    check("H6. tap-to-finish circle on home screen", doneCount === 1, `count=${doneCount}`);
+    if (doneCount === 1) {
+      await doneBtn.click();
       await cg.page.waitForTimeout(1200);
       const st = sql(`SELECT status FROM tasks WHERE id='${overdueTaskId}'`)[0][0];
-      check("H7. home-screen click advanced the DB row", st === "in_progress", `status=${st}`);
+      check("H7. home-screen tap marked the DB row done", st === "done", `status=${st}`);
+      // "Urungkan" in the toast reopens it, so the overdue sweep below still
+      // has an open overdue task to find.
+      await cg.page.locator("button", { hasText: "Urungkan" }).click();
+      await cg.page.waitForTimeout(1200);
+      const back = sql(`SELECT status FROM tasks WHERE id='${overdueTaskId}'`)[0][0];
+      check("H7b. Urungkan reopened the task", back === "todo", `status=${back}`);
     } else {
-      check("H7. home-screen click advanced the DB row", false, "button missing");
+      check("H7. home-screen tap marked the DB row done", false, "button missing");
     }
 
     // ── Owner home shows workspace-wide tasks (owner is assigned none) ────
