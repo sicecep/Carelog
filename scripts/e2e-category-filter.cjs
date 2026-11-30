@@ -11,6 +11,7 @@
 //   5. The clear chip drops ?category= but keeps ?date=
 //   6. A category with no entries shows the category empty state
 //   7. An unknown ?category= falls back to every entry, no chip
+//   8. The date arrows keep ?category= when the day changes
 //
 // Run: node scripts/e2e-category-filter.cjs
 // E2E_SHOTS=<dir> also saves 360px screenshots there.
@@ -48,6 +49,7 @@ async function main() {
   const stamp = Date.now();
   const OWNER = `catfilter${stamp}@carelog.test`;
   const TODAY = jakartaDay(0);
+  const YESTERDAY = jakartaDay(-1);
   const pageErrors = [];
 
   try {
@@ -70,22 +72,30 @@ async function main() {
     );
     const rec = sql(`SELECT id FROM care_recipients WHERE full_name='${child}'`)[0][0];
 
-    sql(
-      `INSERT INTO daily_reports (workspace_id, recipient_id, report_date, contributor_id, contributor_role, status)
-       VALUES ('${ws}','${rec}','${TODAY}','${ownerId}','owner','submitted')`,
-    );
-    const rid = sql(
-      `SELECT id FROM daily_reports WHERE recipient_id='${rec}' AND report_date='${TODAY}'`,
-    )[0][0];
+    const reportFor = (day) => {
+      sql(
+        `INSERT INTO daily_reports (workspace_id, recipient_id, report_date, contributor_id, contributor_role, status)
+         VALUES ('${ws}','${rec}','${day}','${ownerId}','owner','submitted')`,
+      );
+      return sql(
+        `SELECT id FROM daily_reports WHERE recipient_id='${rec}' AND report_date='${day}'`,
+      )[0][0];
+    };
+    const rid = reportFor(TODAY);
+    const ridYesterday = reportFor(YESTERDAY);
     const MEAL_A = `Bubur ayam ${stamp}`;
     const MEAL_B = `Pisang kukus ${stamp}`;
     const SLEEP = `Tidur siang ${stamp}`;
     const NOTE = `Catatan sore ${stamp}`;
-    const entry = (category, text, utcTime) =>
+    const entry = (category, text, utcTime, report = rid, day = TODAY) =>
       sql(
         `INSERT INTO report_entries (report_id, category, value_text, photo_urls, occurred_at)
-         VALUES ('${rid}','${category}','${text}','{}','${TODAY}T${utcTime}Z')`,
+         VALUES ('${report}','${category}','${text}','{}','${day}T${utcTime}Z')`,
       );
+    const MEAL_Y = `Nasi tim ${stamp}`;
+    const SLEEP_Y = `Tidur malam ${stamp}`;
+    entry("meal", MEAL_Y, "01:00:00", ridYesterday, YESTERDAY);
+    entry("sleep", SLEEP_Y, "06:00:00", ridYesterday, YESTERDAY);
     entry("meal", MEAL_A, "00:30:00");
     entry("sleep", SLEEP, "05:00:00");
     entry("meal", MEAL_B, "07:15:00");
@@ -143,6 +153,24 @@ async function main() {
     body = await page.innerText("body");
     check("7. unknown category shows every entry, no chip",
       body.includes(SLEEP) && body.includes(MEAL_A) && (await clearChip.count()) === 0);
+
+    // ── 8. Date arrows keep the category ──────────────────────────────────
+    await page.goto(`${WEB}${recipientPath}?date=${TODAY}&category=meal`, { waitUntil: "networkidle" });
+    const prevHref = await page.locator("[data-testid='date-prev']").getAttribute("href");
+    check("8a. prev arrow keeps ?category=",
+      prevHref === `${recipientPath}?date=${YESTERDAY}&category=meal`, prevHref);
+    await page.locator("[data-testid='date-prev']").click();
+    await page.waitForURL((u) => u.searchParams.get("date") === YESTERDAY);
+    await page.waitForLoadState("networkidle");
+    body = await page.innerText("body");
+    check("8b. yesterday shows only its meal",
+      body.includes(MEAL_Y) && !body.includes(SLEEP_Y) && (await clearChip.count()) === 1);
+    const nextHref = await page.locator("[data-testid='date-next']").getAttribute("href");
+    check("8c. next arrow keeps ?category=",
+      nextHref === `${recipientPath}?date=${TODAY}&category=meal`, nextHref);
+    const todayHref = await page.locator("[data-testid='date-today']").getAttribute("href");
+    check("8d. 'Hari ini' keeps ?category=",
+      todayHref === `${recipientPath}?date=${TODAY}&category=meal`, todayHref);
 
     check("no page errors", pageErrors.length === 0, pageErrors.join(" | "));
   } finally {
