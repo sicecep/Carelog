@@ -252,7 +252,7 @@ export async function OwnerToday(props: OwnerTodayProps) {
                   return (
                     <li key={cat}>
                       <Link
-                        href={recipientHref}
+                        href={`${recipientHref}?date=${today}&category=${cat}`}
                         data-testid={`owner-tile-${cat}`}
                         aria-label={t("tileAriaOwner", { category: label, value })}
                         className={`flex h-full min-h-36 flex-col items-center justify-center gap-1 rounded-xl px-2 py-4 text-center ${soft}`}
