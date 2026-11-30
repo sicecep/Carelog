@@ -355,6 +355,8 @@ export default async function RecipientDetailPage({
                   date={viewDate}
                   today={today}
                   minDate={minDate}
+                  category={activeCategory}
+                  contributor={activeContributorId}
                 />
               </div>
 

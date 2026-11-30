@@ -17,6 +17,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
  * server already knows the workspace timezone, and a browser in a different
  * zone would otherwise disagree about which day is today and render a
  * "next day" arrow into the future.
+ *
+ * The active `?category=` and `?contributor=` filters ride along, so
+ * stepping through days keeps "only meals" or "only this caregiver".
  */
 export function DateNav({
   locale,
@@ -24,6 +27,8 @@ export function DateNav({
   date,
   today,
   minDate,
+  category,
+  contributor,
 }: {
   locale: string;
   recipientId: string;
@@ -33,11 +38,20 @@ export function DateNav({
   today: string;
   /** Oldest reachable day on this plan, YYYY-MM-DD; undefined = unlimited. */
   minDate?: string;
+  /** Active `?category=` filter, kept when the day changes. */
+  category?: string;
+  /** Active `?contributor=` filter, kept when the day changes. */
+  contributor?: string;
 }) {
   const t = useTranslations("timeline");
   const router = useRouter();
 
-  const hrefFor = (d: string) => `/${locale}/recipients/${recipientId}?date=${d}`;
+  const hrefFor = (d: string) => {
+    const params = new URLSearchParams({ date: d });
+    if (category) params.set("category", category);
+    if (contributor) params.set("contributor", contributor);
+    return `/${locale}/recipients/${recipientId}?${params.toString()}`;
+  };
 
   const shift = (days: number) => {
     // Parse as UTC and shift in whole days: constructing a local Date from
