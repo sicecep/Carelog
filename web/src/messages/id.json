@@ -796,6 +796,9 @@
     "contributorAll": "Semua",
     "contributorUnknown": "Tidak diketahui",
     "emptyForContributor": "Kontributor ini tidak mencatat apa pun pada tanggal ini.",
+    "categoryFilterActive": "Menampilkan: {category}",
+    "categoryFilterClear": "Hapus filter {category}, tampilkan semua catatan",
+    "emptyForCategory": "Tidak ada catatan untuk {category} pada tanggal ini.",
     "shiftsSectionLabel": "Shift pada hari ini"
   },
   "reminderSettings": {

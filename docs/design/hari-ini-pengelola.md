@@ -66,7 +66,7 @@ sheet (DESIGN.md §8.6).
   open incidents.
 - **Tiles:** counts add a day-summary entry's own count (`is_summary` + `value_number`); mood
   shows the latest mood label, health the latest vital ("36.8 °C"). Tiles link to the recipient
-  Linimasa; it has no category filter yet, so it opens unfiltered (follow-up).
+  Linimasa filtered to their category (`?date=<today>&category=<id>`); a chip there clears it.
 - **Day summary card** uses `is_summary`: who filed it and when; otherwise "belum diisi" with the
   assigned caregivers' first names, or the empty-day copy when nothing is logged.
 - **Tasks kept** (owner's call): "Tugas (n)" below "Lihat semua catatan hari ini", the same

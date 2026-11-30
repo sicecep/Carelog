@@ -24,6 +24,8 @@ import { RecipientTabs } from "./recipient-tabs";
 import { DetailActions } from "./detail-actions";
 import { DaySummaryTrigger, DetailHeader, TimelineList } from "./detail-sections";
 import { AppHeader } from "@/components/ui/AppHeader";
+import { CategoryFilterChip } from "@/components/ui/CategoryFilterChip";
+import { CATEGORY_ORDER } from "@/components/ui/CategoryIcon";
 import { ContributorChips } from "@/components/ui/ContributorChips";
 import { DateNav } from "@/components/ui/DateNav";
 import { ParentNotes } from "@/components/ui/ParentNotes";
@@ -34,7 +36,7 @@ import { dayInTimezone, shiftDay } from "@/lib/day";
 
 interface RecipientPageProps {
   params: Promise<{ locale: string; id: string }>;
-  searchParams: Promise<{ date?: string; contributor?: string; tab?: string }>;
+  searchParams: Promise<{ date?: string; contributor?: string; category?: string; tab?: string }>;
 }
 
 export default async function RecipientDetailPage({
@@ -42,13 +44,19 @@ export default async function RecipientDetailPage({
   searchParams,
 }: RecipientPageProps) {
   const { locale, id } = await params;
-  const { date: dateParam, contributor: contributorParam, tab: tabParam } = await searchParams;
+  const {
+    date: dateParam,
+    contributor: contributorParam,
+    category: categoryParam,
+    tab: tabParam,
+  } = await searchParams;
   // Three sections behind a segmented control (UI revamp phase 3). Plain
   // links, so each is a shareable URL and the back button works.
   const tab: "timeline" | "profile" | "tasks" =
     tabParam === "profile" || tabParam === "tasks" ? tabParam : "timeline";
   const t = await getTranslations({ locale, namespace: "recipients" });
   const tTimeline = await getTranslations({ locale, namespace: "timeline" });
+  const tCategories = await getTranslations({ locale, namespace: "reports.categories" });
 
   // Server Component fetch: forward the incoming Cookie header explicitly —
   // a server-side fetch has no cookie jar (same pattern as the dashboard).
@@ -176,6 +184,17 @@ export default async function RecipientDetailPage({
   // redirect() throws NEXT_REDIRECT — must run outside try/catch.
   if (redirectToLogin) redirect(`/${locale}/login`);
 
+  // Category filter (hari-ini-pengelola.md §1.6: the owner Hari Ini tiles
+  // land here filtered). An unknown ?category= falls back to everything,
+  // like a stale ?contributor=. Incidents and shift cards carry no log
+  // category, so a category view hides them: "show me only meals".
+  const activeCategory = CATEGORY_ORDER.find((c) => c === categoryParam);
+  const categoryEntries = activeCategory
+    ? entries.filter((e) => e.category === activeCategory)
+    : entries;
+  const categoryIncidents = activeCategory ? [] : incidents;
+  const visibleShifts = activeCategory ? [] : shifts;
+
   // RPT-002: derive contributor chips from the day's actual activity.
   // Building this from the SAME payload the timeline renders keeps the
   // chip set impossible to disagree with the entries below (no ghost chip
@@ -184,12 +203,12 @@ export default async function RecipientDetailPage({
   // occurrence so the chips read chronologically alongside the timeline.
   const contributors: Array<{ id: string; name: string }> = [];
   const seenContribIds = new Set<string>();
-  for (const e of entries) {
+  for (const e of categoryEntries) {
     if (!e.contributor_id || seenContribIds.has(e.contributor_id)) continue;
     seenContribIds.add(e.contributor_id);
     contributors.push({ id: e.contributor_id, name: e.contributor_name });
   }
-  for (const i of incidents) {
+  for (const i of categoryIncidents) {
     if (!i.reporter_id || seenContribIds.has(i.reporter_id)) continue;
     seenContribIds.add(i.reporter_id);
     contributors.push({ id: i.reporter_id, name: i.reporter_name ?? "" });
@@ -203,11 +222,17 @@ export default async function RecipientDetailPage({
       ? contributorParam
       : undefined;
   const filteredEntries = activeContributorId
-    ? entries.filter((e) => e.contributor_id === activeContributorId)
-    : entries;
+    ? categoryEntries.filter((e) => e.contributor_id === activeContributorId)
+    : categoryEntries;
   const filteredIncidents = activeContributorId
-    ? incidents.filter((i) => i.reporter_id === activeContributorId)
-    : incidents;
+    ? categoryIncidents.filter((i) => i.reporter_id === activeContributorId)
+    : categoryIncidents;
+
+  // Clearing the category keeps the day and the contributor in view.
+  const clearCategoryParams = new URLSearchParams({ date: viewDate });
+  if (activeContributorId) clearCategoryParams.set("contributor", activeContributorId);
+  const clearCategoryHref = `/${locale}/recipients/${id}?${clearCategoryParams.toString()}`;
+  const activeCategoryLabel = activeCategory ? tCategories(activeCategory) : "";
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)] pb-20 md:pb-0">
@@ -333,6 +358,17 @@ export default async function RecipientDetailPage({
                 />
               </div>
 
+              {!historyGated && activeCategory && (
+                <div className="mb-4">
+                  <CategoryFilterChip
+                    category={activeCategory}
+                    label={tTimeline("categoryFilterActive", { category: activeCategoryLabel })}
+                    clearHref={clearCategoryHref}
+                    clearLabel={tTimeline("categoryFilterClear", { category: activeCategoryLabel })}
+                  />
+                </div>
+              )}
+
               {/* RPT-002: contributor chips render only when the day has
                   more than one contributor. Hidden by the component itself
                   otherwise — noise for the common case of one caregiver on
@@ -345,13 +381,13 @@ export default async function RecipientDetailPage({
                     contributors={contributors}
                     activeContributorId={activeContributorId}
                     date={viewDate}
+                    category={activeCategory}
                   />
                 </div>
               )}
 
               {!historyGated &&
-                shifts.length > 0 &&
-                filteredEntries.length + filteredIncidents.length + shifts.length > 0 && (
+                visibleShifts.length > 0 && (
                   <section
                     aria-label={tTimeline("shiftsSectionLabel")}
                     data-testid="shift-cards-section"
@@ -366,7 +402,7 @@ export default async function RecipientDetailPage({
                         change tier. Sorted by check-in, which preserves the
                         chronological reading order that "inline" was really
                         about. */}
-                    {[...shifts]
+                    {[...visibleShifts]
                       .sort((a, b) => a.checked_in_at.localeCompare(b.checked_in_at))
                       // A caregiver-chip filter narrows shifts too so the
                       // page reads consistently: "show me only this person"
@@ -409,7 +445,9 @@ export default async function RecipientDetailPage({
                   className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-8 text-center"
                 >
                   <p className="text-base text-[var(--color-text)]">
-                    {activeContributorId
+                    {activeCategory
+                      ? tTimeline("emptyForCategory", { category: activeCategoryLabel })
+                      : activeContributorId
                       ? tTimeline("emptyForContributor")
                       : viewDate === today
                       ? tTimeline("emptyToday")

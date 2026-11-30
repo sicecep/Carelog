@@ -17,8 +17,9 @@ import { cn } from "@/lib/utils";
  * from the URL, not from local state, so a server-side render with a
  * ?contributor= param already highlights the right chip on first paint.
  *
- * Preserves the current `?date=` so switching contributors doesn't
- * silently jump the caller back to today.
+ * Preserves the current `?date=` and `?category=` so switching
+ * contributors doesn't silently jump the caller back to today or drop
+ * the category filter.
  */
 export function ContributorChips({
   locale,
@@ -26,6 +27,7 @@ export function ContributorChips({
   contributors,
   activeContributorId,
   date,
+  category,
 }: {
   locale: string;
   recipientId: string;
@@ -35,6 +37,8 @@ export function ContributorChips({
   activeContributorId?: string;
   /** The currently viewed day (YYYY-MM-DD), preserved across chip clicks. */
   date: string;
+  /** The active `?category=` filter, preserved across chip clicks. */
+  category?: string;
 }) {
   const t = useTranslations("timeline");
 
@@ -55,6 +59,7 @@ export function ContributorChips({
   const hrefFor = (contributorId?: string) => {
     const params = new URLSearchParams();
     if (date) params.set("date", date);
+    if (category) params.set("category", category);
     if (contributorId) params.set("contributor", contributorId);
     const qs = params.toString();
     return `/${locale}/recipients/${recipientId}${qs ? `?${qs}` : ""}`;

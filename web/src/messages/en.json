@@ -796,6 +796,9 @@
     "contributorAll": "All",
     "contributorUnknown": "Unknown",
     "emptyForContributor": "This contributor did not log anything on this day.",
+    "categoryFilterActive": "Showing: {category}",
+    "categoryFilterClear": "Clear the {category} filter and show every entry",
+    "emptyForCategory": "Nothing logged for {category} on this day.",
     "shiftsSectionLabel": "Shifts on this day"
   },
   "reminderSettings": {
