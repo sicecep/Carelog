@@ -1,491 +1,665 @@
 "use client";
 
-/* Photo previews render remote storage URLs; next/image gains nothing here.
-   The transient object-URL preview path now lives in ./photo-attachments,
-   which has its own eslint-disable next to the preview <img>. */
+// The logging sheet (docs/design/logging-sheet.md, variant B "pick, then
+// Simpan", brand v2 §0). A tile opens it on one category's options; "Catat
+// kegiatan" opens it on the category picker. Picking an option only selects
+// it: the pinned "Simpan {option}" footer saves.
 
-import { useState, useCallback, useMemo } from "react";
-import { useTranslations } from "next-intl";
-import { Clock } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Check, ChevronLeft, Clock, Loader2, Mic, TriangleAlert, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { type LogCategory, type Module, VITAL_SPECS } from "@/lib/constants.generated";
 import { LOG_SUBCATEGORIES, type LogSubcategory } from "@/lib/log-subcategories";
 import { recipientApi, APIError } from "@/lib/api-client";
+import { buildBackfillOptions, type BackfillOption } from "@/lib/backfill";
+import { formatClock } from "@/lib/format-time";
+import { useSpeechInput } from "@/lib/use-speech-input";
+import type { AlreadyLogged } from "@/lib/already-logged";
+import { categoryStyle } from "./CategoryIcon";
 import { CategoryGrid } from "./CategoryGrid";
 import { PhotoRow, PHOTO_MAX, usePhotoAttachments } from "./photo-attachments";
 import { BottomSheet } from "./BottomSheet";
-import { buildBackfillOptions, type BackfillOption } from "@/lib/backfill";
 
 interface LoggingSheetProps {
   /** Whether the sheet is open. Controlled by the parent (e.g. a FAB). */
   open: boolean;
   onClose: () => void;
   recipientId: string;
+  /** Shown as "untuk {name}" under the title. */
+  recipientName: string;
   workspaceId: string;
-  /** The recipient's enabled modules; the category grid offers only these. */
+  /** The recipient's enabled modules: the category picker offers only these. */
   modules: readonly Module[];
-  /** Called after a successful save so the parent can refresh a timeline, etc. */
-  onLogged?: () => void;
+  /** Called after a successful save with the logged category. */
+  onLogged?: (category: LogCategory) => void;
   /**
    * Open straight on this category's options (a quick-log tile on the home
-   * screen) instead of the category grid. Read once on mount: the parent
+   * screen) instead of the category picker. Read once on mount: the parent
    * remounts the sheet (a new `key`) for each opening.
    */
   initialCategory?: LogCategory;
+  /** Today's latest entry by someone else, per category the banner covers. */
+  alreadyLogged?: Partial<Record<LogCategory, AlreadyLogged>>;
 }
 
-type Step = "category" | "subcategory" | "backfill" | "vital";
+type Step = "category" | "options" | "vital" | "time" | "discard";
 
 const NOTE_MAX = 500;
+// The counter appears from 80% of the limit (spec §5.6).
+const NOTE_COUNTER_FROM = Math.floor(NOTE_MAX * 0.8);
+// "Jam tepat" shows the last three hours; "Lebih awal" shows the rest of today.
+const SLOTS_SHOWN = 6;
+const SLOTS_ALL = 48;
+// The shake on "Simpan" with nothing picked (DESIGN.md §7); matches --animate-shake.
+const SHAKE_MS = 400;
 
-// Categories logged as free text rather than a subcategory button. A note
-// needs text; learning and therapy have no subcategory set, so a short
-// description is offered but optional.
+// Option chip (DESIGN.md §8.3). Selected = accent-soft fill + 2px accent
+// border + check icon + 600 weight: three signals, never colour alone.
+const CHIP =
+  "touch-target flex w-full items-center justify-center gap-1.5 rounded-md border-[1.5px] border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 text-center text-base font-medium text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-60";
+const CHIP_ON =
+  "border-2 border-[var(--color-accent)] bg-[var(--color-accent-soft)] font-semibold text-[var(--color-accent-ink)] hover:bg-[var(--color-accent-soft)]";
+
+// Categories logged as free text rather than an option. A note needs text;
+// learning and therapy have no options, so text is offered but optional.
 const TEXT_CATEGORIES = ["note", "learning", "therapy"] as const satisfies readonly LogCategory[];
 type TextCategory = (typeof TEXT_CATEGORIES)[number];
 const isTextCategory = (c: LogCategory | null): c is TextCategory =>
   c !== null && (TEXT_CATEGORIES as readonly string[]).includes(c);
-// PHOTO_MAX, PendingPhoto, PhotoRow and the pending-photo state machinery
-// live in ./photo-attachments so incidents (CGR-015) share one
-// implementation — including the FileList live-view fix and the object-URL
-// cleanup, both of which were real bugs here.
 
-// A category with options (or free text) opens on its option step; one with
-// neither would save on the first tap, so it starts on the grid instead —
-// a quick-log tile must never log something by itself.
-function startsOnOptions(c: LogCategory | undefined): c is LogCategory {
-  return c !== undefined && (isTextCategory(c) || (LOG_SUBCATEGORIES[c] ?? []).length > 0);
+// A typical reading per vital field, shown in the range error ("Contoh: 37,8").
+const VITAL_EXAMPLES: Record<string, Record<string, number>> = {
+  temperature: { value: 37.8 },
+  blood_pressure: { systolic: 120, diastolic: 80 },
+  spo2: { value: 98 },
+  weight: { value: 12.5 },
+};
+
+type VitalSpec = (typeof VITAL_SPECS)[keyof typeof VITAL_SPECS];
+
+/** "37,8" or "37.8" → 37.8; NaN for blank or non-numeric text. */
+function parseDecimal(raw: string): number {
+  const text = raw.trim().replace(",", ".");
+  return text === "" ? NaN : Number(text);
+}
+
+/** The phone's own zone: the backfill choices are built from its clock. */
+function deviceTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 export function LoggingSheet({
   open,
   onClose,
   recipientId,
+  recipientName,
   workspaceId,
   modules,
   onLogged,
   initialCategory,
+  alreadyLogged,
 }: LoggingSheetProps) {
   const t = useTranslations("logging");
+  const tCommon = useTranslations("common");
   const tCategories = useTranslations("reports.categories");
   const tSubcategories = useTranslations("logging.subcategories");
   const tVitalFields = useTranslations("logging.vitalFields");
+  const locale = useLocale();
 
-  const [step, setStep] = useState<Step>(() =>
-    startsOnOptions(initialCategory) ? "subcategory" : "category"
-  );
-  const [category, setCategory] = useState<LogCategory | null>(() =>
-    startsOnOptions(initialCategory) ? initialCategory : null
-  );
-  const [submitting, setSubmitting] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>(initialCategory ? "options" : "category");
+  // Where "Kapan?" and "Buang catatan ini?" return to.
+  const [returnTo, setReturnTo] = useState<Step>("options");
+  const [category, setCategory] = useState<LogCategory | null>(initialCategory ?? null);
+  const [selected, setSelected] = useState<LogSubcategory | undefined>(undefined);
   const [noteText, setNoteText] = useState("");
-  const [occurredAt, setOccurredAt] = useState<Date | undefined>(undefined);
-  const [backfillMode, setBackfillMode] = useState(false);
-  const [pendingSub, setPendingSub] = useState<LogSubcategory | undefined>(undefined);
   const [vitalValues, setVitalValues] = useState<Record<string, string>>({});
-  // CGR-008: photos picked before submit; compressed + uploaded on save.
-  // Shared with the incident sheet via ./photo-attachments.
+  const [vitalTried, setVitalTried] = useState(false);
+  // undefined = "Sekarang": the save takes the time of the tap.
+  const [occurredAt, setOccurredAt] = useState<BackfillOption | undefined>(undefined);
+  const [moreSlots, setMoreSlots] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [shaking, setShaking] = useState(false);
   const { photos, addPhotos, removePhoto, clearPhotos, uploadPhotos } = usePhotoAttachments();
 
-  const backfillOptions = useMemo(() => buildBackfillOptions(), []);
-
-  // The spec for the vital being entered, when the sheet is on the vital step.
-  const vitalSpec = pendingSub ? VITAL_SPECS[pendingSub] : undefined;
-
-  const reset = useCallback(() => {
-    clearPhotos();
-    setStep("category");
-    setCategory(null);
-    setSubmitting(null);
-    setError(null);
-    setNoteText("");
-    setOccurredAt(undefined);
-    setBackfillMode(false);
-    setPendingSub(undefined);
-    setVitalValues({});
-  }, [clearPhotos]);
-
-  const handleClose = useCallback(() => {
-    reset();
-    onClose();
-  }, [reset, onClose]);
-
-
-  const submitEntry = useCallback(
-    async (
-      cat: LogCategory,
-      sub: LogSubcategory | undefined,
-      text?: string,
-      time?: Date,
-      vitals?: Record<string, number>
-    ) => {
-      setSubmitting(sub ?? (text ? "__text__" : "__none__"));
-      setError(null);
-      try {
-        // CGR-008: photos upload first; a failure here aborts the entry so
-        // a "photo attached" promise is never silently broken.
-        const photoUrls = photos.length > 0 ? await uploadPhotos(workspaceId) : undefined;
-        await recipientApi.createEntry(workspaceId, recipientId, {
-          category: cat,
-          subcategory: sub,
-          value_text: text,
-          value_json: vitals,
-          photo_urls: photoUrls,
-          occurred_at: (time ?? occurredAt ?? new Date()).toISOString(),
-        });
-        // DESIGN.md §8.7: close straight away and confirm with a toast, so
-        // the caregiver is back on the timeline instead of waiting on a
-        // success panel inside the sheet.
-        toast.success(t("logged"));
-        onLogged?.();
-        handleClose();
-      } catch (err) {
-        setError(err instanceof APIError ? err.message : t("errorGeneric"));
-      } finally {
-        setSubmitting(null);
-      }
-    },
-    [workspaceId, recipientId, onLogged, handleClose, t, occurredAt, photos, uploadPhotos]
+  // Taken once per opening: the sheet is remounted for each one.
+  const [openedAt] = useState(() => new Date());
+  const [timezone] = useState(deviceTimezone);
+  const clock = useCallback((d: Date) => formatClock(d.toISOString(), locale, timezone), [locale, timezone]);
+  const backfill = useMemo(
+    () => buildBackfillOptions(openedAt, moreSlots ? SLOTS_ALL : SLOTS_SHOWN),
+    [openedAt, moreSlots]
   );
 
-  const handleCategorySelect = useCallback((cat: LogCategory) => {
-    setCategory(cat);
-    setError(null);
-    const subs = LOG_SUBCATEGORIES[cat] ?? [];
-    if (isTextCategory(cat)) {
-      setStep("subcategory");
-    } else if (subs.length === 0) {
-      if (backfillMode) {
-        setPendingSub(undefined);
-        setStep("backfill");
-      } else {
-        void submitEntry(cat, undefined);
-      }
-    } else {
-      setStep("subcategory");
-    }
-  }, [backfillMode, submitEntry]);
-
-  const handleSubSelect = useCallback((sub: LogSubcategory) => {
-    if (VITAL_SPECS[sub]) {
-      // Vitals (CGR-009) need a numeric measurement before they can be
-      // logged — a health record without a number is worse than none.
-      setPendingSub(sub);
-      setVitalValues({});
-      setError(null);
-      setStep("vital");
-      return;
-    }
-    if (backfillMode) {
-      setPendingSub(sub);
-      setStep("backfill");
-    } else {
-      if (category) void submitEntry(category, sub);
-    }
-  }, [category, backfillMode, submitEntry]);
-
-  const handleBackfillSelect = useCallback((opt: BackfillOption) => {
-    if (!category) return;
-    const vitals = vitalSpec ? parseVitalValues(vitalSpec, vitalValues) : undefined;
-    if (vitalSpec && vitals === undefined) return; // invalid entries: stay put
-    void submitEntry(
-      category,
-      pendingSub,
-      isTextCategory(category) ? noteText.trim() || undefined : undefined,
-      opt.date,
-      vitals
-    );
-  }, [category, pendingSub, noteText, vitalSpec, vitalValues, submitEntry]);
+  const speech = useSpeechInput(locale, (text) =>
+    setNoteText((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text).slice(0, NOTE_MAX))
+  );
 
   const subcategories = category ? LOG_SUBCATEGORIES[category] ?? [] : [];
-  // A typed note or picked photos must not vanish on a stray tap outside or
-  // an Escape press; the close button still closes deliberately.
+  const vitalSpec: VitalSpec | undefined = selected ? VITAL_SPECS[selected] : undefined;
+  const banner = category ? alreadyLogged?.[category] : undefined;
+  // A typed note or a picked photo must not vanish on a stray tap; an option
+  // pick alone is one tap to redo, so it doesn't ask (spec §3).
   const hasUnsavedInput = noteText.trim() !== "" || photos.length > 0;
+
+  const optionLabel = (sub: string) => tSubcategories(`${category}.${sub}` as Parameters<typeof tSubcategories>[0]);
+  // What the save is called: "Makan siang", "Suhu Tubuh", or the category for free text.
+  const savingWhat = selected ? optionLabel(selected) : category ? tCategories(category) : "";
+  const timeLabel = occurredAt
+    ? occurredAt.kind === "block"
+      ? t("timeBlock", { block: t(`backfillBlocks.${occurredAt.key}`), time: clock(occurredAt.date) })
+      : clock(occurredAt.date)
+    : t("timeNow", { time: clock(openedAt) });
+
+  const close = useCallback(() => {
+    speech.stop();
+    clearPhotos();
+    onClose();
+  }, [speech, clearPhotos, onClose]);
+
+  // BottomSheet calls this for the close button, Escape and a tap outside.
+  const requestClose = useCallback(() => {
+    if (step === "discard") {
+      setStep(returnTo);
+      return;
+    }
+    if (hasUnsavedInput && !submitting) {
+      speech.stop();
+      setReturnTo(step);
+      setStep("discard");
+      return;
+    }
+    if (!submitting) close();
+  }, [step, returnTo, hasUnsavedInput, submitting, speech, close]);
+
+  const shake = useCallback((message: string) => {
+    setHint(message);
+    setShaking(true);
+    setTimeout(() => setShaking(false), SHAKE_MS);
+  }, []);
+
+  const save = useCallback(async () => {
+    if (!category) return;
+    let vitals: Record<string, number> | undefined;
+    if (vitalSpec) {
+      vitals = parseVitalValues(vitalSpec, vitalValues);
+      if (!vitals) {
+        setVitalTried(true);
+        return;
+      }
+    } else if (subcategories.length > 0 && !selected) {
+      shake(t("pickFirst"));
+      return;
+    } else if (category === "note" && noteText.trim() === "") {
+      shake(t("writeFirst"));
+      return;
+    }
+    speech.stop();
+    setHint(null);
+    setFailed(null);
+    setSubmitting(true);
+    const when = occurredAt?.date ?? new Date();
+    try {
+      // CGR-008: photos upload first; a failure aborts the entry so a
+      // "photo attached" promise is never silently broken.
+      const photoUrls = photos.length > 0 ? await uploadPhotos(workspaceId) : undefined;
+      await recipientApi.createEntry(workspaceId, recipientId, {
+        category,
+        subcategory: selected,
+        value_text: noteText.trim() || undefined,
+        value_json: vitals,
+        photo_urls: photoUrls,
+        occurred_at: when.toISOString(),
+      });
+      toast.success(t("savedToast", { what: savingWhat, time: clock(when) }));
+      onLogged?.(category);
+      close();
+    } catch (err) {
+      // A server rejection says why; anything else is most likely the network.
+      setFailed(err instanceof APIError && err.status < 500 ? err.message : t("failedBody"));
+      setSubmitting(false);
+    }
+  }, [shake, category, vitalSpec, vitalValues, subcategories.length, selected, noteText, occurredAt, photos, uploadPhotos, workspaceId, recipientId, savingWhat, clock, onLogged, close, speech, t]);
+
+  const pickCategory = (cat: LogCategory) => {
+    setCategory(cat);
+    setSelected(undefined);
+    setVitalValues({});
+    setHint(null);
+    setFailed(null);
+    setStep("options");
+  };
+
+  const pickOption = (sub: LogSubcategory) => {
+    setSelected(sub);
+    setHint(null);
+    if (VITAL_SPECS[sub]) {
+      // A health record without a number is worse than none (CGR-009).
+      setVitalValues({});
+      setVitalTried(false);
+      setStep("vital");
+    }
+  };
+
+  const openTime = () => {
+    setReturnTo(step);
+    setStep("time");
+  };
+
+  const pickTime = (opt: BackfillOption | undefined) => {
+    setOccurredAt(opt);
+    setStep(returnTo);
+  };
+
+  const back = () => {
+    if (step === "time") setStep(returnTo);
+    else if (step === "vital") {
+      setSelected(undefined);
+      setStep("options");
+    } else setStep("category");
+  };
+
+  // ---- header -------------------------------------------------------------
+
+  const style = category ? categoryStyle(category) : undefined;
+  const showBack = step === "time" || step === "vital" || (step === "options" && !initialCategory);
+  const leading =
+    step === "discard" ? undefined : (
+      <>
+        {showBack && (
+          <button
+            type="button"
+            onClick={back}
+            aria-label={t("back")}
+            data-testid="logging-back"
+            className="touch-target -ml-3 flex shrink-0 items-center justify-center rounded-full text-[var(--color-text)]"
+          >
+            <ChevronLeft size={26} aria-hidden="true" />
+          </button>
+        )}
+        {style && step !== "time" && step !== "category" && (
+          <span
+            aria-hidden="true"
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md ${style.soft} ${style.ink}`}
+          >
+            <style.icon size={24} />
+          </span>
+        )}
+      </>
+    );
+
+  const title =
+    step === "category"
+      ? t("title")
+      : step === "time"
+        ? t("timeTitle")
+        : step === "discard"
+          ? t("discardTitle")
+          : step === "vital" && selected
+            ? optionLabel(selected)
+            : tCategories(category!);
+  const subtitle =
+    step === "discard"
+      ? undefined
+      : step === "time"
+        ? t("timeSubtitle", { category: tCategories(category!), name: recipientName })
+        : t("forRecipient", { name: recipientName });
+
+  // ---- footer -------------------------------------------------------------
+
+  const saveLabel = failed
+    ? t("retry")
+    : step === "vital" || selected
+      ? t("saveWhat", { what: savingWhat })
+      : category === "note"
+        ? t("noteSave")
+        : t("save");
+  const footer =
+    step === "options" || step === "vital" ? (
+      <div>
+        {hint && (
+          <p role="alert" className="mb-2 flex items-center gap-2 text-base font-medium text-[var(--color-error-ink)]">
+            <TriangleAlert size={18} aria-hidden="true" className="shrink-0" />
+            {hint}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => void save()}
+          aria-busy={submitting}
+          disabled={submitting}
+          data-testid="logging-save"
+          className="btn-base btn-primary touch-target w-full text-base"
+        >
+          {submitting && <Loader2 size={20} aria-hidden="true" className="animate-spin" />}
+          <span className="truncate">{saveLabel}</span>
+        </button>
+      </div>
+    ) : undefined;
+
+  // ---- shared blocks ------------------------------------------------------
+
+  const timeRow = (
+    <button
+      type="button"
+      onClick={openTime}
+      disabled={submitting}
+      data-testid="logging-time-row"
+      className="touch-target flex w-full items-center gap-3 rounded-md bg-[var(--color-bg)] px-4 text-left text-base text-[var(--color-text)]"
+    >
+      <Clock size={20} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
+      <span className="min-w-0 flex-1">
+        {t("timeLabel")} <strong className="font-semibold tabular-nums">{timeLabel}</strong>
+      </span>
+      <span className="font-semibold text-[var(--color-accent)]">{t("timeChange")}</span>
+    </button>
+  );
+
+  const alreadyLoggedBanner = banner && (
+    <div
+      role="status"
+      data-testid="already-logged"
+      className="flex gap-3 rounded-md bg-[var(--color-warning-soft)] px-4 py-3 text-base text-[var(--color-warning-ink)]"
+    >
+      <TriangleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
+      <p>
+        <strong className="block font-semibold">{t("alreadyLoggedTitle")}</strong>
+        {t("alreadyLoggedBody", {
+          what: banner.subcategory ? `${optionLabel(banner.subcategory)} · ` : "",
+          time: banner.time,
+          name: banner.name,
+          role: t(banner.role === "owner" ? "roleOwner" : "roleCaregiver"),
+        })}
+      </p>
+    </div>
+  );
+
+  const failedBanner = failed && (
+    <div
+      role="alert"
+      data-testid="logging-failed"
+      className="flex gap-3 rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
+    >
+      <WifiOff size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <p>
+        <strong className="block font-semibold">{t("failedTitle", { what: savingWhat })}</strong>
+        {failed} {t("failedKept")}
+      </p>
+    </div>
+  );
+
+  const textCategory = isTextCategory(category);
+  const noteField = (
+    <div>
+      <label htmlFor="logging-note" className="mb-2 block text-base font-semibold text-[var(--color-text)]">
+        {textCategory ? t(`textQuestion.${category}`) : t("noteLabel")}
+      </label>
+      <div className="relative">
+        <textarea
+          id="logging-note"
+          rows={textCategory ? 4 : 2}
+          maxLength={NOTE_MAX}
+          value={noteText}
+          disabled={submitting}
+          onChange={(e) => {
+            setNoteText(e.target.value);
+            setHint(null);
+          }}
+          placeholder={t("notePlaceholder")}
+          className={cn("input-base h-auto! w-full resize-none py-3!", speech.supported && "pr-14!")}
+        />
+        {speech.supported && (
+          <button
+            type="button"
+            onClick={speech.listening ? speech.stop : speech.start}
+            aria-pressed={speech.listening}
+            aria-label={t(speech.listening ? "micStop" : "micStart")}
+            data-testid="logging-mic"
+            className={cn(
+              "touch-target absolute right-0 bottom-0 flex items-center justify-center rounded-full",
+              speech.listening ? "text-[var(--color-error-ink)]" : "text-[var(--color-accent)]"
+            )}
+          >
+            <Mic size={22} aria-hidden="true" className={speech.listening ? "animate-pulse" : undefined} />
+          </button>
+        )}
+      </div>
+      {noteText.length >= NOTE_COUNTER_FROM && (
+        <p className="mt-1 text-right text-base tabular-nums text-[var(--color-text-muted)]">
+          {noteText.length}/{NOTE_MAX}
+        </p>
+      )}
+    </div>
+  );
+
+  const photoRow = (
+    <PhotoRow
+      photos={photos}
+      disabled={submitting}
+      onAdd={addPhotos}
+      onRemove={removePhoto}
+      label={t("addPhoto")}
+      removeLabel={tCommon("removePhoto")}
+      limitLabel={t("photoCount", { count: photos.length, max: PHOTO_MAX })}
+      inputId="logging-photo-input"
+    />
+  );
+
+  // ---- steps --------------------------------------------------------------
+
+  let body: React.ReactNode;
+  if (step === "category") {
+    body = <CategoryGrid onSelect={pickCategory} modules={modules} />;
+  } else if (step === "discard") {
+    body = (
+      <div role="alertdialog" aria-labelledby="logging-discard-body" className="space-y-4 pb-1 text-center">
+        <span
+          aria-hidden="true"
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-md bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]"
+        >
+          <TriangleAlert size={24} />
+        </span>
+        <p id="logging-discard-body" className="text-base text-[var(--color-text-muted)]">
+          {t("discardBody", { text: noteText.trim() ? "yes" : "no", photos: photos.length })}
+        </p>
+        <div className="grid gap-3">
+          <button
+            type="button"
+            autoFocus
+            onClick={() => setStep(returnTo)}
+            data-testid="logging-discard-keep"
+            className="btn-base btn-primary touch-target w-full text-base"
+          >
+            {t("discardKeep")}
+          </button>
+          <button
+            type="button"
+            onClick={close}
+            data-testid="logging-discard-confirm"
+            className="btn-base touch-target w-full border-[1.5px]! border-[var(--color-error)]! bg-[var(--color-surface)] text-base text-[var(--color-error-ink)] hover:bg-[var(--color-error-soft)]"
+          >
+            {t("discardConfirm")}
+          </button>
+        </div>
+      </div>
+    );
+  } else if (step === "time") {
+    const chip = (key: string, label: string, on: boolean, onClick: () => void) => (
+      <button
+        key={key}
+        type="button"
+        onClick={onClick}
+        aria-pressed={on}
+        className={cn(CHIP, "tabular-nums", on && CHIP_ON)}
+      >
+        {on && <Check size={18} aria-hidden="true" />}
+        {label}
+      </button>
+    );
+    body = (
+      <div className="space-y-4 pb-1" data-testid="logging-time-step">
+        {chip("now", t("timeNow", { time: clock(openedAt) }), !occurredAt, () => pickTime(undefined))}
+        {backfill.blocks.length > 0 && (
+          <div>
+            <p className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("timeApprox")}</p>
+            <div className="grid grid-cols-3 gap-3">
+              {backfill.blocks.map((opt) =>
+                chip(opt.key, t(`backfillBlocks.${opt.key}`), occurredAt?.key === opt.key, () => pickTime(opt))
+              )}
+            </div>
+          </div>
+        )}
+        {backfill.slots.length > 0 && (
+          <div>
+            <p className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("timeExact")}</p>
+            <div className="grid grid-cols-3 gap-3">
+              {backfill.slots.map((opt) =>
+                chip(opt.key, clock(opt.date), occurredAt?.key === opt.key, () => pickTime(opt))
+              )}
+            </div>
+            {!moreSlots && backfill.slots.length === SLOTS_SHOWN && (
+              <button
+                type="button"
+                onClick={() => setMoreSlots(true)}
+                className="btn-base btn-secondary touch-target mt-3 w-full text-base"
+              >
+                {t("timeEarlier")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  } else if (step === "vital" && vitalSpec && selected) {
+    const fmt = new Intl.NumberFormat(locale === "en" ? "en-US" : "id-ID");
+    const systolic = parseDecimal(vitalValues.systolic ?? "");
+    const diastolic = parseDecimal(vitalValues.diastolic ?? "");
+    const bpOrderWrong = Number.isFinite(systolic) && Number.isFinite(diastolic) && systolic <= diastolic;
+    body = (
+      <div className="space-y-4 pb-1">
+        {failedBanner}
+        {timeRow}
+        {vitalSpec.fields.map((field) => {
+          const raw = vitalValues[field] ?? "";
+          const value = parseDecimal(raw);
+          const min = vitalSpec.min[field] ?? Number.NEGATIVE_INFINITY;
+          const max = vitalSpec.max[field] ?? Number.POSITIVE_INFINITY;
+          const example = fmt.format(VITAL_EXAMPLES[selected]?.[field] ?? min);
+          const outOfRange = Number.isFinite(value) && (value < min || value > max);
+          const invalid = outOfRange || (vitalTried && !Number.isFinite(value));
+          const name = vitalSpec.fields.length > 1 ? tVitalFields(field) : optionLabel(selected);
+          return (
+            <div key={field}>
+              <label htmlFor={`vital-${field}`} className="mb-2 block text-base font-semibold text-[var(--color-text)]">
+                {tVitalFields(field)} ({vitalSpec.unit})
+              </label>
+              <div className="relative">
+                <input
+                  id={`vital-${field}`}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  autoFocus={field === vitalSpec.fields[0]}
+                  value={raw}
+                  disabled={submitting}
+                  onChange={(e) => setVitalValues((prev) => ({ ...prev, [field]: e.target.value }))}
+                  aria-invalid={invalid}
+                  aria-describedby={invalid ? `vital-${field}-error` : undefined}
+                  className={cn(
+                    "input-base h-18! w-full pr-20! text-[28px]! font-semibold tabular-nums",
+                    invalid && "border-2! border-[color:var(--color-error)]!"
+                  )}
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg text-[var(--color-text-muted)]"
+                >
+                  {vitalSpec.unit}
+                </span>
+              </div>
+              {invalid && (
+                <p id={`vital-${field}-error`} role="alert" className="mt-2 flex gap-2 text-base text-[var(--color-error-ink)]">
+                  <TriangleAlert size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+                  {outOfRange
+                    ? t("vitalRangeError", { vital: name, min: fmt.format(min), max: fmt.format(max), unit: vitalSpec.unit, example })
+                    : t("vitalMissing", { example })}
+                </p>
+              )}
+            </div>
+          );
+        })}
+        {bpOrderWrong && (
+          <p role="alert" className="flex gap-2 text-base text-[var(--color-error-ink)]">
+            <TriangleAlert size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+            {t("vitalBpOrder")}
+          </p>
+        )}
+      </div>
+    );
+  } else {
+    body = (
+      <div className="space-y-4 pb-1">
+        {failedBanner}
+        {alreadyLoggedBanner}
+        {timeRow}
+        {subcategories.length > 0 && (
+          <div
+            role="group"
+            aria-label={tCategories(category!)}
+            className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", shaking && "animate-shake")}
+          >
+            {subcategories.map((sub) => {
+              const on = selected === sub;
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => pickOption(sub as LogSubcategory)}
+                  aria-pressed={on}
+                  data-testid={`log-option-${sub}`}
+                  className={cn(CHIP, on && CHIP_ON)}
+                >
+                  {on && <Check size={18} aria-hidden="true" />}
+                  {optionLabel(sub)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {noteField}
+        {photoRow}
+      </div>
+    );
+  }
 
   return (
     <BottomSheet
       open={open}
-      onClose={handleClose}
-      title={step === "category" ? t("title") : tCategories(category!)}
+      onClose={requestClose}
+      title={title}
+      subtitle={subtitle}
+      leading={leading}
+      footer={footer}
       closeLabel={t("close")}
-      preventDismiss={hasUnsavedInput}
     >
-      {step === "category" ? (
-        <CategoryGrid onSelect={handleCategorySelect} modules={modules} />
-      ) : step === "backfill" ? (
-        <div>
-          <button
-            type="button"
-            onClick={() =>
-              setStep(
-                pendingSub && VITAL_SPECS[pendingSub]
-                  ? "vital"
-                  : isTextCategory(category) || subcategories.length > 0
-                    ? "subcategory"
-                    : "category"
-              )
-            }
-            className="mb-4 text-base font-semibold text-[var(--color-accent)] touch-target"
-          >
-            {t("back")}
-          </button>
-
-          {backfillOptions.blocks.length > 0 && (
-            <div className="mb-4">
-              <p className="mb-2 text-sm font-semibold text-[var(--color-text)]">
-                {t("backfillBlocksLabel")}
-              </p>
-              <div className="grid grid-cols-3 gap-3">
-                {backfillOptions.blocks.map((opt) => (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    disabled={submitting !== null}
-                    onClick={() => handleBackfillSelect(opt)}
-                    className="touch-target flex w-full items-center justify-center rounded-md border-[1.5px] border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 py-3 text-base font-semibold text-[var(--color-text)] transition-all hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-                  >
-                    {t(`backfillBlocks.${opt.key}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <p className="mb-2 text-sm font-semibold text-[var(--color-text)]">
-            {t("backfillSlotsLabel")}
-          </p>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-            {backfillOptions.slots.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                disabled={submitting !== null}
-                onClick={() => handleBackfillSelect(opt)}
-                className="touch-target flex w-full items-center justify-center rounded-md border-[1.5px] border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 py-3 text-base font-semibold tabular-nums text-[var(--color-text)] transition-all hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : step === "vital" && vitalSpec && category ? (
-        <div>
-          <button
-            type="button"
-            onClick={() => setStep("subcategory")}
-            className="mb-4 text-sm font-medium text-[var(--color-accent)] touch-target"
-          >
-            {t("back")}
-          </button>
-
-          <div className="space-y-4">
-            {vitalSpec.fields.map((field) => {
-              const raw = vitalValues[field] ?? "";
-              const parsed = raw.trim() === "" ? NaN : Number(raw);
-              // A spec always carries ranges for exactly its own fields;
-              // the fallbacks only satisfy the Partial<Record> type.
-              const min = vitalSpec.min[field] ?? Number.NEGATIVE_INFINITY;
-              const max = vitalSpec.max[field] ?? Number.POSITIVE_INFINITY;
-              const outOfRange = Number.isFinite(parsed) && (parsed < min || parsed > max);
-              return (
-                <div key={field}>
-                  <label
-                    htmlFor={`vital-${field}`}
-                    className="mb-1 block text-sm font-semibold text-[var(--color-text)]"
-                  >
-                    {tVitalFields(field)} ({vitalSpec.unit})
-                  </label>
-                  <input
-                    id={`vital-${field}`}
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    autoFocus={field === vitalSpec.fields[0]}
-                    value={raw}
-                    onChange={(e) => setVitalValues((prev) => ({ ...prev, [field]: e.target.value }))}
-                    aria-invalid={outOfRange}
-                    className={cn(
-                      "input-base touch-target w-full py-3 text-base tabular-nums",
-                      outOfRange && "border-[var(--color-error-ink)]"
-                    )}
-                  />
-                  {outOfRange && (
-                    <p className="mt-1 text-xs text-[var(--color-error-ink)]" role="alert">
-                      {t("vitalRangeError", { min, max, unit: vitalSpec.unit })}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-4 flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => setBackfillMode(!backfillMode)}
-              className={cn(
-                "flex-1 rounded-md border-2 px-4 py-3 text-sm font-medium transition-all touch-target",
-                backfillMode
-                  ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
-                  : "border-[var(--color-border-control)] text-[var(--color-text-muted)]"
-              )}
-            >
-              {t("backfillToggle")}
-            </button>
-            <button
-              type="button"
-              disabled={submitting !== null || parseVitalValues(vitalSpec, vitalValues) === undefined}
-              onClick={() => {
-                const vitals = parseVitalValues(vitalSpec, vitalValues);
-                if (vitals === undefined) return;
-                if (backfillMode) {
-                  setStep("backfill");
-                } else {
-                  void submitEntry(category, pendingSub, undefined, undefined, vitals);
-                }
-              }}
-              className="btn-base btn-primary flex-[2] py-3 text-base disabled:opacity-50"
-            >
-              {submitting !== null ? t("noteSaving") : t("vitalSave")}
-            </button>
-          </div>
-        </div>
-      ) : isTextCategory(category) ? (
-        <div>
-          <button
-            type="button"
-            onClick={() => setStep("category")}
-            className="mb-4 text-sm font-medium text-[var(--color-accent)] touch-target"
-          >
-            {t("back")}
-          </button>
-
-          <textarea
-            autoFocus
-            rows={4}
-            maxLength={NOTE_MAX}
-            value={noteText}
-            onChange={(e) => setNoteText(e.target.value)}
-            placeholder={category === "note" ? t("notePlaceholder") : t(`textPlaceholders.${category}`)}
-            className="input-base w-full resize-y py-3 text-base"
-          />
-          <p className="mt-1 text-right text-xs text-[var(--color-text-muted)]">
-            {noteText.length}/{NOTE_MAX}
-          </p>
-
-          <PhotoRow
-            photos={photos}
-            disabled={submitting !== null}
-            onAdd={addPhotos}
-            onRemove={removePhoto}
-            label={t("addPhoto")}
-            limitLabel={t("photoLimit", { max: PHOTO_MAX })}
-            inputId="logging-photo-input-note"
-          />
-
-          <div className="mt-3 flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => setBackfillMode(!backfillMode)}
-              className={cn(
-                "flex-1 rounded-md border-2 px-4 py-3 text-sm font-medium transition-all touch-target",
-                backfillMode ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]" : "border-[var(--color-border-control)] text-[var(--color-text-muted)]"
-              )}
-            >
-              {t("backfillToggle")}
-            </button>
-            <button
-              type="button"
-              disabled={submitting !== null || (category === "note" && noteText.trim().length === 0)}
-              onClick={() => {
-                if (backfillMode) {
-                  setStep("backfill");
-                } else {
-                  void submitEntry(category, undefined, noteText.trim() || undefined);
-                }
-              }}
-              className="btn-base btn-primary flex-[2] py-3 text-base disabled:opacity-50"
-            >
-              {submitting !== null ? t("noteSaving") : category === "note" ? t("noteSave") : t("textSave")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <div className="mb-4 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setStep("category")}
-              className="text-sm font-medium text-[var(--color-accent)] touch-target"
-            >
-              {t("back")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setBackfillMode(!backfillMode)}
-              className={cn(
-                "rounded-full border-2 px-3 py-1 text-xs font-medium transition-all touch-target",
-                backfillMode ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]" : "border-[var(--color-border-control)] text-[var(--color-text-muted)]"
-              )}
-            >
-              {t("backfillToggle")}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {subcategories.map((sub) => (
-              <button
-                key={sub}
-                type="button"
-                disabled={submitting !== null}
-                onClick={() => handleSubSelect(sub as LogSubcategory)}
-                className={cn(
-                  "touch-target flex w-full items-center justify-center rounded-md border-[1.5px] border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 py-3 text-base font-semibold text-[var(--color-text)] transition-all hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] disabled:opacity-50",
-                  submitting === sub && "opacity-60"
-                )}
-              >
-                {tSubcategories(`${category}.${sub}` as const)}
-              </button>
-            ))}
-          </div>
-
-          <PhotoRow
-            photos={photos}
-            disabled={submitting !== null}
-            onAdd={addPhotos}
-            onRemove={removePhoto}
-            label={t("addPhoto")}
-            limitLabel={t("photoLimit", { max: PHOTO_MAX })}
-            inputId="logging-photo-input-sub"
-          />
-        </div>
-      )}
-
-      {error && <p role="alert" className="mt-4 text-sm text-[var(--color-error-ink)]">{error}</p>}
-
-      <p className="mt-4 flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
-        <Clock size={14} aria-hidden="true" />
-        {backfillMode ? t("backfillHint") : t("autoTimestampHint")}
-      </p>
+      {body}
     </BottomSheet>
   );
 }
 
 // parseVitalValues validates the raw text inputs against the spec's ranges
 // (mirroring the server's rules) and returns the numeric payload, or
-// undefined when any field is missing, non-numeric, or out of range —
+// undefined when any field is missing, non-numeric, or out of range,
 // including the blood-pressure rule that systolic must exceed diastolic.
-function parseVitalValues(
-  spec: (typeof VITAL_SPECS)[keyof typeof VITAL_SPECS],
-  raw: Record<string, string>
-): Record<string, number> | undefined {
+// Accepts a decimal comma ("37,8").
+function parseVitalValues(spec: VitalSpec, raw: Record<string, string>): Record<string, number> | undefined {
   const out: Record<string, number> = {};
   for (const field of spec.fields) {
-    const text = (raw[field] ?? "").trim();
-    if (text === "") return undefined;
-    const num = Number(text);
+    const num = parseDecimal(raw[field] ?? "");
     if (!Number.isFinite(num)) return undefined;
     const min = spec.min[field] ?? Number.NEGATIVE_INFINITY;
     const max = spec.max[field] ?? Number.POSITIVE_INFINITY;

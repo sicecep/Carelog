@@ -4,7 +4,7 @@
 //
 //   1. Caregiver sees the Add-photo control on the subcategory step; picks a
 //      photo; preview thumbnail renders and is removable
-//   2. Tapping the subcategory uploads the photo first, then creates the
+//   2. Picking the option and tapping Simpan uploads the photo first, then creates the
 //      entry — DB row carries the issued URL (dev uploader host)
 //   3. Timeline renders the thumbnail (owner side too)
 //   4. Server rejections through the real API: >5 photo_urls → 400, foreign
@@ -100,13 +100,13 @@ async function main() {
       await nudge.waitFor({ state: "hidden", timeout: 5000 });
     }
     await cg.page.locator("button", { hasText: "Makanan" }).click();
-    const addLabel = cg.page.locator("label[for='logging-photo-input-sub']");
+    const addLabel = cg.page.locator("label[for='logging-photo-input']");
     check("1a. add-photo control visible", await addLabel.isVisible().catch(() => false));
     const labelH = await addLabel.evaluate((el) => el.getBoundingClientRect().height);
     check("1b. add-photo control ≥56px", labelH >= 56, `${labelH}px`);
 
     // Pick a photo through the real (hidden) input.
-    await cg.page.setInputFiles("#logging-photo-input-sub", {
+    await cg.page.setInputFiles("#logging-photo-input", {
       name: "bubur.png",
       mimeType: "image/png",
       buffer: TINY_PNG,
@@ -118,7 +118,7 @@ async function main() {
     // Remove + re-add (object URL lifecycle works).
     await cg.page.locator("[role='dialog'] ul li button").first().click();
     check("1e. preview removable", (await cg.page.locator("[role='dialog'] ul li img").count()) === 0);
-    await cg.page.setInputFiles("#logging-photo-input-sub", {
+    await cg.page.setInputFiles("#logging-photo-input", {
       name: "bubur.png",
       mimeType: "image/png",
       buffer: TINY_PNG,
@@ -126,13 +126,15 @@ async function main() {
     check("1f. re-add after remove works", (await cg.page.locator("[role='dialog'] ul li img").count()) === 1);
 
     // ── 2. Submit: upload first, then entry carries the URL ───────────────
-    await cg.page.locator("[role='dialog'] button", { hasText: "Sarapan" }).click();
+    // Variant B (docs/design/logging-sheet.md): pick the option, then Simpan.
+    await cg.page.locator("[data-testid='log-option-breakfast']").click();
+    await cg.page.locator("[data-testid='logging-save']").click();
     // The sheet closes on save and confirms with a Sonner toast (DESIGN.md
     // §8.7). Target the toast itself: the timeline empty state (RPT-003)
     // also uses role="status", so a role-based selector reads "empty".
     await cg.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 15000 });
     const saved = await cg.page.innerText("[data-sonner-toast][data-type='success']").catch(() => "");
-    check("2a. save confirmation shown", saved.includes("Tersimpan"), saved.slice(0, 40));
+    check("2a. save confirmation shown", saved.includes("Sarapan tersimpan"), saved.slice(0, 40));
 
     const rows = sql(
       `SELECT e.category, e.subcategory, e.photo_urls
@@ -243,7 +245,7 @@ async function main() {
     await owner.page.goto(`${WEB}/en/recipients/${rec}`, { waitUntil: "networkidle" });
     await owner.page.locator("button", { hasText: "Log activity" }).click();
     await owner.page.locator("button", { hasText: "Meal" }).click();
-    const enLabel = await owner.page.locator("label[for='logging-photo-input-sub']").innerText().catch(() => "");
+    const enLabel = await owner.page.locator("label[for='logging-photo-input']").innerText().catch(() => "");
     check("6a. EN add-photo label", enLabel.includes("Add photo"), enLabel);
 
     // ── 7. No pageerror events ────────────────────────────────────────────

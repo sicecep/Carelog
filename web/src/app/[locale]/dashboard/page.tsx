@@ -37,6 +37,7 @@ import { TimelineList } from "../recipients/[id]/detail-sections";
 import { DEFAULT_TIMEZONE, formatClock } from "@/lib/format-time";
 import { dayInTimezone, shiftDay } from "@/lib/day";
 import { ageFrom } from "@/lib/recipient-details";
+import { alreadyLoggedByOthers } from "@/lib/already-logged";
 import { clockInTimezone, dayPeriod, firstName, joinNames } from "@/lib/today";
 import { MODULES, type LogCategory, type Module } from "@/lib/constants.generated";
 
@@ -512,9 +513,11 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
               {writer && (
                 <QuickLog
                   recipientId={selected.id}
+                  recipientName={recipientName}
                   workspaceId={workspace.id}
                   modules={(selected.enabled_modules ?? []).filter(isModule)}
                   lastLogged={lastLoggedWithContributor(selectedEntries, viewerId, locale, workspaceTimezone)}
+                  alreadyLogged={alreadyLoggedByOthers(selectedEntries, viewerId, locale, workspaceTimezone)}
                   summaryFiledAt={summaryFiledAt}
                 />
               )}

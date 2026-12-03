@@ -116,7 +116,7 @@ async function main() {
       await cg.page.locator("[role='dialog'] button", { hasText: "Jalan-jalan" }).isVisible().catch(() => false));
 
     // ── 4. Therapy with an optional description ───────────────────────────
-    await cg.page.locator("[role='dialog'] button", { hasText: "Kembali" }).first().click();
+    await cg.page.locator("[data-testid='logging-back']").click();
     await cg.page.locator("[role='dialog'] button", { hasText: "Terapi" }).click();
     await cg.page.locator("[role='dialog'] textarea").fill("Fisioterapi 30 menit");
     await cg.page.locator("[role='dialog'] button", { hasText: "Simpan" }).click();
