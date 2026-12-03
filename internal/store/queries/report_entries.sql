@@ -66,3 +66,17 @@ JOIN daily_reports r ON r.id = e.report_id
 JOIN users u ON u.id = r.contributor_id
 WHERE r.workspace_id = $1 AND r.recipient_id = $2 AND r.report_date = $3::date
 ORDER BY e.occurred_at;
+-- name: GetReportEntryForEdit :one
+-- Who logged an entry and on which day, for the author-only edit/delete
+-- (recipient page entry sheet). Scoped to workspace and recipient so a probe
+-- across tenants or recipients reads as not found.
+SELECT
+    e.id,
+    e.category,
+    e.value_number,
+    e.is_summary,
+    r.contributor_id,
+    r.report_date
+FROM report_entries e
+JOIN daily_reports r ON r.id = e.report_id
+WHERE e.id = $1 AND r.workspace_id = $2 AND r.recipient_id = $3;

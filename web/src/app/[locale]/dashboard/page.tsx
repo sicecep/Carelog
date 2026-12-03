@@ -33,7 +33,8 @@ import { NotificationBell } from "@/components/ui/NotificationBell";
 import { ShiftRow } from "@/components/ui/ShiftRow";
 import { StandingInstruction } from "@/components/ui/StandingInstruction";
 import { TodayTasks, type TodayTask } from "@/components/ui/TodayTasks";
-import { TimelineList } from "../recipients/[id]/detail-sections";
+import { TimelineRail } from "../recipients/[id]/timeline-rail";
+import { contributorTones } from "@/lib/contributors";
 import { DEFAULT_TIMEZONE, formatClock } from "@/lib/format-time";
 import { dayInTimezone, shiftDay } from "@/lib/day";
 import { ageFrom } from "@/lib/recipient-details";
@@ -546,12 +547,21 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
                 {recentEntries.length === 0 && selectedIncidents.length === 0 ? (
                   <p className="card text-base text-[var(--color-text-muted)]">{tToday("emptyToday")}</p>
                 ) : (
-                  <TimelineList
+                  <TimelineRail
                     entries={recentEntries}
                     incidents={selectedIncidents}
-                    isOwner={false}
-                    workspaceId={workspace.id}
+                    shifts={[]}
                     timezone={workspaceTimezone}
+                    viewerId={viewerId}
+                    tones={Object.fromEntries(contributorTones(members))}
+                    roles={Object.fromEntries(members.map((m) => [m.user_id, m.role]))}
+                    isOwner={false}
+                    isToday
+                    canWrite={writer}
+                    workspaceId={workspace.id}
+                    recipientId={selected.id}
+                    recipientName={recipientName}
+                    modules={(selected.enabled_modules ?? []).filter(isModule)}
                   />
                 )}
               </section>

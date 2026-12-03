@@ -105,20 +105,20 @@ async function main() {
     // ── 1. Writer sees the trigger; viewer does not ───────────────────────
     await cg.page.goto(`${WEB}/id/recipients/${rec}`, { waitUntil: "networkidle" });
     const cgSeesTrigger = await cg.page
-      .locator("button", { hasText: "Ringkasan Akhir Hari" })
+      .locator("[data-testid='day-summary-trigger']")
       .isVisible()
       .catch(() => false);
     check("1a. caregiver sees day-end summary trigger", cgSeesTrigger);
 
     await viewer.page.goto(`${WEB}/id/recipients/${rec}`, { waitUntil: "networkidle" });
     const viewerSeesTrigger = await viewer.page
-      .locator("button", { hasText: "Ringkasan Akhir Hari" })
+      .locator("[data-testid='day-summary-trigger']")
       .isVisible()
       .catch(() => false);
     check("1b. viewer does NOT see the trigger (hidden, not disabled)", viewerSeesTrigger === false);
 
     // ── 2. Sheet: steppers, disabled states ───────────────────────────────
-    await cg.page.locator("button", { hasText: "Ringkasan Akhir Hari" }).click();
+    await cg.page.locator("[data-testid='day-summary-trigger']").click();
     const sheetTitle = await cg.page.locator("[role='dialog'] h2").innerText().catch(() => "");
     check("2a. sheet title (Ringkasan Akhir Hari)", sheetTitle === "Ringkasan Akhir Hari", sheetTitle);
 
@@ -224,11 +224,11 @@ async function main() {
     // ── 8. EN locale renders English ──────────────────────────────────────
     await owner.page.goto(`${WEB}/en/recipients/${rec}`, { waitUntil: "networkidle" });
     const enTrigger = await owner.page
-      .locator("button", { hasText: "Day-End Summary" })
+      .locator("[data-testid='day-summary-trigger']", { hasText: "end-of-day summary" })
       .isVisible()
       .catch(() => false);
     check("8a. EN trigger label", enTrigger);
-    await owner.page.locator("button", { hasText: "Day-End Summary" }).click();
+    await owner.page.locator("[data-testid='day-summary-trigger']").click();
     const enTitle = await owner.page.locator("[role='dialog'] h2").innerText().catch(() => "");
     check("8b. EN sheet title", enTitle === "Day-End Summary", enTitle);
 

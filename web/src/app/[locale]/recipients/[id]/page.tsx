@@ -1,7 +1,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+import { CircleAlert, Info, Lock, NotebookPen, Pin, UserRound } from "lucide-react";
 import {
+  api,
   APIError,
   assignmentApi,
   authApi,
@@ -20,18 +23,26 @@ import {
   type Task,
 } from "@/lib/api-client";
 import { PLAN_LIMITS } from "@/lib/constants.generated";
+
+interface ParentNote {
+  note_type: "standing" | "daily";
+  content: string;
+}
 import { RecipientTabs } from "./recipient-tabs";
 import { DetailActions } from "./detail-actions";
 import { alreadyLoggedByOthers } from "@/lib/already-logged";
-import { ownerToNotify } from "@/lib/today";
-import { DaySummaryTrigger, DetailHeader, TimelineList } from "./detail-sections";
+import { firstName, ownerToNotify } from "@/lib/today";
+import { contributorTones } from "@/lib/contributors";
+import { formatClock } from "@/lib/format-time";
+import { DaySummaryTrigger, DetailHeader } from "./detail-sections";
+import { TimelineRail } from "./timeline-rail";
+import { RetryButton } from "./retry-button";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { CategoryFilterChip } from "@/components/ui/CategoryFilterChip";
 import { CATEGORY_ORDER } from "@/components/ui/CategoryIcon";
 import { ContributorChips } from "@/components/ui/ContributorChips";
 import { DateNav } from "@/components/ui/DateNav";
 import { ParentNotes } from "@/components/ui/ParentNotes";
-import { ShiftCard } from "@/components/ui/ShiftCard";
 import { AssignmentManager } from "@/components/ui/AssignmentManager";
 import { TaskManager } from "@/components/ui/TaskManager";
 import { dayInTimezone, shiftDay } from "@/lib/day";
@@ -74,6 +85,9 @@ export default async function RecipientDetailPage({
   let members: Member[] = [];
   let tasks: Task[] = [];
   let shifts: ShiftRow[] = [];
+  let standingNote = "";
+  let dailyNote = "";
+  let role = "";
   let workspaceTimezone = "Asia/Jakarta";
   let currentUserId = "";
   let redirectToLogin = false;
@@ -92,6 +106,7 @@ export default async function RecipientDetailPage({
     if (!workspace) redirect(`/${locale}/dashboard`);
     workspaceId = workspace.id;
     isOwner = workspace.role === "owner";
+    role = workspace.role;
     // CGR-007: the day-end summary trigger is a writer control — the API
     // 403s viewers, so the button is hidden (not disabled) for them.
     canWrite = workspace.role === "owner" || workspace.role === "caregiver";
@@ -140,6 +155,7 @@ export default async function RecipientDetailPage({
         membersRes,
         tasksRes,
         shiftsRes,
+        notesRes,
       ] = await Promise.allSettled([
         recipientApi.getTimeline(workspace.id, id, viewDate, forwarded),
         incidentApi.listForRecipient(workspace.id, id, viewDate, forwarded),
@@ -152,7 +168,17 @@ export default async function RecipientDetailPage({
             // (that is an owner report). Their own active shift is fetched
             // separately below to drive the SFT-001 #4 soft-block.
             Promise.resolve({ data: [] as ShiftRow[] }),
+        // Caregivers and viewers read the instructions on the Linimasa;
+        // owners edit them on Profil.
+        isOwner
+          ? Promise.resolve({ data: [] as ParentNote[] })
+          : api.get<ParentNote[]>(`/api/v1/recipients/${id}/notes`, { "X-Workspace-ID": workspace.id, ...forwarded }),
       ]);
+      if (notesRes.status === "fulfilled") {
+        const notes = notesRes.value.data ?? [];
+        standingNote = notes.find((n) => n.note_type === "standing")?.content.trim() ?? "";
+        dailyNote = notes.find((n) => n.note_type === "daily")?.content.trim() ?? "";
+      }
       if (entriesRes.status === "fulfilled") entries = entriesRes.value.data ?? [];
       if (incidentsRes.status === "fulfilled") incidents = incidentsRes.value.data ?? [];
       if (assignmentsRes.status === "fulfilled") assignments = assignmentsRes.value.data ?? [];
@@ -175,7 +201,9 @@ export default async function RecipientDetailPage({
   } catch (err) {
     if (err instanceof APIError && err.status === 401) {
       redirectToLogin = true;
-    } else if (err instanceof APIError && err.status === 404) {
+    } else if (err instanceof APIError && (err.status === 404 || err.status === 403)) {
+      // Archived, deleted, or no longer assigned: one "can't open" state
+      // (recipient-page.md §5), never a retry that can't succeed.
       notFound = true;
     } else {
       console.error("recipient detail: load failed", err);
@@ -203,7 +231,9 @@ export default async function RecipientDetailPage({
   // for a contributor whose entries were filtered out server-side, no
   // missing chip for a contributor whose entry is visible). Order by first
   // occurrence so the chips read chronologically alongside the timeline.
-  const contributors: Array<{ id: string; name: string }> = [];
+  const tones = Object.fromEntries(contributorTones(members));
+  const roles = Object.fromEntries(members.map((m) => [m.user_id, m.role]));
+  const contributors: Array<{ id: string; name: string; tone?: (typeof tones)[string] }> = [];
   const seenContribIds = new Set<string>();
   for (const e of categoryEntries) {
     if (!e.contributor_id || seenContribIds.has(e.contributor_id)) continue;
@@ -214,6 +244,17 @@ export default async function RecipientDetailPage({
     if (!i.reporter_id || seenContribIds.has(i.reporter_id)) continue;
     seenContribIds.add(i.reporter_id);
     contributors.push({ id: i.reporter_id, name: i.reporter_name ?? "" });
+  }
+  for (const sh of visibleShifts) {
+    if (!sh.caregiver_id || seenContribIds.has(sh.caregiver_id)) continue;
+    seenContribIds.add(sh.caregiver_id);
+    contributors.push({ id: sh.caregiver_id, name: sh.caregiver_name });
+  }
+  // Chips read "Anda" for the viewer and first names otherwise, each with
+  // the person's contributor colour.
+  for (const c of contributors) {
+    c.tone = tones[c.id] ?? (roles[c.id] === "owner" ? "owner" : "c5");
+    c.name = c.id === currentUserId ? t("you") : firstName(c.name) || c.name;
   }
 
   // Filter the timeline to the selected contributor. A ?contributor= that
@@ -229,6 +270,28 @@ export default async function RecipientDetailPage({
   const filteredIncidents = activeContributorId
     ? categoryIncidents.filter((i) => i.reporter_id === activeContributorId)
     : categoryIncidents;
+  const filteredShifts = activeContributorId
+    ? visibleShifts.filter((sh) => sh.caregiver_id === activeContributorId)
+    : visibleShifts;
+
+  // "5 catatan · 1 insiden · terakhir 14.05", or with a person filter
+  // "Hanya catatan Sari · 3 dari 6" (recipient-page.md §2 row 5).
+  const dayTimes = [...filteredEntries.map((e) => e.occurred_at), ...filteredIncidents.map((i) => i.occurred_at)].sort();
+  const lastAt = dayTimes[dayTimes.length - 1];
+  const activeContributor = contributors.find((c) => c.id === activeContributorId);
+  const summaryLine = activeContributor
+    ? tTimeline("summaryFiltered", {
+        name: activeContributor.name,
+        n: filteredEntries.length + filteredIncidents.length,
+        total: categoryEntries.length + categoryIncidents.length,
+      })
+    : tTimeline("summary", {
+        entries: filteredEntries.length,
+        incidents: filteredIncidents.length,
+        last: lastAt ? formatClock(lastAt, locale, workspaceTimezone) : "none",
+      });
+  const showAllHref = `/${locale}/recipients/${id}?date=${viewDate}`;
+  const isViewer = role === "viewer";
 
   // Clearing the category keeps the day and the contributor in view.
   const clearCategoryParams = new URLSearchParams({ date: viewDate });
@@ -247,18 +310,27 @@ export default async function RecipientDetailPage({
 
       <main className="mx-auto max-w-5xl px-4 py-8 pb-28 sm:px-6">
         {notFound || (!recipient && !loadFailed) ? (
-          <div className="card px-6 py-12 text-center">
-            <h1 className="text-xl font-medium text-[var(--color-text)]">
-              {t("detailNotFoundTitle")}
-            </h1>
-            <p className="mt-2 text-base text-[var(--color-text-muted)]">
-              {t("detailNotFoundBody")}
-            </p>
+          <div className="card px-6 py-10 text-center" data-testid="recipient-not-found">
+            <span
+              aria-hidden="true"
+              className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
+            >
+              <UserRound size={48} />
+            </span>
+            <h1 className="text-xl font-semibold text-[var(--color-text)]">{t("detailNotFoundTitle")}</h1>
+            <p className="mt-2 text-base text-[var(--color-text-muted)]">{t("detailNotFoundBody")}</p>
+            <Link href={`/${locale}/dashboard`} className="btn-base btn-primary touch-target mt-6 w-full text-base">
+              {t("backToHome")}
+            </Link>
           </div>
         ) : loadFailed ? (
-          <p role="alert" className="card text-base text-[var(--color-error-ink)]">
-            {t("detailLoadError")}
-          </p>
+          <div role="alert" className="card space-y-4 text-center">
+            <p className="flex items-start gap-2 text-left text-base text-[var(--color-error-ink)]">
+              <CircleAlert size={22} aria-hidden="true" className="mt-0.5 shrink-0" />
+              {t("detailLoadError")}
+            </p>
+            <RetryButton label={t("retry")} />
+          </div>
         ) : recipient ? (
           <>
             <RecipientTabs
@@ -321,36 +393,44 @@ export default async function RecipientDetailPage({
             )}
 
             {tab === "timeline" && (
-            <>
-            {/* Caregivers and viewers read the parent's instructions here,
-                above the timeline, before logging anything. */}
-            {workspaceId && !isOwner && (
-              <div className="mt-6">
-                <ParentNotes recipientId={id} workspaceId={workspaceId} canEdit={false} />
-              </div>
-            )}
-
-            <section aria-labelledby="timeline-heading" className="mt-6">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h2
-                  id="timeline-heading"
-                  className="text-xl font-medium text-[var(--color-text)]"
-                >
+              <section aria-labelledby="timeline-heading" className="mt-4 space-y-3">
+                <h2 id="timeline-heading" className="sr-only">
                   {t("detailTimelineHeading")}
                 </h2>
-                {workspaceId && canWrite && (
-                  <DaySummaryTrigger
-                    recipientId={recipient.id}
-                    workspaceId={workspaceId}
-                    modules={recipient.enabled_modules}
-                  />
-                )}
-              </div>
 
-              {/* RPT-003 / OWN-009: date navigation. Prev/next stay
-                  visible even at boundaries (disabled, not hidden) so a
-                  Free-plan owner sees that older days exist. */}
-              <div className="mb-4">
+                {isViewer && (
+                  <p className="flex items-start gap-2 rounded-lg bg-[var(--color-info-soft)] px-4 py-3 text-base text-[var(--color-info-ink)]">
+                    <Info size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
+                    <span>{t.rich("viewerBanner", { b: (chunks) => <strong className="font-semibold">{chunks}</strong> })}</span>
+                  </p>
+                )}
+
+                {/* Caregivers and viewers read the owner's instructions here,
+                    before logging (owners edit them on Profil). */}
+                {(standingNote || dailyNote) && (
+                  <aside
+                    aria-label={t("instructionsLabel")}
+                    data-testid="instruction-banner"
+                    className="rounded-lg bg-[var(--color-lavender-soft)] px-4 py-3 text-base text-[var(--color-lavender-ink)]"
+                  >
+                    {standingNote && (
+                      <>
+                        <p className="flex items-center gap-2 font-semibold">
+                          <Pin size={18} aria-hidden="true" className="shrink-0" />
+                          {t("standingTitle")}
+                        </p>
+                        <p className="whitespace-pre-line wrap-anywhere">{standingNote}</p>
+                      </>
+                    )}
+                    {dailyNote && (
+                      <p className={`whitespace-pre-line wrap-anywhere ${standingNote ? "mt-2" : ""}`}>
+                        <strong className="font-semibold">{t("dailyPrefix")}</strong> {dailyNote}
+                      </p>
+                    )}
+                  </aside>
+                )}
+
+                {/* RPT-003 / OWN-009: date navigation. */}
                 <DateNav
                   locale={locale}
                   recipientId={recipient.id}
@@ -360,25 +440,18 @@ export default async function RecipientDetailPage({
                   category={activeCategory}
                   contributor={activeContributorId}
                 />
-              </div>
 
-              {!historyGated && activeCategory && (
-                <div className="mb-4">
+                {!historyGated && activeCategory && (
                   <CategoryFilterChip
                     category={activeCategory}
                     label={tTimeline("categoryFilterActive", { category: activeCategoryLabel })}
                     clearHref={clearCategoryHref}
                     clearLabel={tTimeline("categoryFilterClear", { category: activeCategoryLabel })}
                   />
-                </div>
-              )}
+                )}
 
-              {/* RPT-002: contributor chips render only when the day has
-                  more than one contributor. Hidden by the component itself
-                  otherwise — noise for the common case of one caregiver on
-                  a shift. */}
-              {!historyGated && contributors.length > 0 && (
-                <div className="mb-4">
+                {/* RPT-002: shown only when more than one person logged that day. */}
+                {!historyGated && contributors.length > 0 && (
                   <ContributorChips
                     locale={locale}
                     recipientId={recipient.id}
@@ -387,91 +460,108 @@ export default async function RecipientDetailPage({
                     date={viewDate}
                     category={activeCategory}
                   />
-                </div>
-              )}
-
-              {!historyGated &&
-                visibleShifts.length > 0 && (
-                  <section
-                    aria-label={tTimeline("shiftsSectionLabel")}
-                    data-testid="shift-cards-section"
-                    className="mb-6 space-y-3"
-                  >
-                    {/* RPT-004: one card per caregiver who checked in that
-                        day. The PRD asks for INLINE placement at the
-                        check-in timestamp; we render them as a chronological
-                        block just above the entries because TimelineList is
-                        a client component and ShiftCard is a server component,
-                        so a true inline merge would force one of them to
-                        change tier. Sorted by check-in, which preserves the
-                        chronological reading order that "inline" was really
-                        about. */}
-                    {[...visibleShifts]
-                      .sort((a, b) => a.checked_in_at.localeCompare(b.checked_in_at))
-                      // A caregiver-chip filter narrows shifts too so the
-                      // page reads consistently: "show me only this person"
-                      // means their entries AND their shift.
-                      .filter(
-                        (s) =>
-                          !activeContributorId ||
-                          s.caregiver_id === activeContributorId,
-                      )
-                      .map((shift) => (
-                        <ShiftCard
-                          key={shift.id}
-                          locale={locale}
-                          timezone={workspaceTimezone}
-                          shift={shift}
-                        />
-                      ))}
-                  </section>
                 )}
 
-              {historyGated ? (
-                // The server refused this day. Show WHY, not a blank page:
-                // "there's nothing here" would read as a caregiver bug.
-                <div
-                  role="status"
-                  data-testid="timeline-gated"
-                  className="rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-4 py-6 text-center"
-                >
-                  <p className="text-base font-medium text-[var(--color-warning-ink)]">
-                    {tTimeline("gatedTitle")}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--color-warning-ink)]">
-                    {tTimeline("gatedBody")}
-                  </p>
-                </div>
-              ) : filteredEntries.length === 0 && filteredIncidents.length === 0 ? (
-                <div
-                  role="status"
-                  data-testid="timeline-empty"
-                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-8 text-center"
-                >
-                  <p className="text-base text-[var(--color-text)]">
-                    {activeCategory
-                      ? tTimeline("emptyForCategory", { category: activeCategoryLabel })
-                      : activeContributorId
-                      ? tTimeline("emptyForContributor")
-                      : viewDate === today
-                      ? tTimeline("emptyToday")
-                      : tTimeline("emptyPast")}
-                  </p>
-                </div>
-              ) : (
-                <TimelineList
-                  entries={filteredEntries}
-                  incidents={filteredIncidents}
-                  isOwner={isOwner}
-                  workspaceId={workspaceId!}
-                  timezone={workspaceTimezone}
-                />
-              )}
-            </section>
-            </>
+                {historyGated ? (
+                  // The server refused this day: say why, not "nothing here".
+                  <div
+                    role="status"
+                    data-testid="timeline-gated"
+                    className="rounded-lg border-[1.5px] border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-4 py-6 text-center text-[var(--color-warning-ink)]"
+                  >
+                    <Lock size={32} aria-hidden="true" className="mx-auto mb-2" />
+                    <p className="text-base font-semibold">{tTimeline("gatedTitle")}</p>
+                    <p className="mt-1 text-base">
+                      {minDate
+                        ? tTimeline("gatedBodySince", { since: formatDay(minDate, locale) })
+                        : tTimeline("gatedBody")}
+                    </p>
+                    {isOwner && (
+                      <Link href={`/${locale}/settings`} className="btn-base btn-secondary touch-target mt-4 w-full text-base">
+                        {tTimeline("seePlans")}
+                      </Link>
+                    )}
+                    <Link
+                      href={`/${locale}/recipients/${id}`}
+                      className="touch-target mt-1 inline-flex items-center justify-center px-2 text-base font-semibold text-[var(--color-accent)]"
+                    >
+                      {tTimeline("backToToday")}
+                    </Link>
+                  </div>
+                ) : filteredEntries.length === 0 && filteredIncidents.length === 0 && filteredShifts.length === 0 ? (
+                  <div role="status" data-testid="timeline-empty" className="card text-center">
+                    {activeCategory || activeContributorId ? (
+                      <>
+                        <p className="text-base text-[var(--color-text)]">
+                          {activeCategory
+                            ? tTimeline("emptyForCategory", { category: activeCategoryLabel })
+                            : tTimeline("emptyForContributor", { name: activeContributor?.name ?? "" })}
+                        </p>
+                        <Link
+                          href={activeCategory ? clearCategoryHref : showAllHref}
+                          className="touch-target mt-1 inline-flex items-center justify-center px-2 text-base font-semibold text-[var(--color-accent)]"
+                        >
+                          {tTimeline("showAll")}
+                        </Link>
+                      </>
+                    ) : viewDate === today ? (
+                      <>
+                        <NotebookPen size={40} aria-hidden="true" className="mx-auto mb-2 text-[var(--color-text-muted)]" />
+                        <p className="text-base font-semibold text-[var(--color-text)]">{tTimeline("emptyToday")}</p>
+                        {canWrite && (
+                          <p className="mt-1 text-base text-[var(--color-text-muted)]">
+                            {tTimeline.rich("emptyTodayHint", { b: (chunks) => <strong className="font-semibold">{chunks}</strong> })}
+                          </p>
+                        )}
+                        {workspaceId && canWrite && (
+                          <DaySummaryTrigger
+                            recipientId={recipient.id}
+                            workspaceId={workspaceId}
+                            modules={recipient.enabled_modules}
+                            label={tTimeline("summaryCta")}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-base text-[var(--color-text)]">{tTimeline("emptyPast")}</p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-base text-[var(--color-text-muted)]" data-testid="timeline-summary">
+                      {summaryLine}
+                    </p>
+                    <TimelineRail
+                      entries={filteredEntries}
+                      incidents={filteredIncidents}
+                      shifts={filteredShifts}
+                      timezone={workspaceTimezone}
+                      viewerId={currentUserId}
+                      tones={tones}
+                      roles={roles}
+                      isOwner={isOwner}
+                      isToday={viewDate === today}
+                      canWrite={canWrite}
+                      workspaceId={workspaceId!}
+                      recipientId={recipient.id}
+                      recipientName={recipient.display_name?.trim() || recipient.full_name}
+                      modules={recipient.enabled_modules}
+                    />
+                    {workspaceId && canWrite && viewDate === today && (
+                      <DaySummaryTrigger
+                        recipientId={recipient.id}
+                        workspaceId={workspaceId}
+                        modules={recipient.enabled_modules}
+                        label={tTimeline("forgotCta")}
+                      />
+                    )}
+                  </>
+                )}
+              </section>
             )}
 
-            {workspaceId && (
+            {/* Viewers get the normal bottom tab bar instead (§1). */}
+            {workspaceId && canWrite && (
               <DetailActions
                 recipientId={recipient.id}
                 recipientName={recipient.display_name?.trim() || recipient.full_name}
@@ -490,4 +580,14 @@ export default async function RecipientDetailPage({
       </main>
     </div>
   );
+}
+
+/** "27 Nov" for a YYYY-MM-DD day, in the app locale. */
+function formatDay(day: string, locale: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "id-ID", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
 }

@@ -115,10 +115,11 @@ async function main() {
     // ── 2–3. Tap a tile → filtered Linimasa ───────────────────────────────
     await mealTile.click();
     await page.waitForURL(/category=meal/);
+    await page.locator("[data-testid='date-nav']").waitFor();
     await page.waitForLoadState("networkidle");
     let body = await page.innerText("body");
     check("2a. URL carries ?category=meal", page.url().includes("category=meal"));
-    check("2b. both meal entries visible", body.includes(MEAL_A) && body.includes(MEAL_B));
+    check("2b. both meal entries visible", body.includes(MEAL_A) && body.includes(MEAL_B), body.replace(/\s+/g, " ").slice(0, 600));
     check("3a. sleep and note entries hidden", !body.includes(SLEEP) && !body.includes(NOTE));
     check("3b. clear chip shown", (await clearChip.count()) === 1);
     const chipBox = await clearChip.boundingBox();
@@ -133,6 +134,7 @@ async function main() {
     // ── 5. Clear chip drops ?category=, keeps ?date= ──────────────────────
     await clearChip.click();
     await page.waitForURL((u) => !u.searchParams.has("category"));
+    await page.locator("[data-testid='date-nav']").waitFor();
     await page.waitForLoadState("networkidle");
     const cleared = new URL(page.url());
     check("5a. clear keeps ?date=", cleared.searchParams.get("date") === TODAY, page.url());
@@ -161,6 +163,7 @@ async function main() {
       prevHref === `${recipientPath}?date=${YESTERDAY}&category=meal`, prevHref);
     await page.locator("[data-testid='date-prev']").click();
     await page.waitForURL((u) => u.searchParams.get("date") === YESTERDAY);
+    await page.locator("[data-testid='date-nav']").waitFor();
     await page.waitForLoadState("networkidle");
     body = await page.innerText("body");
     check("8b. yesterday shows only its meal",

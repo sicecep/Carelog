@@ -1,11 +1,11 @@
 // RPT-004 + SFT-004 (shift summary cards + owner shift history) end-to-end.
 //
-//   1. Shift cards render on the recipient timeline for the viewed day
-//   2. A closed shift shows check-in, check-out, and computed duration
-//   3. An OPEN shift shows "Still on shift" and no bogus duration
+//   1. Shift check-ins render on the recipient Linimasa rail for the day
+//   2. A closed shift shows its check-in and check-out items
+//   3. An OPEN shift has no check-out item yet
 //   4. Handoff note renders when present
-//   5. Shift cards follow the DATE — yesterday's shift not shown on today
-//   6. Caregivers do NOT get shift cards (API is owner-only)
+//   5. Shift items follow the DATE — yesterday's shift not shown on today
+//   6. Caregivers do NOT get shift items (API is owner-only)
 //   7. /shifts history page lists shifts across caregivers
 //   8. Caregiver filter narrows the history
 //   9. Date range filter narrows the history
@@ -109,49 +109,37 @@ async function main() {
        VALUES ('${ws}','${cgA.id}','${jakartaInstant(YESTERDAY, 8)}','${jakartaInstant(YESTERDAY, 12)}')`,
     );
 
-    // ── 1/2/3/4. Shift cards on the recipient timeline ────────────────────
+    // ── 1/2/3/4. Shift check-in / check-out on the Linimasa rail ─────────
+    // (recipient-page.md §8: shifts are rail items, not a card block.)
     await owner.page.goto(`${WEB}/id/recipients/${rec}?date=${TODAY}`, {
       waitUntil: "networkidle",
     });
-    const cards = owner.page.locator("[data-testid^='shift-card-']");
-    check("1a. shift cards render on the timeline", (await cards.count()) === 2,
-      `count=${await cards.count()}`);
+    const starts = owner.page.locator("[data-testid^='timeline-shiftStart-']");
+    const ends = owner.page.locator("[data-testid^='timeline-shiftEnd-']");
+    check("1a. both shifts start on the rail", (await starts.count()) === 2,
+      `count=${await starts.count()}`);
 
-    const section = await owner.page
-      .locator("[data-testid='shift-cards-section']")
-      .innerText()
-      .catch(() => "");
-    // Indonesian locale renders times as "08.00 — 16.00"; EN uses "08:00".
-    // Assert the digits, not the separator.
-    check("2a. closed shift shows check-in and check-out times",
-      /\b08[.:]00\b/.test(section) && /\b16[.:]00\b/.test(section),
-      section.replace(/\n/g, " ").slice(0, 120));
-    check("2b. closed shift shows computed duration (8h)",
-      /8j 0m|8h 0m/.test(section), section.slice(0, 160));
+    const rail = await owner.page.locator("[data-testid='timeline-rail']").innerText().catch(() => "");
+    // Indonesian times render "08.00"; assert the digits, not the separator.
+    check("2a. closed shift shows its check-in and check-out times",
+      /\b08[.:]00\b/.test(rail) && /\b16[.:]00\b/.test(rail),
+      rail.replace(/\n/g, " ").slice(0, 160));
+    check("2b. closed shift has a 'Selesai bertugas' item", (await ends.count()) === 1,
+      `count=${await ends.count()}`);
+    check("3a. open shift has no end item yet (2 starts, 1 end)",
+      (await starts.count()) - (await ends.count()) === 1);
+    check("4a. handoff note renders", rail.includes(`Catatan-${stamp}`));
 
-    const openCard = owner.page.locator("[data-shift-active='true']");
-    check("3a. open shift is marked active", (await openCard.count()) === 1);
-    const openText = await openCard.innerText().catch(() => "");
-    check("3b. open shift says 'still on shift'", /masih bertugas/i.test(openText),
-      openText.replace(/\n/g, " ").slice(0, 100));
-    check("3c. open shift shows NO duration",
-      !/\d+j \d+m/.test(openText), openText.replace(/\n/g, " ").slice(0, 100));
-
-    check("4a. handoff note renders", section.includes(`Catatan-${stamp}`));
-
-    // ── 5. Shift cards follow the selected date ───────────────────────────
+    // ── 5. Shift items follow the selected date ───────────────────────────
     await owner.page.goto(`${WEB}/id/recipients/${rec}?date=${YESTERDAY}`, {
       waitUntil: "networkidle",
     });
-    const ydayCards = owner.page.locator("[data-testid^='shift-card-']");
-    check("5a. yesterday shows only yesterday's shift", (await ydayCards.count()) === 1,
-      `count=${await ydayCards.count()}`);
-    const ydayText = await owner.page
-      .locator("[data-testid='shift-cards-section']")
-      .innerText()
-      .catch(() => "");
-    check("5b. yesterday's shift shows its own 4h duration",
-      /4j 0m|4h 0m/.test(ydayText), ydayText.slice(0, 120));
+    const ydayStarts = owner.page.locator("[data-testid^='timeline-shiftStart-']");
+    check("5a. yesterday shows only yesterday's shift", (await ydayStarts.count()) === 1,
+      `count=${await ydayStarts.count()}`);
+    const ydayText = await owner.page.locator("[data-testid='timeline-rail']").innerText().catch(() => "");
+    check("5b. yesterday's shift ends on the rail",
+      (await owner.page.locator("[data-testid^='timeline-shiftEnd-']").count()) === 1);
     check("5c. today's handoff note is NOT shown on yesterday",
       !ydayText.includes(`Catatan-${stamp}`));
 
@@ -159,8 +147,8 @@ async function main() {
     await cgA.session.page.goto(`${WEB}/id/recipients/${rec}?date=${TODAY}`, {
       waitUntil: "networkidle",
     });
-    check("6a. caregiver sees NO shift cards on the timeline",
-      (await cgA.session.page.locator("[data-testid^='shift-card-']").count()) === 0);
+    check("6a. caregiver sees NO shift items on the timeline",
+      (await cgA.session.page.locator("[data-testid^='timeline-shiftStart-']").count()) === 0);
 
     const cgApi = await cgA.session.page.evaluate(
       async (ws) => {

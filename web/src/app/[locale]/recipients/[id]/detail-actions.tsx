@@ -54,7 +54,7 @@ export function DetailActions({
                 data-testid="open-logging"
                 className="btn-base btn-primary touch-target flex-[2] text-base"
               >
-                <Plus size={22} />
+                <Plus size={22} aria-hidden="true" className="shrink-0" />
                 <span className="ml-1">{t("open")}</span>
               </button>
               <button
@@ -63,8 +63,8 @@ export function DetailActions({
                 data-testid="open-incident"
                 className="btn-base btn-danger touch-target flex-[1] text-base"
               >
-                <OctagonAlert size={22} />
-                <span className="ml-1">{tIncidents("report")}</span>
+                <OctagonAlert size={22} aria-hidden="true" className="shrink-0" />
+                <span className="ml-1">{tIncidents("reportShort")}</span>
               </button>
             </div>
           </div>

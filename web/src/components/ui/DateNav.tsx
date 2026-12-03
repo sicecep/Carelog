@@ -69,86 +69,106 @@ export function DateNav({
   const atOldest = minDate !== undefined && prev < minDate;
   const atNewest = date >= today;
 
-  return (
-    <nav
-      aria-label={t("dateNavLabel")}
-      className="flex items-center justify-between gap-2"
-      data-testid="date-nav"
-    >
-      {atOldest ? (
-        // Disabled rather than hidden: the boundary is information. A Free
-        // owner should see that older days exist and are simply out of reach.
-        <span
-          role="link"
-          aria-disabled="true"
-          aria-label={t("prevDay")}
-          data-testid="date-prev-disabled"
-          className="touch-target inline-flex shrink-0 cursor-not-allowed items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-text-muted)] opacity-50"
-        >
-          <ChevronLeft size={24} aria-hidden="true" />
-        </span>
-      ) : (
-        <Link
-          href={hrefFor(prev)}
-          aria-label={t("prevDay")}
-          data-testid="date-prev"
-          className="touch-target inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
-        >
-          <ChevronLeft size={24} aria-hidden="true" />
-        </Link>
-      )}
+  // Centre label (recipient-page.md §2 row 2): "Hari ini" over the date, or
+  // the date over "kemarin" / "{n} hari lalu". Dates are calendar days, so
+  // they are formatted in UTC from their YYYY-MM-DD parts.
+  const [y, m, dd] = d2parts(d2(date));
+  const dayLabel = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, dd)));
+  const [ty, tm, td] = d2parts(d2(today));
+  const daysAgo = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, dd)) / 86400000);
+  const primary = daysAgo <= 0 ? t("today") : dayLabel;
+  const secondary = daysAgo <= 0 ? dayLabel : daysAgo === 1 ? t("yesterday") : t("daysAgo", { n: daysAgo });
 
-      {/* Prev/next are 56px icon buttons (labelled for screen readers): the
-          text labels were clipped to "Sebelumny…" at 360px. */}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <label htmlFor="timeline-date" className="sr-only">
-          {t("dateLabel")}
-        </label>
-        <input
-          id="timeline-date"
-          type="date"
-          value={date}
-          max={today}
-          min={minDate}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v) router.push(hrefFor(v));
-          }}
-          data-testid="date-input"
-          className="input-base min-w-0 flex-1 px-3 text-base"
-        />
-        {date !== today && (
-          <Link
-            href={hrefFor(today)}
-            data-testid="date-today"
-            className="touch-target inline-flex shrink-0 items-center rounded-full border border-[var(--color-border-control)] px-3 text-base text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
+  const iconButton =
+    "touch-target inline-flex shrink-0 items-center justify-center rounded-full text-[var(--color-text)]";
+
+  return (
+    <div>
+      <nav
+        aria-label={t("dateNavLabel")}
+        className="flex items-center gap-1 rounded-lg border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface)] p-1"
+        data-testid="date-nav"
+      >
+        {atOldest ? (
+          // Disabled rather than hidden: the boundary is information. A Free
+          // owner should see that older days exist and are simply out of reach.
+          <span
+            role="link"
+            aria-disabled="true"
+            aria-label={t("prevDay")}
+            data-testid="date-prev-disabled"
+            className={`${iconButton} cursor-not-allowed opacity-35`}
           >
-            {t("today")}
+            <ChevronLeft size={24} aria-hidden="true" />
+          </span>
+        ) : (
+          <Link href={hrefFor(prev)} aria-label={t("prevDay")} data-testid="date-prev" className={`${iconButton} hover:bg-[var(--color-surface-hover)]`}>
+            <ChevronLeft size={24} aria-hidden="true" />
           </Link>
         )}
-      </div>
 
-      {atNewest ? (
-        <span
-          role="link"
-          aria-disabled="true"
-          aria-label={t("nextDay")}
-          data-testid="date-next-disabled"
-          className="touch-target inline-flex shrink-0 cursor-not-allowed items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-text-muted)] opacity-50"
-        >
-          <ChevronRight size={24} aria-hidden="true" />
-        </span>
-      ) : (
+        {/* The centre opens the phone's date picker; the input itself is
+            visually hidden but stays the accessible control. */}
+        <label className="relative flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center rounded-md px-2 text-center hover:bg-[var(--color-surface-hover)]">
+          <span className="font-semibold text-[var(--color-text)]" data-testid="date-label">
+            {primary}
+          </span>
+          <span className="text-base leading-tight text-[var(--color-text-muted)]">{secondary}</span>
+          <span className="sr-only">{t("dateLabel")}</span>
+          <input
+            id="timeline-date"
+            type="date"
+            value={date}
+            max={today}
+            min={minDate}
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                // Older browsers open the picker on focus/click by themselves.
+              }
+            }}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v) router.push(hrefFor(v));
+            }}
+            data-testid="date-input"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
+
+        {atNewest ? (
+          <span
+            role="link"
+            aria-disabled="true"
+            aria-label={t("nextDay")}
+            data-testid="date-next-disabled"
+            className={`${iconButton} cursor-not-allowed opacity-35`}
+          >
+            <ChevronRight size={24} aria-hidden="true" />
+          </span>
+        ) : (
+          <Link href={hrefFor(next)} aria-label={t("nextDay")} data-testid="date-next" className={`${iconButton} hover:bg-[var(--color-surface-hover)]`}>
+            <ChevronRight size={24} aria-hidden="true" />
+          </Link>
+        )}
+      </nav>
+
+      {date !== today && (
         <Link
-          href={hrefFor(next)}
-          aria-label={t("nextDay")}
-          data-testid="date-next"
-          className="touch-target inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
+          href={hrefFor(today)}
+          data-testid="date-today"
+          className="touch-target mt-1 inline-flex items-center px-1 text-base font-semibold text-[var(--color-accent)]"
         >
-          <ChevronRight size={24} aria-hidden="true" />
+          {t("backToToday")}
         </Link>
       )}
-    </nav>
+    </div>
   );
 }
 

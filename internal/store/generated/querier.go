@@ -156,6 +156,10 @@ type Querier interface {
 	// when absent — callers treat NULL as defaults).
 	GetReminderPrefs(ctx context.Context, arg GetReminderPrefsParams) (CaregiverReminderPref, error)
 	GetReportEntry(ctx context.Context, arg GetReportEntryParams) (ReportEntry, error)
+	// Who logged an entry and on which day, for the author-only edit/delete
+	// (recipient page entry sheet). Scoped to workspace and recipient so a probe
+	// across tenants or recipients reads as not found.
+	GetReportEntryForEdit(ctx context.Context, arg GetReportEntryForEditParams) (GetReportEntryForEditRow, error)
 	// Fetches all entries for a recipient on a specific date, grouped by category
 	// for a clean, WhatsApp-friendly text summary.
 	GetSummaryForRecipientAndDate(ctx context.Context, arg GetSummaryForRecipientAndDateParams) ([]GetSummaryForRecipientAndDateRow, error)

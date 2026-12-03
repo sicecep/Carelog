@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import { CONTRIBUTOR_DOT, type ContributorTone } from "@/lib/contributors";
 
 /**
  * Contributor chips for the recipient timeline (RPT-002).
@@ -32,7 +33,7 @@ export function ContributorChips({
   locale: string;
   recipientId: string;
   /** All contributors who touched this day. Order is preserved. */
-  contributors: Array<{ id: string; name: string }>;
+  contributors: Array<{ id: string; name: string; tone?: ContributorTone }>;
   /** The currently filtered contributor id, or undefined for "All". */
   activeContributorId?: string;
   /** The currently viewed day (YYYY-MM-DD), preserved across chip clicks. */
@@ -74,7 +75,7 @@ export function ContributorChips({
       // overflow-x-auto keeps the row scrollable on narrow phones without
       // wrapping — the PRD calls for horizontally scrollable chips
       // specifically so the tap targets never shrink.
-      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
     >
       <ChipLink
         href={hrefFor(undefined)}
@@ -89,6 +90,7 @@ export function ContributorChips({
           active={c.id === activeContributorId}
           testid={`contributor-chip-${c.id}`}
           label={c.name || t("contributorUnknown")}
+          tone={c.tone}
         />
       ))}
     </nav>
@@ -100,11 +102,14 @@ function ChipLink({
   active,
   testid,
   label,
+  tone,
 }: {
   href: string;
   active: boolean;
   testid: string;
   label: string;
+  /** The person's contributor colour (DESIGN.md §2.4), as a 10px dot. */
+  tone?: ContributorTone;
 }) {
   return (
     <Link
@@ -115,12 +120,19 @@ function ChipLink({
       // to the top on a long timeline — this is a filter, not a navigation.
       scroll={false}
       className={cn(
-        "touch-target inline-flex shrink-0 items-center whitespace-nowrap rounded-full border-2 px-4 text-sm font-medium transition-all",
+        "touch-target inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] px-4 text-base font-medium transition-colors",
+        // Selected is inverted (forest fill, white text): unmistakable, not a tint.
         active
-          ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-text)]"
-          : "border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]",
+          ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-text-inverse)]"
+          : "border-[var(--color-border-control)] bg-[var(--color-surface)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]",
       )}
     >
+      {tone && (
+        <span
+          aria-hidden="true"
+          className={cn("h-2.5 w-2.5 shrink-0 rounded-full", active ? "bg-[var(--color-text-inverse)]" : CONTRIBUTOR_DOT[tone])}
+        />
+      )}
       {label}
     </Link>
   );
