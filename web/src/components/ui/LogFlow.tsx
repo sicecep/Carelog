@@ -31,12 +31,22 @@ interface LogFlowProps {
   workspaceId: string;
   /** The recipient's enabled modules: what the logging sheet offers. */
   modules: readonly Module[];
+  /** First name of the owner an incident goes to; undefined when the viewer is the owner. */
+  ownerName?: string;
   /** Today's latest entry by someone else, for the "Sudah dicatat" banner. */
   alreadyLogged?: Partial<Record<LogCategory, AlreadyLogged>>;
   children: (controls: LogFlowControls) => ReactNode;
 }
 
-export function LogFlow({ recipientId, recipientName, workspaceId, modules, alreadyLogged, children }: LogFlowProps) {
+export function LogFlow({
+  recipientId,
+  recipientName,
+  workspaceId,
+  modules,
+  ownerName,
+  alreadyLogged,
+  children,
+}: LogFlowProps) {
   const router = useRouter();
 
   const [loggingOpen, setLoggingOpen] = useState(false);
@@ -45,6 +55,8 @@ export function LogFlow({ recipientId, recipientName, workspaceId, modules, alre
   const [sheetKey, setSheetKey] = useState(0);
   const [category, setCategory] = useState<LogCategory | undefined>(undefined);
   const [incidentOpen, setIncidentOpen] = useState(false);
+  // Same for the incident sheet: every report starts on "Seberapa serius?".
+  const [incidentKey, setIncidentKey] = useState(0);
   const [justLogged, setJustLogged] = useState<LogCategory | undefined>(undefined);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -80,9 +92,14 @@ export function LogFlow({ recipientId, recipientName, workspaceId, modules, alre
     [showSheet]
   );
 
+  const openIncident = useCallback(() => {
+    setIncidentKey((k) => k + 1);
+    setIncidentOpen(true);
+  }, []);
+
   return (
     <>
-      {children({ openLogging, openIncident: () => setIncidentOpen(true), justLogged })}
+      {children({ openLogging, openIncident, justLogged })}
 
 
       <LoggingSheet
@@ -98,10 +115,13 @@ export function LogFlow({ recipientId, recipientName, workspaceId, modules, alre
         alreadyLogged={alreadyLogged}
       />
       <IncidentSheet
+        key={incidentKey}
         open={incidentOpen}
         onClose={() => setIncidentOpen(false)}
         recipientId={recipientId}
+        recipientName={recipientName}
         workspaceId={workspaceId}
+        ownerName={ownerName}
         onLogged={handleRefresh}
       />
     </>

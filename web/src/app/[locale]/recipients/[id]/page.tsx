@@ -23,6 +23,7 @@ import { PLAN_LIMITS } from "@/lib/constants.generated";
 import { RecipientTabs } from "./recipient-tabs";
 import { DetailActions } from "./detail-actions";
 import { alreadyLoggedByOthers } from "@/lib/already-logged";
+import { ownerToNotify } from "@/lib/today";
 import { DaySummaryTrigger, DetailHeader, TimelineList } from "./detail-sections";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { CategoryFilterChip } from "@/components/ui/CategoryFilterChip";
@@ -476,6 +477,7 @@ export default async function RecipientDetailPage({
                 recipientName={recipient.display_name?.trim() || recipient.full_name}
                 workspaceId={workspaceId}
                 modules={recipient.enabled_modules}
+                ownerName={ownerToNotify(members, currentUserId)}
                 alreadyLogged={
                   viewDate === today
                     ? alreadyLoggedByOthers(entries, currentUserId, locale, workspaceTimezone)

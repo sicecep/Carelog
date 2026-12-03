@@ -1,6 +1,7 @@
 # IncidentSheet (`components/ui/IncidentSheet.tsx`)
 
-- **Status:** approved 2026-11-25, variant A for the emergency path ("call first, report
+- **Status:** approved 2026-11-25; brand v2 mockup approved and implemented 2026-12-03 (§6).
+  Variant A for the emergency path ("call first, report
   after"). Variant B (form at once with a call strip on top) was not chosen.
 - **Canvas page:** "3 · IncidentSheet".
 - **Roles:** caregiver and owner. Viewers never see it.
@@ -103,9 +104,23 @@ Centred 480px dialog with the same steps. The DARURAT call screen keeps its red 
 7. Success copy names who was notified; share step copy "Kabari keluarga juga?".
 8. All helper and error text at 16px.
 
-## 6. Open questions
+## 6. Decisions (2026-12-03, implementation)
 
-- Exposing the owner's phone number to caregivers is a privacy decision: show it only in the
-  DARURAT screen, and only if the owner opts in?
-- Should choosing DARURAT notify the owner immediately (before the report is written), so help is
-  on the way even if the caregiver never finishes the form?
+- **Owner's phone on the DARURAT screen:** skipped for now. The screen offers 119 and 112 only.
+  Calling the owner needs an opt-in for sharing their number with caregivers; that is a separate
+  task.
+- **Notify the owner when DARURAT is tapped:** no. The owner is notified when the report is sent,
+  as before.
+- **Description minimum by severity:** 20 characters for Rendah/Sedang, 5 for Tinggi/DARURAT,
+  enforced in the UI, in `domain.Severity.MinDescriptionLength` and in the
+  `incident_description_check` constraint (migration `20261203100000`). Characters are counted,
+  not bytes.
+- **Who was notified:** the success copy names the first other active owner ("Rina (Pengelola)").
+  When the reporter is the only owner, it reads "Tersimpan di linimasa {recipient}."
+- **Tinggi** ends on the share step like DARURAT (as before), titled "Laporan terkirim";
+  DARURAT's is "Laporan darurat terkirim".
+- **Discard copy** is the generic "Yang sudah Anda isi akan hilang. Laporan belum terkirim."
+  instead of listing what was filled in.
+- **Shared pieces:** the time row, the "Kapan?" step and the mic button live in
+  `components/ui/sheet-fields.tsx`, used by both sheets. `BottomSheet` has a `tone="emergency"`
+  header for step 1b.
