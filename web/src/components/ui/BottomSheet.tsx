@@ -20,6 +20,12 @@ interface BottomSheetProps {
    * stray tap). The close button still works; the caller decides what it does.
    */
   preventDismiss?: boolean;
+  /** Muted line under the title, e.g. "untuk Budi". */
+  subtitle?: React.ReactNode;
+  /** Before the title: a back button and/or an icon tile. */
+  leading?: React.ReactNode;
+  /** Pinned under the scrolling content, above the safe area (§8.5): the primary action. */
+  footer?: React.ReactNode;
   /** Extra classes for the panel (rarely needed). */
   className?: string;
   children: React.ReactNode;
@@ -32,8 +38,9 @@ interface BottomSheetProps {
  * to the opener on close, Escape to close, background scroll locked, and the
  * rest of the page hidden from screen readers.
  *
- * Mobile: anchored to the bottom, full width, top corners rounded.
- * From `sm` up: centred dialog. No drag-to-dismiss.
+ * Mobile: anchored to the bottom, full width, 28px top corners, at most 92dvh
+ * with the content scrolling between a fixed header and an optional pinned
+ * footer. From `sm` up: centred dialog. No drag-to-dismiss.
  */
 export function BottomSheet({
   open,
@@ -41,6 +48,9 @@ export function BottomSheet({
   title,
   closeLabel,
   preventDismiss = false,
+  subtitle,
+  leading,
+  footer,
   className,
   children,
 }: BottomSheetProps) {
@@ -73,25 +83,42 @@ export function BottomSheet({
           onEscapeKeyDown={(e) => { if (preventDismiss) e.preventDefault(); }}
           onInteractOutside={(e) => { if (preventDismiss) e.preventDefault(); }}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg overflow-y-auto",
-            "max-h-[85dvh] rounded-t-xl bg-[var(--color-surface)] p-5 shadow-lg",
-            "pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
-            "sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-6",
+            "fixed inset-x-0 bottom-0 z-50 mx-auto flex w-full max-w-lg flex-col",
+            "max-h-[92dvh] rounded-t-2xl bg-[var(--color-surface)] shadow-lg",
+            "sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-xl",
             className
           )}
         >
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <Dialog.Title className="text-xl font-medium text-[var(--color-text)]">
-              {title}
-            </Dialog.Title>
+          <div className="flex shrink-0 items-center gap-3 px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
+            {leading}
+            <div className="min-w-0 flex-1">
+              <Dialog.Title className="text-xl font-semibold wrap-anywhere text-[var(--color-text)]">
+                {title}
+              </Dialog.Title>
+              {subtitle && (
+                <p className="text-base wrap-anywhere text-[var(--color-text-muted)]">{subtitle}</p>
+              )}
+            </div>
             <Dialog.Close
               aria-label={closeLabel}
               className="btn-base btn-ghost btn-icon touch-target shrink-0"
             >
-              <X size={20} aria-hidden="true" />
+              <X size={22} aria-hidden="true" />
             </Dialog.Close>
           </div>
-          {children}
+          <div
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto px-5 pt-2 sm:px-6",
+              !footer && "pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6"
+            )}
+          >
+            {children}
+          </div>
+          {footer && (
+            <div className="shrink-0 border-t border-[var(--color-border)] px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
+              {footer}
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

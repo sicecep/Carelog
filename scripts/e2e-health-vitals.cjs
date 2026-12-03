@@ -3,8 +3,8 @@
 // RENDERED output before the PR is opened.
 //
 //   1. Owner opens the logging sheet → Health shows the 4 vital subcategories
-//   2. Temperature: out-of-range input shows the range error + disabled save;
-//      a valid value logs and persists value_json to the DB
+//   2. Temperature: out-of-range input shows the range error and Simpan saves
+//      nothing; a valid value logs and persists value_json to the DB
 //   3. Timeline renders the measurement ("36.8 °C") — not just a chip
 //   4. Blood pressure: two fields, "120/80 mmHg" on the timeline
 //   5. Server rejects bad payloads through the real API: missing measurement,
@@ -83,12 +83,15 @@ async function main() {
 
     await tempInput.fill("45");
     const rangeErr = await owner.page.locator("[role='dialog'] [role='alert']").innerText().catch(() => "");
-    check("2d. out-of-range shows range error", rangeErr.includes("Harus antara 34 dan 42"), rangeErr);
+    check("2d. out-of-range shows range error", rangeErr.includes("Suhu Tubuh harus antara 34 dan 42 °C"), rangeErr);
     const saveBtn = owner.page.locator("[role='dialog'] button", { hasText: "Simpan" });
-    check("2e. save disabled while out of range", (await saveBtn.isDisabled()) === true);
+    await saveBtn.click();
+    const tempRows = () =>
+      sql(`SELECT count(*) FROM report_entries e JOIN daily_reports r ON r.id=e.report_id
+           WHERE r.recipient_id='${REC}' AND e.subcategory='temperature'`)[0][0];
+    check("2e. Simpan saves nothing while out of range", tempRows() === "0");
 
     await tempInput.fill("36.8");
-    check("2f. save enabled with valid value", (await saveBtn.isDisabled()) === false);
     await saveBtn.click();
     await owner.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
     const loggedMsg = await owner.page.innerText("[data-sonner-toast][data-type='success']").catch(() => "");
@@ -150,6 +153,7 @@ async function main() {
     await owner.page.locator("button", { hasText: "Catat kegiatan" }).click();
     await owner.page.locator("button", { hasText: "Kesehatan" }).click();
     await owner.page.locator("button", { hasText: "Bersin" }).click();
+    await owner.page.locator("[data-testid='logging-save']").click();
     await owner.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
     const sneezeRows = sql(
       `SELECT count(*) FROM report_entries e

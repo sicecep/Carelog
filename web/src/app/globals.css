@@ -205,6 +205,15 @@
   --radius-2xl: 28px;
   --radius-full: 9999px;
 
+  /* "Simpan" tapped with nothing picked: the options shake once (DESIGN.md §7).
+     prefers-reduced-motion collapses it like every other animation. */
+  --animate-shake: shake 0.4s ease-in-out;
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+
   /* Elevation (DESIGN.md §5). Tinted forest, never pure black, so shadows
      sit warmly on cream. lg points UP: it is for bottom sheets and the
      bottom nav. Dark mode overrides these below. */

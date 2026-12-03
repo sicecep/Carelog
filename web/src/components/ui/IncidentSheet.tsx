@@ -134,6 +134,7 @@ export function IncidentSheet({
 }: IncidentSheetProps) {
   const t = useTranslations("incidentsheet");
   const tIncidents = useTranslations("incidents");
+  const tCommon = useTranslations("common");
 
   const [step, setStep] = useState<Step>("severity");
   const [severity, setSeverity] = useState<IncidentSeverity | null>(null);
@@ -441,6 +442,7 @@ export function IncidentSheet({
             onAdd={addPhotos}
             onRemove={removePhoto}
             label={t("addPhoto")}
+            removeLabel={tCommon("removePhoto")}
             limitLabel={t("photoLimit", { max: PHOTO_MAX })}
             inputId="incident-photo-input"
           />

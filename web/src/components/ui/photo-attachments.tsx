@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Trash2 } from "lucide-react";
+import { Camera, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { compressPhoto } from "@/lib/photo";
@@ -119,6 +119,7 @@ export function PhotoRow({
   onAdd,
   onRemove,
   label,
+  removeLabel,
   limitLabel,
   inputId,
 }: {
@@ -127,6 +128,9 @@ export function PhotoRow({
   onAdd: (files: FileList | null) => void;
   onRemove: (index: number) => void;
   label: string;
+  /** "Hapus foto": the remove button's name, with the photo's number appended. */
+  removeLabel: string;
+  /** Next to the thumbnails: "2 dari 5" or "Maks 5 foto". */
   limitLabel: string;
   inputId: string;
 }) {
@@ -146,49 +150,46 @@ export function PhotoRow({
           e.target.value = "";
         }}
       />
-      <div className="flex items-center justify-between gap-3">
-        <label
-          htmlFor={inputId}
-          aria-disabled={disabled || full}
-          className={cn(
-            "touch-target inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-medium transition-all",
-            disabled || full
-              ? "cursor-not-allowed border-[var(--color-border)] text-[var(--color-text-muted)] opacity-50"
-              : "border-[var(--color-border-control)] text-[var(--color-text)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]",
-          )}
-        >
-          <Camera size={18} aria-hidden="true" />
-          <span>{label}</span>
-        </label>
-        <span className="text-xs text-[var(--color-text-muted)]">{limitLabel}</span>
-      </div>
+      {/* A secondary pill (brand v2, DESIGN.md §8.1); greyed once full. */}
+      <label
+        htmlFor={inputId}
+        aria-disabled={disabled || full}
+        className={cn(
+          "btn-base btn-secondary touch-target w-full cursor-pointer text-base",
+          (disabled || full) && "cursor-not-allowed opacity-50",
+        )}
+      >
+        <Camera size={20} aria-hidden="true" />
+        <span>{label}</span>
+      </label>
       {photos.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-3" data-testid="photo-previews">
-          {photos.map((p, i) => (
-            <li key={p.previewUrl} className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- next/image
-                  doesn't accept blob: URLs, and these previews are user-supplied
-                  pre-upload data, not remote assets. */}
-              <img
-                src={p.previewUrl}
-                alt=""
-                className="h-20 w-20 rounded-lg border border-[var(--color-border)] object-cover"
-              />
-              <button
-                type="button"
-                aria-label={`${label} ${i + 1}`}
-                onClick={() => onRemove(i)}
-                className="touch-target absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-surface)] shadow-md"
-              >
-                <Trash2
-                  size={16}
-                  aria-hidden="true"
-                  className="text-[var(--color-error-ink)]"
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <ul className="flex flex-wrap gap-3" data-testid="photo-previews">
+            {photos.map((p, i) => (
+              <li key={p.previewUrl} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element -- next/image
+                    doesn't accept blob: URLs, and these previews are user-supplied
+                    pre-upload data, not remote assets. */}
+                <img
+                  src={p.previewUrl}
+                  alt=""
+                  className="h-18 w-18 rounded-md border border-[var(--color-border)] object-cover"
                 />
-              </button>
-            </li>
-          ))}
-        </ul>
+                <button
+                  type="button"
+                  aria-label={`${removeLabel} ${i + 1}`}
+                  onClick={() => onRemove(i)}
+                  className="absolute -top-3 -right-3 flex h-11 w-11 items-center justify-center rounded-full"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-text)] text-[var(--color-surface)] shadow-[var(--shadow-xs)]">
+                    <X size={16} aria-hidden="true" />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <span className="text-base text-[var(--color-text-muted)]">{limitLabel}</span>
+        </div>
       )}
     </div>
   );

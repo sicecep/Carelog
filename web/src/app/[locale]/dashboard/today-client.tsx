@@ -10,6 +10,7 @@ import { OctagonAlert, ChevronRight, NotebookPen, CircleCheck } from "lucide-rea
 import type { LogCategory, Module } from "@/lib/constants.generated";
 import { CATEGORY_ORDER, categoryStyle } from "@/components/ui/CategoryIcon";
 import { LogFlow } from "@/components/ui/LogFlow";
+import type { AlreadyLogged } from "@/lib/already-logged";
 import { SummarySheet } from "@/components/ui/SummarySheet";
 
 /** Today's latest entry in a category: its time, and the logger's first
@@ -21,9 +22,12 @@ export interface LastLogged {
 
 interface QuickLogProps {
   recipientId: string;
+  recipientName: string;
   workspaceId: string;
   modules: readonly Module[];
   lastLogged: Partial<Record<LogCategory, LastLogged>>;
+  /** Today's latest entry by someone else, for the sheet's "Sudah dicatat" banner. */
+  alreadyLogged: Partial<Record<LogCategory, AlreadyLogged>>;
   /** Time today's day-end summary was filed ("17.05"); undefined if not yet. */
   summaryFiledAt?: string;
 }
@@ -35,7 +39,15 @@ interface QuickLogProps {
  * ≤ 3 taps). Each tile shows when it was last logged today and, if someone
  * else logged it, who. Below: "Catat insiden" and the end-of-day summary card.
  */
-export function QuickLog({ recipientId, workspaceId, modules, lastLogged, summaryFiledAt }: QuickLogProps) {
+export function QuickLog({
+  recipientId,
+  recipientName,
+  workspaceId,
+  modules,
+  lastLogged,
+  alreadyLogged,
+  summaryFiledAt,
+}: QuickLogProps) {
   const t = useTranslations("today");
   const tCategories = useTranslations("reports.categories");
   const tIncidents = useTranslations("incidents");
@@ -45,8 +57,14 @@ export function QuickLog({ recipientId, workspaceId, modules, lastLogged, summar
     modules.length === 0 ? CATEGORY_ORDER : CATEGORY_ORDER.filter((c) => modules.includes(c));
 
   return (
-    <LogFlow recipientId={recipientId} workspaceId={workspaceId} modules={modules}>
-      {({ openLogging, openIncident }) => (
+    <LogFlow
+      recipientId={recipientId}
+      recipientName={recipientName}
+      workspaceId={workspaceId}
+      modules={modules}
+      alreadyLogged={alreadyLogged}
+    >
+      {({ openLogging, openIncident, justLogged }) => (
         <section aria-labelledby="quick-log-heading" className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 id="quick-log-heading" className="text-xl font-semibold text-[var(--color-text)]">
@@ -80,7 +98,10 @@ export function QuickLog({ recipientId, workspaceId, modules, lastLogged, summar
                           ? t("tileAriaBy", { category: label, time: last.time, name: last.by })
                           : t("tileAria", { category: label, time: last.time })
                     }
-                    className={`flex h-full min-h-30 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-3 text-center transition-transform duration-[120ms] active:scale-[0.97] ${soft}`}
+                    data-flash={justLogged === cat ? "true" : undefined}
+                    className={`flex h-full min-h-30 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 py-3 text-center transition-[transform,box-shadow] duration-[120ms] active:scale-[0.97] ${soft} ${
+                      justLogged === cat ? "ring-2 ring-[var(--color-accent)] ring-inset" : ""
+                    }`}
                   >
                     <Icon size={28} aria-hidden="true" className={`mb-1 ${ink}`} />
                     <span className="text-base font-medium leading-tight text-[var(--color-text)]">

@@ -14,7 +14,8 @@
     "clear": "Clear",
     "back": "Back",
     "toastRegion": "Notifications",
-    "close": "Close"
+    "close": "Close",
+    "removePhoto": "Remove photo"
   },
   "nav": {
     "dashboard": "Home",
@@ -268,9 +269,6 @@
     "open": "Log activity",
     "close": "Close",
     "back": "Back",
-    "logged": "Saved!",
-    "errorGeneric": "Could not save. Please try again.",
-    "autoTimestampHint": "Time is filled in automatically.",
     "subcategories": {
       "meal": {
         "breakfast": "Breakfast",
@@ -333,27 +331,54 @@
       "systolic": "Systolic",
       "diastolic": "Diastolic"
     },
-    "vitalSave": "Save",
-    "vitalRangeError": "Must be between {min} and {max} {unit}",
-    "notePlaceholder": "What would you like to note?",
+    "vitalRangeError": "{vital} must be between {min} and {max} {unit}. For example: {example}",
+    "notePlaceholder": "Write here…",
     "noteSave": "Save note",
-    "noteSaving": "Saving...",
-    "backfillToggle": "When?",
-    "backfillHint": "Select a time block below.",
-    "backfillBlocksLabel": "Time of day",
-    "backfillSlotsLabel": "Time",
     "backfillBlocks": {
       "morning": "Morning",
       "midday": "Midday",
       "afternoon": "Afternoon"
     },
     "addPhoto": "Add photo",
-    "photoLimit": "Max {max} photos",
-    "textPlaceholders": {
+    "textSave": "Save",
+    "forRecipient": "for {name}",
+    "save": "Save",
+    "saveWhat": "Save {what}",
+    "retry": "Try saving again",
+    "pickFirst": "Pick one first",
+    "writeFirst": "Write the note first",
+    "savedToast": "{what} saved · {time}",
+    "failedTitle": "{what} was not saved",
+    "failedBody": "Check your internet, then try again.",
+    "failedKept": "Your choice and note are still here.",
+    "timeLabel": "Time",
+    "timeNow": "Now · {time}",
+    "timeBlock": "{block} · {time}",
+    "timeChange": "Change",
+    "timeTitle": "When?",
+    "timeSubtitle": "{category} · {name} · today",
+    "timeApprox": "Roughly",
+    "timeExact": "Exact time",
+    "timeEarlier": "Earlier",
+    "alreadyLoggedTitle": "Already logged today",
+    "alreadyLoggedBody": "{what}{time} by {name} ({role}).",
+    "roleOwner": "Manager",
+    "roleCaregiver": "Caregiver",
+    "noteLabel": "Add details (optional)",
+    "textQuestion": {
+      "note": "What would you like to note?",
       "learning": "What was learned today? (optional)",
       "therapy": "Which therapy, and for how long? (optional)"
     },
-    "textSave": "Save"
+    "micStart": "Dictate the note",
+    "micStop": "Stop dictating",
+    "photoCount": "{count} of {max}",
+    "discardTitle": "Discard this note?",
+    "discardBody": "{text, select, yes {{photos, plural, =0 {Your unsaved text will be lost.} one {Your unsaved text and 1 photo will be lost.} other {Your unsaved text and {photos} photos will be lost.}}} other {{photos, plural, one {1 unsaved photo will be lost.} other {{photos} unsaved photos will be lost.}}}}",
+    "discardKeep": "Keep writing",
+    "discardConfirm": "Discard",
+    "vitalMissing": "Enter the number first. For example: {example}",
+    "vitalBpOrder": "Systolic must be higher than diastolic."
   },
   "incidents": {
     "title": "Incidents",

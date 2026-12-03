@@ -1,6 +1,7 @@
 # LoggingSheet (`components/ui/LoggingSheet.tsx`)
 
-- **Status:** approved 2026-11-25; brand v2 restyle approved 2026-11-27 (§0), variant B ("pick, then Simpan"). Variant A (tapping an option
+- **Status:** approved 2026-11-25; brand v2 restyle approved 2026-11-27 (§0); implemented
+  2026-12-03 (decisions in §6), variant B ("pick, then Simpan"). Variant A (tapping an option
   saves at once, with an undo toast) was not chosen.
 - **Canvas page:** "2 · LoggingSheet". Artboard "B · DISETUJUI" plus the state row.
 - **Roles:** caregiver and owner. Viewers never see it.
@@ -75,8 +76,18 @@ photo and Simpan buttons sit side by side at the bottom.
    Hari Ini already has).
 8. Discard step copy: "Buang catatan ini?" with the photo count.
 
-## 6. Open questions
+## 6. Decisions (2026-12-03, implementation)
 
-- Voice input: the Web Speech API is not available in every Android browser. Hide the mic where
-  unsupported, or skip voice for phase 1?
-- Should the "already logged" banner apply to Makan too, or only Obat?
+- **Voice input:** the mic shows only where the browser has the Web Speech API
+  (`SpeechRecognition` / `webkitSpeechRecognition`); elsewhere the field is typed. Dictated
+  phrases are appended to the note.
+- **"Sudah dicatat hari ini":** medication only. It shows the latest entry by someone else today
+  (Hari Ini, and the recipient page when it shows today).
+- **Saved tile:** the tile gets a 2px forest ring for about a second instead of an `accent-soft`
+  fill, because the tiles are already pastel and Makan's tint is `accent-soft`.
+- **Time:** "Jam tepat" shows the last six half-hour slots; "Lebih awal" shows the rest of today.
+  Times use the phone's clock, as before.
+- **Photos:** the cap stays at the server's 5 (`PHOTO_MAX`), so the count reads "1 dari 5".
+- **Shared sheet frame:** `BottomSheet` now has a fixed header (back/icon slot, title, subtitle,
+  close), a scrolling body and an optional pinned footer; every sheet gets the 28px top radius
+  and 92dvh max height from DESIGN.md §8.5.

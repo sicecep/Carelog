@@ -8,23 +8,30 @@ import { useTranslations } from "next-intl";
 import { Plus, OctagonAlert } from "lucide-react";
 import type { Module } from "@/lib/constants.generated";
 import { LogFlow } from "@/components/ui/LogFlow";
+import type { AlreadyLogged } from "@/lib/already-logged";
+import type { LogCategory } from "@/lib/constants.generated";
 
 interface DetailActionsProps {
   recipientId: string;
+  recipientName: string;
   workspaceId: string;
   /** The recipient's enabled modules: what the logging sheet offers. */
   modules: Module[];
+  /** Today's latest entry by someone else; empty when viewing another day. */
+  alreadyLogged: Partial<Record<LogCategory, AlreadyLogged>>;
 }
 
-export function DetailActions({ recipientId, workspaceId, modules }: DetailActionsProps) {
+export function DetailActions({ recipientId, recipientName, workspaceId, modules, alreadyLogged }: DetailActionsProps) {
   const t = useTranslations("logging");
   const tIncidents = useTranslations("incidents");
 
   return (
     <LogFlow
       recipientId={recipientId}
+      recipientName={recipientName}
       workspaceId={workspaceId}
       modules={modules}
+      alreadyLogged={alreadyLogged}
     >
       {/* Fixed action bar. 56px+ targets, text + icon (never icon-only) per
           the "Bu Sari" accessibility bar. */}

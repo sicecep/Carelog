@@ -14,7 +14,8 @@
     "clear": "Bersihkan",
     "back": "Kembali",
     "toastRegion": "Notifikasi",
-    "close": "Tutup"
+    "close": "Tutup",
+    "removePhoto": "Hapus foto"
   },
   "nav": {
     "dashboard": "Beranda",
@@ -268,9 +269,6 @@
     "open": "Catat kegiatan",
     "close": "Tutup",
     "back": "Kembali",
-    "logged": "Tersimpan!",
-    "errorGeneric": "Gagal menyimpan. Coba lagi.",
-    "autoTimestampHint": "Waktu terisi otomatis sekarang.",
     "subcategories": {
       "meal": {
         "breakfast": "Sarapan",
@@ -333,27 +331,54 @@
       "systolic": "Sistolik",
       "diastolic": "Diastolik"
     },
-    "vitalSave": "Simpan",
-    "vitalRangeError": "Harus antara {min} dan {max} {unit}",
-    "notePlaceholder": "Apa yang ingin dicatat?",
+    "vitalRangeError": "{vital} harus antara {min} dan {max} {unit}. Contoh: {example}",
+    "notePlaceholder": "Tulis di sini…",
     "noteSave": "Simpan catatan",
-    "noteSaving": "Menyimpan...",
-    "backfillToggle": "Kapan?",
-    "backfillHint": "Pilih blok waktu di bawah.",
-    "backfillBlocksLabel": "Waktu",
-    "backfillSlotsLabel": "Jam",
     "backfillBlocks": {
       "morning": "Pagi",
       "midday": "Siang",
       "afternoon": "Sore"
     },
     "addPhoto": "Tambah foto",
-    "photoLimit": "Maks {max} foto",
-    "textPlaceholders": {
+    "textSave": "Simpan",
+    "forRecipient": "untuk {name}",
+    "save": "Simpan",
+    "saveWhat": "Simpan {what}",
+    "retry": "Coba simpan lagi",
+    "pickFirst": "Pilih salah satu dulu",
+    "writeFirst": "Tulis catatannya dulu",
+    "savedToast": "{what} tersimpan · {time}",
+    "failedTitle": "{what} belum tersimpan",
+    "failedBody": "Periksa internet Anda, lalu coba lagi.",
+    "failedKept": "Pilihan dan catatan Anda tetap di sini.",
+    "timeLabel": "Waktu",
+    "timeNow": "Sekarang · {time}",
+    "timeBlock": "{block} · {time}",
+    "timeChange": "Ubah",
+    "timeTitle": "Kapan?",
+    "timeSubtitle": "{category} · {name} · hari ini",
+    "timeApprox": "Kira-kira",
+    "timeExact": "Jam tepat",
+    "timeEarlier": "Lebih awal",
+    "alreadyLoggedTitle": "Sudah dicatat hari ini",
+    "alreadyLoggedBody": "{what}{time} oleh {name} ({role}).",
+    "roleOwner": "Pengelola",
+    "roleCaregiver": "Pengasuh",
+    "noteLabel": "Tambah detail (opsional)",
+    "textQuestion": {
+      "note": "Apa yang ingin dicatat?",
       "learning": "Belajar apa hari ini? (opsional)",
       "therapy": "Terapi apa dan berapa lama? (opsional)"
     },
-    "textSave": "Simpan"
+    "micStart": "Isi catatan dengan suara",
+    "micStop": "Berhenti merekam",
+    "photoCount": "{count} dari {max}",
+    "discardTitle": "Buang catatan ini?",
+    "discardBody": "{text, select, yes {{photos, plural, =0 {Tulisan yang belum disimpan akan hilang.} other {Tulisan dan {photos} foto yang belum disimpan akan hilang.}}} other {{photos} foto yang belum disimpan akan hilang.}}",
+    "discardKeep": "Lanjutkan menulis",
+    "discardConfirm": "Buang",
+    "vitalMissing": "Isi angkanya dulu. Contoh: {example}",
+    "vitalBpOrder": "Sistolik harus lebih tinggi dari diastolik."
   },
   "incidents": {
     "title": "Insiden",
