@@ -26,6 +26,8 @@ interface QuickLogProps {
   workspaceId: string;
   modules: readonly Module[];
   lastLogged: Partial<Record<LogCategory, LastLogged>>;
+  /** First name of the owner an incident goes to; undefined when the viewer is the owner. */
+  ownerName?: string;
   /** Today's latest entry by someone else, for the sheet's "Sudah dicatat" banner. */
   alreadyLogged: Partial<Record<LogCategory, AlreadyLogged>>;
   /** Time today's day-end summary was filed ("17.05"); undefined if not yet. */
@@ -46,6 +48,7 @@ export function QuickLog({
   modules,
   lastLogged,
   alreadyLogged,
+  ownerName,
   summaryFiledAt,
 }: QuickLogProps) {
   const t = useTranslations("today");
@@ -63,6 +66,7 @@ export function QuickLog({
       workspaceId={workspaceId}
       modules={modules}
       alreadyLogged={alreadyLogged}
+      ownerName={ownerName}
     >
       {({ openLogging, openIncident, justLogged }) => (
         <section aria-labelledby="quick-log-heading" className="space-y-4">

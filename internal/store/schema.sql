@@ -147,7 +147,11 @@ CREATE TABLE incidents (
     reporter_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     type            TEXT NOT NULL CHECK (type IN ('fall', 'injury', 'medical', 'behavioral', 'environmental', 'other')),
     severity        TEXT NOT NULL CHECK (severity IN ('low', 'medium', 'high', 'emergency')),
-    description     TEXT NOT NULL CHECK (char_length(description) >= 20 AND char_length(description) <= 1000),
+    -- 20..1000 characters; high/emergency may go down to 5 (20261203100000).
+    description     TEXT NOT NULL CHECK (
+        char_length(description) <= 1000
+        AND (char_length(description) >= 20 OR (severity IN ('high', 'emergency') AND char_length(description) >= 5))
+    ),
     action_taken    TEXT CHECK (char_length(action_taken) <= 500),
     occurred_at     TIMESTAMPTZ NOT NULL,
     acknowledged_by UUID REFERENCES users(id) ON DELETE SET NULL,

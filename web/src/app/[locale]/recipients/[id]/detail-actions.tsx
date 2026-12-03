@@ -17,11 +17,20 @@ interface DetailActionsProps {
   workspaceId: string;
   /** The recipient's enabled modules: what the logging sheet offers. */
   modules: Module[];
+  /** First name of the owner an incident goes to; undefined when the viewer is the owner. */
+  ownerName?: string;
   /** Today's latest entry by someone else; empty when viewing another day. */
   alreadyLogged: Partial<Record<LogCategory, AlreadyLogged>>;
 }
 
-export function DetailActions({ recipientId, recipientName, workspaceId, modules, alreadyLogged }: DetailActionsProps) {
+export function DetailActions({
+  recipientId,
+  recipientName,
+  workspaceId,
+  modules,
+  ownerName,
+  alreadyLogged,
+}: DetailActionsProps) {
   const t = useTranslations("logging");
   const tIncidents = useTranslations("incidents");
 
@@ -32,6 +41,7 @@ export function DetailActions({ recipientId, recipientName, workspaceId, modules
       workspaceId={workspaceId}
       modules={modules}
       alreadyLogged={alreadyLogged}
+      ownerName={ownerName}
     >
       {/* Fixed action bar. 56px+ targets, text + icon (never icon-only) per
           the "Bu Sari" accessibility bar. */}

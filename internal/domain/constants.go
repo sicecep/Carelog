@@ -447,6 +447,24 @@ func (s Severity) IsUrgent() bool {
 	return rank >= SeverityHigh.Rank()
 }
 
+// Incident description length (INC-002). An urgent report (high, emergency)
+// is often written mid-crisis, so it needs only a few words
+// (docs/design/incident-sheet.md §2, decided 2026-12-03).
+const (
+	IncidentDescriptionMin       = 20
+	IncidentDescriptionMinUrgent = 5
+	IncidentDescriptionMax       = 1000
+)
+
+// MinDescriptionLength is the shortest incident description accepted for
+// this severity.
+func (s Severity) MinDescriptionLength() int {
+	if s.IsUrgent() {
+		return IncidentDescriptionMinUrgent
+	}
+	return IncidentDescriptionMin
+}
+
 // ReportStatus is the lifecycle state of a daily report.
 type ReportStatus string
 

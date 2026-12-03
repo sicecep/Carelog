@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -52,8 +54,12 @@ func (in IncidentInput) Validate() error {
 	if !domain.IsValidSeverity(string(in.Severity)) {
 		errs = append(errs, RecipientError{Field: "severity", Message: "invalid severity"})
 	}
-	if n := len(in.Description); n < 20 || n > 1000 {
-		errs = append(errs, RecipientError{Field: "description", Message: "description must be 20..1000 characters"})
+	minLen := in.Severity.MinDescriptionLength()
+	if n := utf8.RuneCountInString(strings.TrimSpace(in.Description)); n < minLen || n > domain.IncidentDescriptionMax {
+		errs = append(errs, RecipientError{
+			Field:   "description",
+			Message: fmt.Sprintf("description must be %d..%d characters", minLen, domain.IncidentDescriptionMax),
+		})
 	}
 	if in.ActionTaken != nil && len(*in.ActionTaken) > 500 {
 		errs = append(errs, RecipientError{Field: "action_taken", Message: "action_taken must be ≤500 characters"})

@@ -2,7 +2,11 @@ package service
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -43,4 +47,37 @@ func TestAcknowledgeIncident_Validation(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "must be at most 500 characters")
 	})
+}
+
+func TestIncidentInput_DescriptionMinBySeverity(t *testing.T) {
+	tests := []struct {
+		name        string
+		severity    domain.Severity
+		description string
+		wantErr     bool
+	}{
+		{"low needs 20", domain.SeverityLow, "Rewel terus seharian", false},
+		{"low rejects 19", domain.SeverityLow, "Rewel terus seharia", true},
+		{"medium rejects short", domain.SeverityMedium, "Jatuh", true},
+		{"high accepts 5", domain.SeverityHigh, "Jatuh", false},
+		{"emergency accepts 5", domain.SeverityEmergency, "Kejang", false},
+		{"emergency rejects 4", domain.SeverityEmergency, "Ayo!", true},
+		{"spaces don't count", domain.SeverityEmergency, "  ab  ", true},
+		{"max still applies", domain.SeverityEmergency, strings.Repeat("a", domain.IncidentDescriptionMax+1), true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := IncidentInput{
+				Type:        domain.IncidentTypeFall,
+				Severity:    tc.severity,
+				Description: tc.description,
+				OccurredAt:  time.Now(),
+			}.Validate()
+			var verr ErrValidation
+			hasDescErr := errors.As(err, &verr) && slices.ContainsFunc(verr.Errors, func(e RecipientError) bool {
+				return e.Field == "description"
+			})
+			require.Equal(t, tc.wantErr, hasDescErr, "err=%v", err)
+		})
+	}
 }

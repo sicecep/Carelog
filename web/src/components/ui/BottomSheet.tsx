@@ -26,6 +26,8 @@ interface BottomSheetProps {
   leading?: React.ReactNode;
   /** Pinned under the scrolling content, above the safe area (§8.5): the primary action. */
   footer?: React.ReactNode;
+  /** "emergency": solid emergency-red header with white text (incident DARURAT step). */
+  tone?: "default" | "emergency";
   /** Extra classes for the panel (rarely needed). */
   className?: string;
   children: React.ReactNode;
@@ -51,9 +53,11 @@ export function BottomSheet({
   subtitle,
   leading,
   footer,
+  tone = "default",
   className,
   children,
 }: BottomSheetProps) {
+  const emergency = tone === "emergency";
   // Radix only restores focus to a <Dialog.Trigger>. Our sheets are opened by
   // the parent's own buttons, so without this focus fell to <body> on close
   // and keyboard / screen-reader users lost their place on the page.
@@ -89,19 +93,31 @@ export function BottomSheet({
             className
           )}
         >
-          <div className="flex shrink-0 items-center gap-3 px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
+          <div
+            className={cn(
+              "flex shrink-0 items-center gap-3 px-5 pt-4 pb-3 sm:px-6 sm:pt-5",
+              emergency && "rounded-t-2xl bg-[var(--color-sev-emergency)] text-white sm:rounded-t-xl"
+            )}
+          >
             {leading}
             <div className="min-w-0 flex-1">
-              <Dialog.Title className="text-xl font-semibold wrap-anywhere text-[var(--color-text)]">
+              <Dialog.Title
+                className={cn("text-xl font-semibold wrap-anywhere", emergency ? "text-white" : "text-[var(--color-text)]")}
+              >
                 {title}
               </Dialog.Title>
               {subtitle && (
-                <p className="text-base wrap-anywhere text-[var(--color-text-muted)]">{subtitle}</p>
+                <p className={cn("text-base wrap-anywhere", emergency ? "text-white" : "text-[var(--color-text-muted)]")}>
+                  {subtitle}
+                </p>
               )}
             </div>
             <Dialog.Close
               aria-label={closeLabel}
-              className="btn-base btn-ghost btn-icon touch-target shrink-0"
+              className={cn(
+                "btn-base btn-icon touch-target shrink-0",
+                emergency ? "bg-transparent text-white hover:bg-[var(--color-sev-emergency-hover)]" : "btn-ghost"
+              )}
             >
               <X size={22} aria-hidden="true" />
             </Dialog.Close>

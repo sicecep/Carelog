@@ -431,50 +431,71 @@
     "errorGeneric": "Couldn't change the assignment. Please try again."
   },
   "incidentsheet": {
-    "title": "Report Incident",
+    "title": "Report incident",
     "close": "Close",
-    "selectSeverity": "Select severity level",
-    "changeSeverity": "Change severity",
-    "min": "min. {n} chars",
-    "optional": "optional",
-    "descriptionPlaceholder": "Describe what happened...",
-    "actionTaken": "Action taken",
-    "addPhoto": "Add photo",
-    "photoLimit": "Max {max} photos",
-    "actionTakenPlaceholder": "Emergency action already taken (optional)",
-    "descriptionTooShort": "Description must be at least {min} characters",
-    "errorGeneric": "Could not save. Please try again.",
     "back": "Back",
-    "submitting": "Submitting...",
-    "submit": "Submit report",
-    "submitted": "Submitted!",
-    "urgentNotifyTitle": "URGENT INCIDENT",
-    "urgentNotifyBody": "High/emergency incident report submitted. The care manager will receive a push notification & email immediately.",
+    "forRecipient": "for {name}",
+    "howSerious": "How serious is it?",
     "severity": {
       "low": {
         "label": "Low",
-        "desc": "Log only, not urgent"
+        "desc": "Worth noting, not urgent"
       },
       "medium": {
         "label": "Medium",
-        "desc": "The care manager needs to know soon"
+        "desc": "The manager should know today"
       },
       "high": {
         "label": "High",
-        "desc": "Emergency — care manager & 112 contacted"
+        "desc": "The manager is told right away"
       },
       "emergency": {
         "label": "EMERGENCY",
-        "desc": "CALL 119/112 NOW"
+        "desc": "Life or safety is at risk"
       }
     },
-    "sharePrompt": "Share this urgent report with the family?",
+    "helpTitle": "EMERGENCY · {name}",
+    "helpHeadline": "Get help first. You can write the report afterwards.",
+    "call119": "Call 119 · Ambulance",
+    "call112": "Call 112 · General emergency",
+    "helpNote": "The manager is notified as soon as the report is sent.",
+    "continueReport": "Continue to the report",
+    "changeSeverity": "Change severity",
+    "whatHappened": "What happened?",
+    "pickType": "Pick one type.",
+    "describe": "Describe what happened",
+    "describeShort": "Describe it briefly (voice is fine)",
+    "minHelper": "At least {min} characters.",
+    "tooShort": "Write a little more: at least {min} characters (now {n}).",
+    "actionLabel": "What have you done so far? (optional)",
+    "photoLabel": "Photo (optional)",
+    "addPhoto": "Add photo",
+    "photoCount": "{count} of {max}",
+    "timeLabel": "Happened at",
+    "timeTitle": "When?",
+    "timeSubtitle": "Incident · {name} · today",
+    "submit": "Send report",
+    "submitEmergency": "Send emergency report",
+    "retry": "Try sending again",
+    "failedTitle": "The report was not sent.",
+    "failedBody": "Check your internet, then try again.",
+    "sentTitle": "Report sent",
+    "sentEmergencyTitle": "Emergency report sent",
+    "sentSummary": "{type} · {level} · {time}",
+    "sentCardTitle": "{type} · {name} · {time}",
+    "sentOwner": "{owner} (Manager) will see it on {name}’s timeline.",
+    "sentNotified": "{owner} (Manager) has been sent a notification and an email.",
+    "sentSelf": "Saved on {name}’s timeline.",
+    "autoClose": "Closing automatically…",
+    "urgentNotifyTitle": "URGENT INCIDENT",
+    "urgentNotifyBody": "High/emergency incident report submitted. The care manager will receive a push notification & email immediately.",
+    "sharePrompt": "Tell the family too?",
     "shareWhatsApp": "Share via WhatsApp",
     "shareSkip": "Done, close",
     "shareMessage": "🚨 CareLog URGENT INCIDENT\nType: {type}\nSeverity: {severity}\n\nWhat happened:\n{description}\n\nAction taken:\n{action}",
-    "discardTitle": "Discard this report?",
-    "discardBody": "What you've entered will be lost.",
-    "discardKeep": "Keep editing",
+    "discardTitle": "Discard this incident report?",
+    "discardBody": "What you entered will be lost. The report has not been sent.",
+    "discardKeep": "Continue the report",
     "discardConfirm": "Discard"
   },
   "settings": {

@@ -37,6 +37,18 @@ export function firstName(name: string | undefined): string {
   return name?.trim().split(/\s+/)[0] ?? "";
 }
 
+/**
+ * First name of the owner an incident report goes to, for "Rina (Pengelola)
+ * akan melihatnya"; undefined when the viewer is the only owner.
+ */
+export function ownerToNotify(
+  members: readonly { user_id: string; role: string; is_active: boolean; full_name?: string }[],
+  viewerId: string
+): string | undefined {
+  const owner = members.find((m) => m.role === "owner" && m.is_active && m.user_id !== viewerId);
+  return owner ? firstName(owner.full_name) || undefined : undefined;
+}
+
 /** "A", "A & B", "A, B & C": the spec's list style, with the locale's "&". */
 export function joinNames(names: string[], and: string): string {
   if (names.length <= 1) return names[0] ?? "";
