@@ -31,7 +31,7 @@ interface ParentNote {
 import { RecipientTabs } from "./recipient-tabs";
 import { DetailActions } from "./detail-actions";
 import { alreadyLoggedByOthers } from "@/lib/already-logged";
-import { firstName, ownerToNotify } from "@/lib/today";
+import { clockInTimezone, firstName, ownerToNotify } from "@/lib/today";
 import { contributorTones } from "@/lib/contributors";
 import { formatClock } from "@/lib/format-time";
 import { DaySummaryTrigger, DetailHeader } from "./detail-sections";
@@ -44,7 +44,8 @@ import { ContributorChips } from "@/components/ui/ContributorChips";
 import { DateNav } from "@/components/ui/DateNav";
 import { InstructionCards } from "@/components/ui/InstructionCards";
 import { CareTeam } from "@/components/ui/CareTeam";
-import { TaskManager } from "@/components/ui/TaskManager";
+import { RecipientTasks } from "@/components/ui/RecipientTasks";
+import { doneThisWeek, openTasks } from "@/lib/tasks";
 import { dayInTimezone, shiftDay } from "@/lib/day";
 
 interface RecipientPageProps {
@@ -70,6 +71,7 @@ export default async function RecipientDetailPage({
   const t = await getTranslations({ locale, namespace: "recipients" });
   const tTimeline = await getTranslations({ locale, namespace: "timeline" });
   const tCategories = await getTranslations({ locale, namespace: "reports.categories" });
+  const tTasks = await getTranslations({ locale, namespace: "tasks" });
 
   // Server Component fetch: forward the incoming Cookie header explicitly —
   // a server-side fetch has no cookie jar (same pattern as the dashboard).
@@ -383,14 +385,18 @@ export default async function RecipientDetailPage({
                 active care team, so a task can never be assigned to someone
                 who cannot open the profile. */}
             {tab === "tasks" && workspaceId && (
-              <div className="mt-6">
-                <TaskManager
+              <div className="mt-4">
+                <RecipientTasks
                   recipientId={id}
+                  recipientName={recipient.display_name?.trim() || recipient.full_name}
                   workspaceId={workspaceId}
                   canManage={isOwner}
-                  tasks={tasks}
+                  viewerId={currentUserId}
+                  today={today}
+                  open={openTasks(tasks, today, clockInTimezone(new Date(), workspaceTimezone), locale, tTasks("today"))}
+                  done={doneThisWeek(tasks, today, workspaceTimezone, locale)}
                   assignable={assignments}
-                  currentUserId={currentUserId}
+                  names={Object.fromEntries(members.map((m) => [m.user_id, m.full_name?.trim() || m.email]))}
                 />
               </div>
             )}

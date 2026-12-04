@@ -1,6 +1,6 @@
 # Recipient page (`/recipients/[id]`)
 
-- **Status:** Linimasa built 2026-12-03 (§8); Profil built 2026-12-04 (§9); Tugas follows. Timeline variant B approved 2026-11-25 (vertical rail, chronological, grouped Pagi /
+- **Status:** Linimasa built 2026-12-03 (§8); Profil built 2026-12-04 (§9); Tugas built 2026-12-04 (§10). Timeline variant B approved 2026-11-25 (vertical rail, chronological, grouped Pagi /
   Siang / Sore, incidents inline). Variant A (cards, newest first, incidents pinned on top) was not
   chosen. The Profil and Tugas tabs and the state artboards were approved 2026-11-27.
 - **Canvas page:** "4 · Halaman penerima".
@@ -134,3 +134,18 @@ Tugas, each with its own mockup.
   "Tugaskan pengasuh" lists active caregivers not yet assigned, pick one and confirm; with none
   left it points to Tim. Revoking asks in a sheet (Batal focused, Cabut akses on the right).
 - `ParentNotes` and `AssignmentManager` are replaced by `InstructionCards` and `CareTeam`.
+
+## 10. Decisions (2026-12-04, Tugas implementation)
+
+- **Circle:** marks the task done at once with an "Urungkan" toast that reopens it, like the
+  Hari Ini tasks (user choice). "Mulai kerjakan" (in progress), "Buka lagi", Ubah and Hapus live
+  in the task sheet that a row tap opens. Only the assignee or an owner gets the circle; other
+  people's tasks show a dashed marker.
+- **"Selesai minggu ini":** tasks completed in the last seven workspace days, newest first,
+  "Selesai {day} · {who}".
+- **Form sheet:** title, assignee chips (the people with access + "Belum ada"), "Kapan" chips
+  (Hari ini / Besok / Pilih tanggal), optional time and details.
+- Due labels and the overdue rule are shared with Hari Ini (`lib/tasks.ts`).
+- `RecipientTasks` replaces `TaskManager`.
+- The API client now treats a 204 response (task delete) as success instead of failing to
+  parse an empty body.
