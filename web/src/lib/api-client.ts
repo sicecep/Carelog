@@ -42,6 +42,9 @@ async function request<T>(
     credentials: "include", // include cookies for auth
   });
 
+  // 204 No Content (e.g. DELETE a task) has no body to parse.
+  if (res.status === 204) return { data: null, error: null, meta: null };
+
   const data: Envelope<T> = await res.json();
 
   if (!res.ok && data.error) {

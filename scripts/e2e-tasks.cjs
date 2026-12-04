@@ -97,22 +97,24 @@ async function main() {
 
     // ── TSK-001: owner creates a task via the UI, assigns it to CG1 ──────
     await owner.page.goto(`${WEB}/id/recipients/${R1}?tab=tasks`, { waitUntil: "networkidle" });
-    const panelText = await owner.page.innerText("body");
-    check("T0. task panel renders", panelText.includes("Tugas untuk profil ini"),
-      panelText.slice(0, 120));
+    check("T0. task panel renders",
+      await owner.page.locator("[data-testid='recipient-tasks']").isVisible().catch(() => false));
 
-    await owner.page.locator("button", { hasText: "Tambah tugas" }).first().click();
+    // Brand v2 (recipient-page.md §4): "Tambah tugas" opens a form sheet.
+    await owner.page.locator("[data-testid='task-add']").click();
     await owner.page.fill("#task-title", "Berikan obat sore");
     await owner.page.fill("#task-description", "Sesudah makan");
-    await owner.page.selectOption("#task-assignee", cg1.id);
+    await owner.page.locator(`[data-testid='task-assignee-${cg1.id}']`).click();
+    await owner.page.locator("[data-testid='task-when-pick']").click();
     await owner.page.fill("#task-due-date", "2026-12-31");
     await owner.page.fill("#task-due-time", "17:00");
-    await owner.page.locator("button[type=submit]", { hasText: "Simpan" }).click();
-    await owner.page.waitForTimeout(800);
+    await owner.page.locator("[data-testid='task-save']").click();
+    await owner.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
+    await owner.page.locator("[data-testid='tasks-open'] li", { hasText: "Berikan obat sore" }).waitFor({ timeout: 10000 });
 
     const afterCreate = await owner.page.innerText("body");
     check("T1. created task renders with title", afterCreate.includes("Berikan obat sore"));
-    check("T1b. task shows assignee + due time", afterCreate.includes("17:00"));
+    check("T1b. task shows the due time", afterCreate.includes("17.00"));
 
     // Confirm the row landed in the DB with the right assignee and status.
     const dbRows = sql(

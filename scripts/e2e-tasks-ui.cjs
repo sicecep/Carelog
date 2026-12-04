@@ -76,57 +76,42 @@ async function main() {
     const addBtn = await cg.page.locator("button", { hasText: "Tambah tugas" }).count();
     check("U2. caregiver has no 'Tambah tugas' (owner-only)", addBtn === 0, `count=${addBtn}`);
 
-    // The advance button must exist with the NEXT status label, not a raw key.
-    const advanceBtn = cg.page.locator("button", { hasText: "Tandai Sedang dikerjakan" });
-    const advanceCount = await advanceBtn.count();
-    check("U3. tap-to-advance button rendered with translated label",
-      advanceCount === 1, `count=${advanceCount}`);
+    // Brand v2 (recipient-page.md §4): the assignee gets a 56px circle on
+    // the row (done at once), and the row opens the task sheet with
+    // "Mulai kerjakan".
+    const taskId = sql(`SELECT id FROM tasks WHERE recipient_id='${R}' AND title='Mandikan sore'`)[0][0];
+    const circle = cg.page.locator(`[data-testid='task-done-${taskId}']`);
+    const circleCount = await circle.count();
+    check("U3. assignee sees the done circle on their task", circleCount === 1, `count=${circleCount}`);
 
     // No untranslated i18n key paths leaked into the DOM.
     check("U4. no raw i18n keys rendered",
-      !/tasks\.(status|advanceTo|field)/.test(body),
+      !/tasks\.(status|openTitle|field)/.test(body),
       (body.match(/tasks\.\w+/g) || []).join(","));
 
-    // ── Touch-target standard, measured BEFORE the click ────────────────
-    // Must run first: clicking relabels the button to the next status
-    // ("Tandai Selesai"), so this locator would no longer resolve and
-    // boundingBox() would hang until timeout.
-    //
-    // 56px is now the real shipped value (the design tokens were raised from
-    // 48px app-wide). scripts/e2e-touch-targets.cjs enforces this across every
-    // screen; this check keeps the task tile honest in isolation.
-    if (advanceCount === 1) {
-      const box = await advanceBtn.boundingBox();
-      check("U7. advance button meets the 56px touch target",
-        !!box && box.height >= 56, box ? `h=${Math.round(box.height)}` : "no box");
-    } else {
-      check("U7. advance button meets the 56px touch target", false, "button missing");
-    }
+    // ── Touch-target standard ───────────────────────────────────────────
+    const box = circleCount === 1 ? await circle.boundingBox() : null;
+    check("U7. the circle meets the 56px touch target",
+      !!box && box.height >= 56 && box.width >= 56, box ? `${Math.round(box.width)}x${Math.round(box.height)}` : "missing");
 
-    // ── Real click advances the status, and the DB agrees ───────────────
-    if (advanceCount === 1) {
-      await advanceBtn.click();
-      await cg.page.waitForTimeout(1000);
-      const status = sql(
-        `SELECT status FROM tasks WHERE recipient_id='${R}' AND title='Mandikan sore'`
-      )[0][0];
-      check("U5. click advanced status to in_progress in the DB",
-        status === "in_progress", `db status=${status}`);
-
-      const after = await cg.page.innerText("body");
-      check("U6. UI reflects the new status after the click",
-        after.includes("Sedang dikerjakan"), after.slice(0, 150).replace(/\n/g, " | "));
-    } else {
-      check("U5. click advanced status to in_progress in the DB", false, "button missing");
-      check("U6. UI reflects the new status after the click", false, "button missing");
-    }
+    // ── Real click: "Mulai kerjakan" in the sheet, and the DB agrees ────
+    await cg.page.locator(`[data-testid='task-open-${taskId}']`).click();
+    const start = cg.page.locator("[data-testid='task-start']");
+    check("U5a. sheet offers Mulai kerjakan", (await start.count()) === 1);
+    await start.click();
+    await cg.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
+    const status = sql(`SELECT status FROM tasks WHERE id='${taskId}'`)[0][0];
+    check("U5. click advanced status to in_progress in the DB", status === "in_progress", `db status=${status}`);
+    await cg.page.locator(`[data-testid='task-row-${taskId}']`, { hasText: "Sedang dikerjakan" }).waitFor({ timeout: 10000 }).catch(() => {});
+    const after = await cg.page.locator(`[data-testid='task-row-${taskId}']`).innerText().catch(() => "");
+    check("U6. UI reflects the new status after the click", after.includes("Sedang dikerjakan"), after.replace(/\n/g, " | "));
 
     // ── EN locale renders the English labels ────────────────────────────
     await cg.page.goto(`${WEB}/en/recipients/${R}?tab=tasks`, { waitUntil: "networkidle" });
     const enBody = await cg.page.innerText("body");
     check("U8. EN locale renders English task labels",
-      enBody.includes("Tasks for this profile") && /Mark as|Reopen/.test(enBody),
-      enBody.slice(0, 150).replace(/\n/g, " | "));
+      enBody.includes("Not done (1)") && enBody.includes("In progress") && enBody.includes("· You"),
+      enBody.slice(0, 200).replace(/\n/g, " | "));
 
   } catch (err) {
     // Without this, a mid-run throw is swallowed by finally's process.exit()

@@ -32,9 +32,10 @@ import { OwnerToday, type OwnerTodayProps } from "./owner-today";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { ShiftRow } from "@/components/ui/ShiftRow";
 import { StandingInstruction } from "@/components/ui/StandingInstruction";
-import { TodayTasks, type TodayTask } from "@/components/ui/TodayTasks";
+import { TodayTasks } from "@/components/ui/TodayTasks";
 import { TimelineRail } from "../recipients/[id]/timeline-rail";
 import { contributorTones } from "@/lib/contributors";
+import { openTasks } from "@/lib/tasks";
 import { DEFAULT_TIMEZONE, formatClock } from "@/lib/format-time";
 import { dayInTimezone, shiftDay } from "@/lib/day";
 import { ageFrom } from "@/lib/recipient-details";
@@ -91,37 +92,6 @@ const MAX_SWITCHER_PILLS = 3;
 
 /** Whole minutes from an ISO time until now; 0 for a clock-skewed future time. */
 const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / MINUTE_MS));
-
-/** "14:00" → "14.00" in Indonesian, as formatClock renders times. */
-const wallClock = (hhmm: string, locale: string) => (locale === "en" ? hhmm : hhmm.replace(":", "."));
-
-/**
- * Open tasks for the caregiver home: overdue first, then by due date/time.
- * Overdue compares wall-clock strings in the workspace timezone; the TSK-003
- * sweep stays the authority, this is the visual hint.
- */
-function todayTasks(tasks: Task[], today: string, nowClock: string, locale: string, dueToday: string): TodayTask[] {
-  const now = `${today}T${nowClock}`;
-  const dateFmt = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "id-ID", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-  return tasks
-    .filter((task) => task.status !== "done")
-    .map((task) => {
-      const due = `${task.due_date}T${task.due_time ?? "23:59"}`;
-      const time = task.due_time ? wallClock(task.due_time, locale) : "";
-      const dueLabel =
-        task.due_date === today
-          ? time || dueToday
-          : [dateFmt.format(new Date(`${task.due_date}T00:00:00Z`)), time].filter(Boolean).join(" · ");
-      return { task, dueLabel, overdue: due < now, sortKey: due };
-    })
-    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.sortKey.localeCompare(b.sortKey))
-    .map(({ task, dueLabel, overdue }) => ({ task, dueLabel, overdue }));
-}
 
 /** "Bersama …": the owner(s) first, then the other assigned caregivers; never the viewer. */
 function careTeamNames(members: Member[], assigned: AssignedCaregiver[], viewerId: string): string[] {
@@ -375,7 +345,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
           : tToday("ageNewborn");
     const team = careTeamNames(members, assigned, viewerId);
     const ownUsername = members.find((m) => m.user_id === viewerId)?.username;
-    const tasks = writer ? todayTasks(myTasks, today, nowClock, locale, tTasks("dueToday")) : [];
+    const tasks = writer ? openTasks(myTasks, today, nowClock, locale, tTasks("dueToday")) : [];
     // Latest day-end summary entry today, by anyone (spec §0 "Sudah diisi · {time}").
     const lastSummary = selectedEntries
       .filter((e) => e.is_summary)
@@ -593,7 +563,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
           openIncidents={openIncidents}
           carers={careTeamNames([], assigned, me.user.id)}
           pickerStats={pickerStats}
-          tasks={todayTasks(myTasks, today, clockInTimezone(new Date(), workspaceTimezone), locale, tTasks("dueToday"))}
+          tasks={openTasks(myTasks, today, clockInTimezone(new Date(), workspaceTimezone), locale, tTasks("dueToday"))}
         />
       ) : isOwner ? (
         <>
