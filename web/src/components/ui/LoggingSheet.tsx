@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { type LogCategory, type Module, VITAL_SPECS } from "@/lib/constants.generated";
 import { LOG_SUBCATEGORIES, type LogSubcategory } from "@/lib/log-subcategories";
-import { recipientApi, APIError } from "@/lib/api-client";
+import { recipientApi, APIError, type ReportEntry } from "@/lib/api-client";
 import { useSpeechInput } from "@/lib/use-speech-input";
 import type { AlreadyLogged } from "@/lib/already-logged";
 import { categoryStyle } from "./CategoryIcon";
@@ -39,6 +39,12 @@ interface LoggingSheetProps {
    * remounts the sheet (a new `key`) for each opening.
    */
   initialCategory?: LogCategory;
+  /**
+   * Edit this entry instead of logging a new one (the author's "Ubah" on the
+   * recipient page). Opens on its options or measurement with everything
+   * filled in; the category and photos stay as logged.
+   */
+  editEntry?: ReportEntry;
   /** Today's latest entry by someone else, per category the banner covers. */
   alreadyLogged?: Partial<Record<LogCategory, AlreadyLogged>>;
 }
@@ -83,9 +89,12 @@ export function LoggingSheet({
   workspaceId,
   modules,
   onLogged,
-  initialCategory,
+  initialCategory: initialCategoryProp,
   alreadyLogged,
+  editEntry,
 }: LoggingSheetProps) {
+  const initialCategory = editEntry?.category ?? initialCategoryProp;
+  const editVital = editEntry?.subcategory ? VITAL_SPECS[editEntry.subcategory] !== undefined : false;
   const t = useTranslations("logging");
   const tCommon = useTranslations("common");
   const tCategories = useTranslations("reports.categories");
@@ -93,13 +102,15 @@ export function LoggingSheet({
   const tVitalFields = useTranslations("logging.vitalFields");
   const locale = useLocale();
 
-  const [step, setStep] = useState<Step>(initialCategory ? "options" : "category");
+  const [step, setStep] = useState<Step>(editVital ? "vital" : initialCategory ? "options" : "category");
   // Where "Kapan?" and "Buang catatan ini?" return to.
   const [returnTo, setReturnTo] = useState<Step>("options");
   const [category, setCategory] = useState<LogCategory | null>(initialCategory ?? null);
-  const [selected, setSelected] = useState<LogSubcategory | undefined>(undefined);
-  const [noteText, setNoteText] = useState("");
-  const [vitalValues, setVitalValues] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<LogSubcategory | undefined>(editEntry?.subcategory);
+  const [noteText, setNoteText] = useState(editEntry?.value_text ?? "");
+  const [vitalValues, setVitalValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(editEntry?.value_json ?? {}).map(([k, v]) => [k, String(v)]))
+  );
   const [vitalTried, setVitalTried] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -107,7 +118,7 @@ export function LoggingSheet({
   const [shaking, setShaking] = useState(false);
   const { photos, addPhotos, removePhoto, clearPhotos, uploadPhotos } = usePhotoAttachments();
 
-  const when = useWhen();
+  const when = useWhen(editEntry ? new Date(editEntry.occurred_at) : undefined);
 
   const speech = useSpeechInput(locale, (text) =>
     setNoteText((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text).slice(0, NOTE_MAX))
@@ -115,10 +126,12 @@ export function LoggingSheet({
 
   const subcategories = category ? LOG_SUBCATEGORIES[category] ?? [] : [];
   const vitalSpec: VitalSpec | undefined = selected ? VITAL_SPECS[selected] : undefined;
-  const banner = category ? alreadyLogged?.[category] : undefined;
+  const banner = category && !editEntry ? alreadyLogged?.[category] : undefined;
   // A typed note or a picked photo must not vanish on a stray tap; an option
   // pick alone is one tap to redo, so it doesn't ask (spec §3).
-  const hasUnsavedInput = noteText.trim() !== "" || photos.length > 0;
+  const hasUnsavedInput = editEntry
+    ? noteText.trim() !== (editEntry.value_text ?? "").trim()
+    : noteText.trim() !== "" || photos.length > 0;
 
   const optionLabel = (sub: string) => tSubcategories(`${category}.${sub}` as Parameters<typeof tSubcategories>[0]);
   // What the save is called: "Makan siang", "Suhu Tubuh", or the category for free text.
@@ -174,16 +187,26 @@ export function LoggingSheet({
     try {
       // CGR-008: photos upload first; a failure aborts the entry so a
       // "photo attached" promise is never silently broken.
-      const photoUrls = photos.length > 0 ? await uploadPhotos(workspaceId) : undefined;
-      await recipientApi.createEntry(workspaceId, recipientId, {
-        category,
-        subcategory: selected,
-        value_text: noteText.trim() || undefined,
-        value_json: vitals,
-        photo_urls: photoUrls,
-        occurred_at: at.toISOString(),
-      });
-      toast.success(t("savedToast", { what: savingWhat, time: when.clock(at) }));
+      if (editEntry) {
+        await recipientApi.updateEntry(workspaceId, recipientId, editEntry.id, {
+          subcategory: selected,
+          value_text: noteText.trim() || undefined,
+          value_json: vitals,
+          occurred_at: at.toISOString(),
+        });
+        toast.success(t("editedToast", { what: savingWhat }));
+      } else {
+        const photoUrls = photos.length > 0 ? await uploadPhotos(workspaceId) : undefined;
+        await recipientApi.createEntry(workspaceId, recipientId, {
+          category,
+          subcategory: selected,
+          value_text: noteText.trim() || undefined,
+          value_json: vitals,
+          photo_urls: photoUrls,
+          occurred_at: at.toISOString(),
+        });
+        toast.success(t("savedToast", { what: savingWhat, time: when.clock(at) }));
+      }
       onLogged?.(category);
       close();
     } catch (err) {
@@ -191,7 +214,7 @@ export function LoggingSheet({
       setFailed(err instanceof APIError && err.status < 500 ? err.message : t("failedBody"));
       setSubmitting(false);
     }
-  }, [shake, category, vitalSpec, vitalValues, subcategories.length, selected, noteText, when, photos, uploadPhotos, workspaceId, recipientId, savingWhat, onLogged, close, speech, t]);
+  }, [shake, category, vitalSpec, vitalValues, subcategories.length, selected, noteText, when, photos, uploadPhotos, workspaceId, recipientId, savingWhat, onLogged, close, speech, t, editEntry]);
 
   const pickCategory = (cat: LogCategory) => {
     setCategory(cat);
@@ -276,7 +299,9 @@ export function LoggingSheet({
 
   const saveLabel = failed
     ? t("retry")
-    : step === "vital" || selected
+    : editEntry
+      ? t("saveChanges")
+      : step === "vital" || selected
       ? t("saveWhat", { what: savingWhat })
       : category === "note"
         ? t("noteSave")
@@ -524,7 +549,7 @@ export function LoggingSheet({
           </div>
         )}
         {noteField}
-        {photoRow}
+        {!editEntry && photoRow}
       </div>
     );
   }

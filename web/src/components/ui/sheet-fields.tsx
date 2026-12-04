@@ -26,17 +26,20 @@ const SLOTS_ALL = 48;
 
 /**
  * When something happened, for a sheet: "Sekarang" (the time of the save)
- * until the person picks a part of the day or a half-hour slot today. Times
+ * until the person picks a part of the day or a half-hour slot today, or the
+ * entry's own time when editing. Times
  * are built from and shown in the phone's clock, as backfill always was.
  */
-export function useWhen() {
+export function useWhen(initialAt?: Date) {
   const t = useTranslations("logging");
   const locale = useLocale();
   // Taken once per opening: the sheets are remounted for each one.
   const [openedAt] = useState(() => new Date());
   const [timezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-  // undefined = "Sekarang".
-  const [picked, setPicked] = useState<BackfillOption | undefined>(undefined);
+  // undefined = "Sekarang". An edited entry starts on its own time.
+  const [picked, setPicked] = useState<BackfillOption | undefined>(() =>
+    initialAt ? { key: "logged", date: initialAt, kind: "slot" } : undefined
+  );
 
   const clock = useCallback((d: Date) => formatClock(d.toISOString(), locale, timezone), [locale, timezone]);
   const label = picked

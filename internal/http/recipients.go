@@ -60,6 +60,8 @@ func RegisterRecipientRoutes(r chi.Router, h *RecipientHandlers) {
 			// green). All same-prefix routes register here, exactly once.
 			if h.Reports != nil {
 				r.Post("/entries", HandlerFunc(h.Reports.handleCreateEntry).Wrap())
+				r.Patch("/entries/{entryID}", HandlerFunc(h.Reports.handleUpdateEntry).Wrap())
+				r.Delete("/entries/{entryID}", HandlerFunc(h.Reports.handleDeleteEntry).Wrap())
 				r.Get("/timeline", HandlerFunc(h.Reports.handleGetTimeline).Wrap())
 				r.Get("/summary", HandlerFunc(h.Reports.handleGetWhatsAppSummary).Wrap())
 				// CGR-007: day-end count-based summary (same path as the

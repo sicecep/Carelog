@@ -239,6 +239,88 @@ func (h *ReportHandlers) handleCreateEntry(w http.ResponseWriter, r *http.Reques
 	return nil
 }
 
+// UpdateEntryRequest is the JSON body for PATCH .../entries/{entryID}: the
+// entry's full new state. Category and photos stay as logged.
+type UpdateEntryRequest struct {
+	Subcategory *string         `json:"subcategory,omitempty"`
+	ValueText   *string         `json:"value_text,omitempty"`
+	ValueJson   json.RawMessage `json:"value_json,omitempty"`
+	OccurredAt  string          `json:"occurred_at"` // RFC 3339
+}
+
+// entryRouteIDs parses the caller, workspace, recipient and entry IDs of an
+// entry route.
+func entryRouteIDs(r *http.Request) (workspaceID, userID, recipientID, entryID uuid.UUID, err error) {
+	workspaceID = middleware.GetWorkspaceID(r.Context())
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if workspaceID == uuid.Nil || !ok {
+		return workspaceID, userID, recipientID, entryID,
+			service.ErrValidation{Errors: []service.RecipientError{{Field: "auth", Message: "missing workspace or user context"}}}
+	}
+	if recipientID, err = uuid.Parse(chi.URLParam(r, "recipientID")); err != nil {
+		return workspaceID, userID, recipientID, entryID,
+			service.ErrValidation{Errors: []service.RecipientError{{Field: "recipient_id", Message: "invalid UUID"}}}
+	}
+	if entryID, err = uuid.Parse(chi.URLParam(r, "entryID")); err != nil {
+		return workspaceID, userID, recipientID, entryID,
+			service.ErrValidation{Errors: []service.RecipientError{{Field: "entry_id", Message: "invalid UUID"}}}
+	}
+	return workspaceID, userID, recipientID, entryID, nil
+}
+
+// handleUpdateEntry handles PATCH /api/v1/recipients/{recipientID}/entries/{entryID}:
+// the author edits their own entry on the day it was logged.
+func (h *ReportHandlers) handleUpdateEntry(w http.ResponseWriter, r *http.Request) error {
+	workspaceID, userID, recipientID, entryID, err := entryRouteIDs(r)
+	if err != nil {
+		return err
+	}
+	var req UpdateEntryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: "invalid JSON"}}}
+	}
+	occurredAt, err := time.Parse(time.RFC3339, req.OccurredAt)
+	if err != nil {
+		return service.ErrValidation{Errors: []service.RecipientError{{Field: "occurred_at", Message: "invalid timestamp format, use RFC3339"}}}
+	}
+	var subcategory *domain.LogSubcategory
+	if req.Subcategory != nil && *req.Subcategory != "" {
+		s := domain.LogSubcategory(*req.Subcategory)
+		subcategory = &s
+	}
+
+	entry, err := service.UpdateEntry(r.Context(), h.Queries, workspaceID, recipientID, entryID, userID, service.UpdateEntryInput{
+		Subcategory: subcategory,
+		ValueText:   req.ValueText,
+		ValueJson:   req.ValueJson,
+		OccurredAt:  occurredAt,
+	})
+	if err != nil {
+		return err
+	}
+
+	contributorName := ""
+	if u, uerr := h.Queries.GetUser(r.Context(), userID); uerr == nil && u.FullName.Valid {
+		contributorName = u.FullName.String
+	}
+	OK(w, ptr(toEntryResponse(entry, userID, contributorName, middleware.GetWorkspaceRole(r.Context()))))
+	return nil
+}
+
+// handleDeleteEntry handles DELETE /api/v1/recipients/{recipientID}/entries/{entryID}:
+// the author removes their own entry on the day it was logged.
+func (h *ReportHandlers) handleDeleteEntry(w http.ResponseWriter, r *http.Request) error {
+	workspaceID, userID, recipientID, entryID, err := entryRouteIDs(r)
+	if err != nil {
+		return err
+	}
+	if err := service.DeleteEntry(r.Context(), h.Queries, workspaceID, recipientID, entryID, userID); err != nil {
+		return err
+	}
+	OK(w, ptr(map[string]string{"status": "deleted"}))
+	return nil
+}
+
 // handleGetTimeline handles GET /api/v1/recipients/{recipientID}/timeline?date=YYYY-MM-DD
 // Returns unified timeline merging all contributors' entries for the day.
 func (h *ReportHandlers) handleGetTimeline(w http.ResponseWriter, r *http.Request) error {

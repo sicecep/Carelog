@@ -1,9 +1,9 @@
 // E2E: recipient detail action-bar button labels (the reported bug) and the
 // admin rejected-reason label.
 //
-//   1. /id/recipients/{id} fixed bar: "Catat kegiatan" + "Catat insiden",
+//   1. /id/recipients/{id} fixed bar: "Catat kegiatan" + "Insiden",
 //      NOT raw key paths — and the logging sheet actually opens
-//   2. /en/recipients/{id}: "Log activity" + "Report incident"
+//   2. /en/recipients/{id}: "Log activity" + "Incident"
 //   3. /id/admin as super-admin: rejected user shows "Alasan:" label
 
 const { chromium } = require("./lib/playwright.cjs");
@@ -88,7 +88,8 @@ async function main() {
     await page.goto(`${WEB}/id/recipients/${recID}`, { waitUntil: "networkidle" });
     const barText = await page.innerText("body");
     check("1a. ID primary button says 'Catat kegiatan'", barText.includes("Catat kegiatan"));
-    check("1b. ID danger button says 'Catat insiden'", barText.includes("Catat insiden"));
+    // recipient-page.md §1: the short "Insiden" fits the flex-1 slot at 360px.
+    check("1b. ID danger button says 'Insiden'", (await page.locator("[data-testid='open-incident']").innerText()).trim() === "Insiden");
     check("1c. no raw key path rendered", !/logActivity|incidents\.report/.test(barText));
 
     // The button must actually open the sheet it labels.
@@ -106,7 +107,7 @@ async function main() {
     // a browser-default gray button that looked disabled while working.
     const btnStyles = await page.evaluate(() => {
       const danger = [...document.querySelectorAll("button")].find((b) =>
-        b.textContent.includes("Catat insiden")
+        b.getAttribute("data-testid") === "open-incident"
       );
       const primary = [...document.querySelectorAll("button")].find((b) =>
         b.textContent.includes("Catat kegiatan")
@@ -147,7 +148,7 @@ async function main() {
     // the arbitrary selected-state classes — giant chips, invisible choice.
     // Fresh navigation closes the logging sheet; open the incident one.
     await page.goto(`${WEB}/id/recipients/${recID}`, { waitUntil: "networkidle" });
-    await page.locator("button", { hasText: "Catat insiden" }).first().click();
+    await page.locator("[data-testid='open-incident']").click();
     await page.waitForTimeout(400);
 
     // Severity step -> pick medium ("Sedang").
@@ -191,8 +192,9 @@ async function main() {
       };
     });
     check(
-      "1i2. type chip label is semibold+",
-      parseInt(chipType.weight, 10) >= 600,
+      // DESIGN.md §8.3: unselected chips 500, selected 600 (checked in 1l).
+      "1i2. type chip label is medium+",
+      parseInt(chipType.weight, 10) >= 500,
       `weight=${chipType.weight}`
     );
     check("1i3. type chip has an icon", chipType.hasIcon);
@@ -229,20 +231,20 @@ async function main() {
       selStyles.border === selStyles.accent,
       `border=${selStyles.border} expected=${selStyles.accent}`
     );
-    // Ring makes the selection unmistakable (box-shadow from ring-2).
-    const ring = await page.evaluate(() => {
+    // Brand v2 (DESIGN.md §8.3): selected = 2px accent border + 600 weight.
+    const sel = await page.evaluate(() => {
       const b = [...document.querySelectorAll("fieldset button")].find((x) =>
         x.textContent.includes("Jatuh")
       );
-      return b ? getComputedStyle(b).boxShadow : "none";
+      return b ? { width: getComputedStyle(b).borderTopWidth, weight: getComputedStyle(b).fontWeight } : null;
     });
-    check("1l. selected type has a visible ring", ring !== "none" && ring !== "", ring);
+    check("1l. selected type has a 2px border and 600 weight", sel?.width === "2px" && Number(sel?.weight) >= 600, JSON.stringify(sel));
 
     // ── 2. English detail page ────────────────────────────────────────────
     await page.goto(`${WEB}/en/recipients/${recID}`, { waitUntil: "networkidle" });
     const enText = await page.innerText("body");
     check("2a. EN primary button says 'Log activity'", enText.includes("Log activity"));
-    check("2b. EN danger button says 'Report incident'", enText.includes("Report incident"));
+    check("2b. EN danger button says 'Incident'", (await page.locator("[data-testid='open-incident']").innerText()).trim() === "Incident");
 
     // ── 3. Admin rejected-reason label ────────────────────────────────────
     const SUPER = require("./lib/e2e-env.cjs").SUPER_ADMIN_EMAIL;

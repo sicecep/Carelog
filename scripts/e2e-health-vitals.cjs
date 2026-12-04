@@ -196,7 +196,7 @@ async function main() {
     await owner.page.locator("button", { hasText: "Health" }).click();
     const enSubs = await owner.page.locator("[role='dialog'] button").allInnerTexts();
     check("8a. EN temperature label", enSubs.some((t) => t.includes("Temperature")));
-    await owner.page.locator("button", { hasText: "Temperature" }).click();
+    await owner.page.locator("[role='dialog'] button", { hasText: "Temperature" }).click();
     const enLabel = await owner.page.locator("label[for='vital-value']").innerText().catch(() => "");
     check("8b. EN field label (Value (°C))", enLabel.includes("Value") && enLabel.includes("°C"), enLabel);
 

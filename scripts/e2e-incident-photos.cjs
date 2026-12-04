@@ -90,7 +90,7 @@ async function main() {
 
     // ── 1/2. Photo picker on the incident details step ────────────────────
     await cg.page.goto(`${WEB}/id/recipients/${rec}`, { waitUntil: "networkidle" });
-    await cg.page.locator("button", { hasText: "Catat insiden" }).click();
+    await cg.page.locator("[data-testid='open-incident']").click();
     // Severity step first, then the details step carries the photo row.
     await cg.page.locator("[role='dialog'] button", { hasText: "Rendah" }).click();
 
@@ -217,7 +217,7 @@ async function main() {
 
     // ── 7. EN locale + no console errors ──────────────────────────────────
     await owner.page.goto(`${WEB}/en/recipients/${rec}`, { waitUntil: "networkidle" });
-    await owner.page.locator("button", { hasText: "Report incident" }).click();
+    await owner.page.locator("[data-testid='open-incident']").click();
     await owner.page.locator("[role='dialog'] button", { hasText: "Low" }).click();
     const enLabel = await owner.page
       .locator("label[for='incident-photo-input']")

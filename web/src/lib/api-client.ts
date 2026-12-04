@@ -379,6 +379,32 @@ export const recipientApi = {
     api.post<ReportEntry>(`/api/v1/recipients/${recipientId}/entries`, body, {
       "X-Workspace-ID": workspaceId,
     }),
+
+  // PATCH /api/v1/recipients/{recipientID}/entries/{entryID} - The author
+  // rewrites their own entry from today (option, note, measurement, time).
+  // Category and photos stay as logged; 403 for anyone else, 409 for an
+  // earlier day or a day-end summary entry.
+  updateEntry: (
+    workspaceId: string,
+    recipientId: string,
+    entryId: string,
+    body: {
+      subcategory?: LogSubcategory;
+      value_text?: string;
+      value_json?: Record<string, number>;
+      occurred_at: string;
+    }
+  ) =>
+    api.patch<ReportEntry>(`/api/v1/recipients/${recipientId}/entries/${entryId}`, body, {
+      "X-Workspace-ID": workspaceId,
+    }),
+
+  // DELETE /api/v1/recipients/{recipientID}/entries/{entryID} - The author
+  // removes their own entry from today.
+  deleteEntry: (workspaceId: string, recipientId: string, entryId: string) =>
+    api.delete<{ status: "deleted" }>(`/api/v1/recipients/${recipientId}/entries/${entryId}`, {
+      "X-Workspace-ID": workspaceId,
+    }),
 };
 
 // Photo uploads (CGR-008). Compress first (lib/photo.ts) — the browser-side

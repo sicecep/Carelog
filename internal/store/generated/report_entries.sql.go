@@ -118,6 +118,51 @@ func (q *Queries) GetReportEntry(ctx context.Context, arg GetReportEntryParams) 
 	return i, err
 }
 
+const getReportEntryForEdit = `-- name: GetReportEntryForEdit :one
+SELECT
+    e.id,
+    e.category,
+    e.value_number,
+    e.is_summary,
+    r.contributor_id,
+    r.report_date
+FROM report_entries e
+JOIN daily_reports r ON r.id = e.report_id
+WHERE e.id = $1 AND r.workspace_id = $2 AND r.recipient_id = $3
+`
+
+type GetReportEntryForEditParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	RecipientID uuid.UUID `json:"recipient_id"`
+}
+
+type GetReportEntryForEditRow struct {
+	ID            uuid.UUID      `json:"id"`
+	Category      string         `json:"category"`
+	ValueNumber   pgtype.Numeric `json:"value_number"`
+	IsSummary     bool           `json:"is_summary"`
+	ContributorID uuid.UUID      `json:"contributor_id"`
+	ReportDate    pgtype.Date    `json:"report_date"`
+}
+
+// Who logged an entry and on which day, for the author-only edit/delete
+// (recipient page entry sheet). Scoped to workspace and recipient so a probe
+// across tenants or recipients reads as not found.
+func (q *Queries) GetReportEntryForEdit(ctx context.Context, arg GetReportEntryForEditParams) (GetReportEntryForEditRow, error) {
+	row := q.db.QueryRow(ctx, getReportEntryForEdit, arg.ID, arg.WorkspaceID, arg.RecipientID)
+	var i GetReportEntryForEditRow
+	err := row.Scan(
+		&i.ID,
+		&i.Category,
+		&i.ValueNumber,
+		&i.IsSummary,
+		&i.ContributorID,
+		&i.ReportDate,
+	)
+	return i, err
+}
+
 const listReportEntries = `-- name: ListReportEntries :many
 SELECT id, report_id, category, subcategory, value_text, value_number, value_json, photo_urls, occurred_at, created_at, is_summary FROM report_entries
 WHERE report_id = $1

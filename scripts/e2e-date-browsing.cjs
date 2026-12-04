@@ -184,7 +184,7 @@ async function main() {
       waitUntil: "networkidle",
     });
     const enNav = await owner.page.locator("[data-testid='date-nav']").innerText();
-    check("8a. EN locale renders English nav", /previous|next|today/i.test(enNav),
+    check("8a. EN locale renders English nav", /yesterday|today|days ago/i.test(enNav),
       enNav.replace(/\n/g, " ").slice(0, 80));
 
     const heights = await owner.page.$$eval(

@@ -1,6 +1,6 @@
 # Recipient page (`/recipients/[id]`)
 
-- **Status:** timeline variant B approved 2026-11-25 (vertical rail, chronological, grouped Pagi /
+- **Status:** Linimasa built 2026-12-03 (§8); Profil and Tugas follow. Timeline variant B approved 2026-11-25 (vertical rail, chronological, grouped Pagi /
   Siang / Sore, incidents inline). Variant A (cards, newest first, incidents pinned on top) was not
   chosen. The Profil and Tugas tabs and the state artboards were approved 2026-11-27.
 - **Canvas page:** "4 · Halaman penerima".
@@ -95,7 +95,27 @@ the date nav, chips and summary line.
 7. Not-found and load-error states get actions (Kembali ke Beranda / Coba lagi).
 8. Section headings at 600 weight.
 
-## 8. Open questions
+## 8. Decisions (2026-12-03, Linimasa implementation)
 
-- Group boundaries (11.00 / 15.00 / 18.00) are a proposal; confirm with the PRD's day parts.
-- Entry detail sheet with Ubah / Hapus: does the API allow editing an entry today?
+Page 4 ships as three PRs: Linimasa (this one, with the page frame and states), then Profil, then
+Tugas, each with its own mockup.
+
+- **Group boundaries:** Pagi before 11.00, Siang 11.00–15.00, Sore 15.00–18.00, Malam after
+  18.00 (and before 04.00), the same split as the Hari Ini greeting (`lib/today.ts`). A group
+  starts whenever the period changes, so a 01.00 entry opens the day as "Malam".
+- **Shifts are back on the rail** (shifts were re-enabled with the Hari Ini shift row): owners see
+  "Mulai bertugas" and "Selesai bertugas" (with the handoff note) at their times. This replaces
+  the shift-card block.
+- **Entry sheet with Ubah / Hapus:** new author-only API, `PATCH` and `DELETE
+  /recipients/{id}/entries/{entryID}`. Only the person who logged the entry, only on the day it
+  was logged (409 otherwise); a day-end summary entry can be deleted but not edited. Ubah opens
+  the LoggingSheet pre-filled; the category and photos stay as logged. Hapus asks in the sheet
+  first.
+- **Not found and no access** (403) share the "Profil ini tidak bisa dibuka" state.
+- **Contributor colours** follow DESIGN.md §2.4 (owner lavender, caregivers c1–c5 by join order)
+  on the chips (10px dot, inverted when selected) and the contributor lines.
+- **Action bar** labels: "Catat kegiatan" and "Insiden". Viewers get the bottom tab bar.
+- **Hari Ini "Catatan hari ini"** uses the same rail for its latest three entries, so entries
+  open the same sheet there.
+- Group labels are 16px (the app's minimum), not 14px.
+- **Not in this PR:** the ≥ 768px two-column layout (§6) and the 60-second auto-refresh fade.
