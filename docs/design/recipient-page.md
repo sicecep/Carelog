@@ -1,6 +1,6 @@
 # Recipient page (`/recipients/[id]`)
 
-- **Status:** Linimasa built 2026-12-03 (§8); Profil and Tugas follow. Timeline variant B approved 2026-11-25 (vertical rail, chronological, grouped Pagi /
+- **Status:** Linimasa built 2026-12-03 (§8); Profil built 2026-12-04 (§9); Tugas follows. Timeline variant B approved 2026-11-25 (vertical rail, chronological, grouped Pagi /
   Siang / Sore, incidents inline). Variant A (cards, newest first, incidents pinned on top) was not
   chosen. The Profil and Tugas tabs and the state artboards were approved 2026-11-27.
 - **Canvas page:** "4 · Halaman penerima".
@@ -119,3 +119,18 @@ Tugas, each with its own mockup.
   open the same sheet there.
 - Group labels are 16px (the app's minimum), not 14px.
 - **Not in this PR:** the ≥ 768px two-column layout (§6) and the 60-second auto-refresh fade.
+
+## 9. Decisions (2026-12-04, Profil implementation)
+
+- **Profile card:** the full name (wraps), "{care type} · {age}", the 2×2 facts (birth date,
+  gender, weight, height; empty ones skipped), "Yang dicatat" badges in the category colours,
+  "Ubah profil" for owners or "Hanya pengelola yang bisa mengubah profil." for everyone else.
+- **Instructions (owner):** two read cards, each edited in its own sheet ("Simpan instruksi";
+  "Hapus instruksi" / "Hapus catatan" saves it empty). Today's note uses the server's (UTC) day,
+  the day the notes list reads back. Caregivers and viewers read both on the Linimasa banner.
+- **Care team:** owners plus everyone assigned, avatars in their contributor colour (owner
+  lavender, others c1–c5 by join order, as on the Linimasa), "{role} · sejak {date}" (owners:
+  joined the workspace; others: assigned). The signed-in person reads "Anda ({name})".
+  "Tugaskan pengasuh" lists active caregivers not yet assigned, pick one and confirm; with none
+  left it points to Tim. Revoking asks in a sheet (Batal focused, Cabut akses on the right).
+- `ParentNotes` and `AssignmentManager` are replaced by `InstructionCards` and `CareTeam`.

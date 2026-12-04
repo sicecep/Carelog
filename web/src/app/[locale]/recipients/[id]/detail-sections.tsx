@@ -6,20 +6,15 @@
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Baby, UserRound, UsersRound, Heart, ClipboardList, Pencil } from "lucide-react";
+import { ClipboardList, Pencil } from "lucide-react";
 import { CARE_TYPES, GENDERS, MODULES, RECIPIENT_MEASUREMENTS, type CareType, type Gender, type Module } from "@/lib/constants.generated";
 import { type Recipient } from "@/lib/api-client";
 import { SummarySheet } from "@/components/ui/SummarySheet";
 import { EditRecipientSheet } from "@/components/ui/EditRecipientSheet";
+import { categoryStyle } from "@/components/ui/CategoryIcon";
 import { ageFrom } from "@/lib/recipient-details";
 
 
-const careTypeIcons = {
-  infant: Baby,
-  child: UserRound,
-  elderly: UsersRound,
-  patient: Heart,
-};
 
 function isCareType(value: string): value is CareType {
   return (CARE_TYPES as readonly string[]).includes(value);
@@ -53,88 +48,100 @@ export function DetailHeader({ recipient, today, editWorkspaceId }: DetailHeader
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
 
-  const name = recipient.display_name?.trim() || recipient.full_name;
-  const initial = name.trim().charAt(0).toUpperCase();
+  const name = recipient.full_name.trim() || recipient.display_name?.trim() || "";
+  const initial = name.charAt(0).toUpperCase();
   const careType = isCareType(recipient.care_type) ? recipient.care_type : null;
-  const CareIcon = careType ? careTypeIcons[careType] : null;
   const modules = (recipient.enabled_modules ?? []).filter(isModule);
 
-  // Optional profile details, in reading order; empty ones are skipped.
-  // The number format is pinned to the app locale so server and browser
-  // render the same text ("52,5 kg" in Indonesian).
-  const numberFormat = new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-GB", { maximumFractionDigits: 2 });
+  // The number and date formats are pinned to the app locale so server and
+  // browser render the same text ("52,5 kg", "12 Mar 2023" in Indonesian).
+  const intlLocale = locale === "id" ? "id-ID" : "en-GB";
+  const numberFormat = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 });
   const age = ageFrom(recipient.date_of_birth, today);
-  const details = [
-    recipient.gender && isGender(recipient.gender) ? tDetails(`genders.${recipient.gender}`) : null,
+  const subtitle = [
+    careType ? tRecipients(`careTypes.${careType}`) : null,
     age ? tDetails(age.unit === "months" ? "ageMonths" : "ageYears", { count: age.count }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Facts grid (spec §3): birth date, gender, weight, height; empty ones skipped.
+  const birth = recipient.date_of_birth?.slice(0, 10);
+  const facts = [
+    birth
+      ? {
+          label: tDetails("dateOfBirth"),
+          value: new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+            new Date(`${birth}T00:00:00Z`)
+          ),
+        }
+      : null,
+    recipient.gender && isGender(recipient.gender)
+      ? { label: tDetails("gender"), value: tDetails(`genders.${recipient.gender}`) }
+      : null,
     recipient.weight_kg != null
-      ? `${numberFormat.format(recipient.weight_kg)} ${RECIPIENT_MEASUREMENTS.weight_kg.unit}`
+      ? { label: tDetails("weight"), value: `${numberFormat.format(recipient.weight_kg)} ${RECIPIENT_MEASUREMENTS.weight_kg.unit}` }
       : null,
     recipient.height_cm != null
-      ? `${numberFormat.format(recipient.height_cm)} ${RECIPIENT_MEASUREMENTS.height_cm.unit}`
+      ? { label: tDetails("height"), value: `${numberFormat.format(recipient.height_cm)} ${RECIPIENT_MEASUREMENTS.height_cm.unit}` }
       : null,
-  ].filter((d): d is string => d !== null);
+  ].filter((f): f is { label: string; value: string } => f !== null);
 
   return (
-    <section className="card">
-      <div className="flex items-start gap-5">
+    <section className="card" data-testid="profile-card">
+      <div className="flex items-center gap-4">
         <span
           aria-hidden="true"
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-2xl font-semibold text-[var(--color-accent-ink)]"
+          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-2xl font-bold text-[var(--color-highlight-ink)]"
         >
           {initial}
         </span>
-
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-medium text-[var(--color-text)]">{name}</h1>
-          {careType && CareIcon && (
-            <p className="mt-1 flex items-center gap-1.5 text-base text-[var(--color-text-muted)]">
-              <CareIcon size={20} strokeWidth={1.75} aria-hidden="true" />
-              <span>{tRecipients(`careTypes.${careType}`)}</span>
-            </p>
-          )}
-          {details.length > 0 && (
-            <ul
-              aria-label={tDetails("detailsLabel")}
-              className="mt-1 flex flex-wrap gap-x-2 text-base text-[var(--color-text-muted)]"
-            >
-              {/* Separator trails each item, so a wrapped line never
-                  starts with a dangling "·". */}
-              {details.map((d, i) => (
-                <li key={d} className="whitespace-nowrap">
-                  {d}
-                  {i < details.length - 1 && <span aria-hidden="true" className="ml-2">·</span>}
-                </li>
-              ))}
-            </ul>
-          )}
+          <h1 className="text-xl font-semibold wrap-anywhere text-[var(--color-text)]">{name}</h1>
+          {subtitle && <p className="text-base text-[var(--color-text-muted)]">{subtitle}</p>}
         </div>
       </div>
 
-      {/* Own row, not beside the name: at 360px a button there squeezes
-          the name down to its first letter. */}
-      {editWorkspaceId && (
-        <button
-          type="button"
-          onClick={() => setEditOpen(true)}
-          className="btn-base btn-secondary touch-target mt-4 gap-1.5 px-3 text-sm"
-        >
-          <Pencil size={18} aria-hidden="true" />
-          <span>{tRecipients("editOpen")}</span>
-        </button>
+      {facts.length > 0 && (
+        <dl aria-label={tDetails("detailsLabel")} className="mt-4 grid grid-cols-2 gap-2.5">
+          {facts.map((f) => (
+            <div key={f.label} className="rounded-md bg-[var(--color-bg)] px-3 py-2">
+              <dt className="text-base text-[var(--color-text-muted)]">{f.label}</dt>
+              <dd className="font-semibold wrap-anywhere text-[var(--color-text)]">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
 
       {modules.length > 0 && (
-        <ul className="mt-5 flex flex-wrap gap-2">
-          {modules.map((module) => (
-            <li
-              key={module}
-              className="rounded-full bg-[var(--color-accent-soft)] px-3 py-1 text-sm text-[var(--color-accent-ink)]"
-            >
-              {tOnboarding(`modules.${module}`)}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-4">
+          <p className="text-base font-semibold text-[var(--color-text-muted)]">{tRecipients("modulesHeading")}</p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {modules.map((module) => {
+              const style = categoryStyle(module);
+              return (
+                <li key={module} className={`rounded-full px-2.5 text-base font-medium ${style.soft} ${style.ink}`}>
+                  {tOnboarding(`modules.${module}`)}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {/* Own row, not beside the name: at 360px a button there squeezes
+          the name down to its first letter. */}
+      {editWorkspaceId ? (
+        <button
+          type="button"
+          onClick={() => setEditOpen(true)}
+          className="btn-base btn-secondary touch-target mt-4 w-full text-base"
+        >
+          <Pencil size={20} aria-hidden="true" />
+          <span>{tRecipients("editOpen")}</span>
+        </button>
+      ) : (
+        <p className="mt-4 text-base text-[var(--color-text-muted)]">{tRecipients("ownerOnlyEdit")}</p>
       )}
 
       {editWorkspaceId && (

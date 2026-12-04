@@ -42,8 +42,8 @@ import { CategoryFilterChip } from "@/components/ui/CategoryFilterChip";
 import { CATEGORY_ORDER } from "@/components/ui/CategoryIcon";
 import { ContributorChips } from "@/components/ui/ContributorChips";
 import { DateNav } from "@/components/ui/DateNav";
-import { ParentNotes } from "@/components/ui/ParentNotes";
-import { AssignmentManager } from "@/components/ui/AssignmentManager";
+import { InstructionCards } from "@/components/ui/InstructionCards";
+import { CareTeam } from "@/components/ui/CareTeam";
 import { TaskManager } from "@/components/ui/TaskManager";
 import { dayInTimezone, shiftDay } from "@/lib/day";
 
@@ -170,9 +170,7 @@ export default async function RecipientDetailPage({
             Promise.resolve({ data: [] as ShiftRow[] }),
         // Caregivers and viewers read the instructions on the Linimasa;
         // owners edit them on Profil.
-        isOwner
-          ? Promise.resolve({ data: [] as ParentNote[] })
-          : api.get<ParentNote[]>(`/api/v1/recipients/${id}/notes`, { "X-Workspace-ID": workspace.id, ...forwarded }),
+        api.get<ParentNote[]>(`/api/v1/recipients/${id}/notes`, { "X-Workspace-ID": workspace.id, ...forwarded }),
       ]);
       if (notesRes.status === "fulfilled") {
         const notes = notesRes.value.data ?? [];
@@ -346,29 +344,34 @@ export default async function RecipientDetailPage({
             />
 
             {tab === "profile" && (
-              <div className="mt-6 space-y-6">
+              <div className="mt-4 space-y-6">
                 <DetailHeader
                   recipient={recipient}
                   today={today}
                   editWorkspaceId={isOwner && workspaceId ? workspaceId : undefined}
                 />
 
-                {/* OWN-004 / OWN-005: owners edit the standing instruction
-                    and today's note here; everyone else reads them on the
-                    Linimasa tab, before logging. */}
+                {/* OWN-004 / OWN-005: owners edit the instructions here;
+                    everyone else reads them on the Linimasa banner. */}
                 {workspaceId && isOwner && (
-                  <ParentNotes recipientId={id} workspaceId={workspaceId} canEdit />
+                  <InstructionCards
+                    recipientId={id}
+                    workspaceId={workspaceId}
+                    standing={standingNote}
+                    daily={dailyNote}
+                  />
                 )}
 
-                {/* OWN-008A/B/C/D: who cares for this child — owner can
-                    assign and revoke per recipient; everyone sees the team. */}
+                {/* OWN-008A/B/C/D: who cares for this recipient. */}
                 {workspaceId && (
-                  <AssignmentManager
+                  <CareTeam
                     recipientId={id}
+                    recipientName={recipient.display_name?.trim() || recipient.full_name}
                     workspaceId={workspaceId}
                     canManage={isOwner}
                     assigned={assignments}
                     members={members}
+                    viewerId={currentUserId}
                   />
                 )}
               </div>
@@ -407,7 +410,7 @@ export default async function RecipientDetailPage({
 
                 {/* Caregivers and viewers read the owner's instructions here,
                     before logging (owners edit them on Profil). */}
-                {(standingNote || dailyNote) && (
+                {!isOwner && (standingNote || dailyNote) && (
                   <aside
                     aria-label={t("instructionsLabel")}
                     data-testid="instruction-banner"

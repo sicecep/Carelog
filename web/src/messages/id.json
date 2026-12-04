@@ -215,7 +215,9 @@
     "instructionsLabel": "Instruksi untuk pengasuh",
     "standingTitle": "Instruksi tetap",
     "dailyPrefix": "Hari ini:",
-    "loading": "Memuat linimasa"
+    "loading": "Memuat linimasa",
+    "modulesHeading": "Yang dicatat",
+    "ownerOnlyEdit": "Hanya pengelola yang bisa mengubah profil."
   },
   "recipientDetails": {
     "heading": "Detail profil",
@@ -418,27 +420,6 @@
     "ackSubmitting": "Menyimpan...",
     "ackErrorGeneric": "Gagal mengonfirmasi insiden ini. Silakan coba lagi.",
     "reportShort": "Insiden"
-  },
-  "parentnotes": {
-    "title": "Instruksi dari Pengelola",
-    "standingLabel": "Instruksi tetap",
-    "standingPlaceholder": "Contoh: Alergi kacang. Susu sore jam 4. Jangan keluar rumah setelah magrib.",
-    "dailyLabel": "Catatan hari ini",
-    "dailyPlaceholder": "Contoh: Hari ini kontrol dokter jam 3 sore.",
-    "save": "Simpan catatan",
-    "saving": "Menyimpan...",
-    "saved": "Catatan tersimpan",
-    "saveError": "Gagal menyimpan catatan. Coba lagi."
-  },
-  "assignments": {
-    "title": "Pengasuh untuk profil ini",
-    "empty": "Belum ada pengasuh yang ditugaskan.",
-    "assign": "Tugaskan",
-    "pickLabel": "Pilih pengasuh untuk ditugaskan",
-    "pickPlaceholder": "Pilih pengasuh...",
-    "noCandidates": "Semua pengasuh di ruang kerja sudah ditugaskan. Undang pengasuh baru dari Tim Perawat.",
-    "revokeAria": "Cabut akses {name}",
-    "errorGeneric": "Gagal mengubah penugasan. Coba lagi."
   },
   "incidentsheet": {
     "title": "Catat insiden",
@@ -1001,5 +982,45 @@
     "caregiverFallback": "pengasuh",
     "seeAllToday": "Lihat semua catatan hari ini · {count}",
     "tilesErrorTitle": "Catatan hari ini belum bisa dimuat"
+  },
+  "instructions": {
+    "heading": "Instruksi untuk pengasuh",
+    "standingTitle": "Instruksi tetap",
+    "dailyTitle": "Catatan hari ini",
+    "standingEmpty": "Belum ada. Tampil setiap hari sampai diubah.",
+    "dailyEmpty": "Belum ada. Hilang sendiri besok.",
+    "standingHint": "Tetap tampil setiap hari sampai diubah",
+    "dailyHint": "Hanya untuk hari ini, hilang sendiri besok",
+    "standingPlaceholder": "Misalnya: Susu formula 150 ml tiap 3 jam. Alergi kacang.",
+    "dailyPlaceholder": "Misalnya: Imunisasi jam 16.00.",
+    "edit": "Ubah",
+    "add": "Tambah",
+    "save": "Simpan instruksi",
+    "standingClear": "Hapus instruksi",
+    "dailyClear": "Hapus catatan",
+    "savedToast": "Instruksi tersimpan",
+    "clearedToast": "Instruksi dihapus",
+    "saveFailed": "Belum tersimpan. Periksa internet Anda, lalu coba lagi."
+  },
+  "careTeam": {
+    "heading": "Yang merawat {name} ({count})",
+    "you": "Anda ({name})",
+    "roleSince": "{role} · sejak {since}",
+    "roles": {
+      "owner": "Pengelola",
+      "caregiver": "Pengasuh",
+      "viewer": "Pemantau"
+    },
+    "assign": "Tugaskan pengasuh",
+    "assignName": "Tugaskan {name}",
+    "forRecipient": "untuk {name}",
+    "noCandidates": "Semua pengasuh sudah ditugaskan. Undang pengasuh baru lewat <link>Tim</link>.",
+    "assignedToast": "{name} sekarang merawat {recipient}",
+    "revoke": "Cabut akses",
+    "revokeAria": "Cabut akses {name} dari {recipient}",
+    "revokeTitle": "Cabut akses {name} dari {recipient}?",
+    "revokeBody": "{name} tidak bisa lagi membuka profil dan linimasa {recipient}. Catatan yang sudah ia buat tetap ada.",
+    "revokedToast": "Akses {name} ke {recipient} dicabut",
+    "errorGeneric": "Belum berhasil. Periksa internet Anda, lalu coba lagi."
   }
 }
