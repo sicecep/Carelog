@@ -5,10 +5,11 @@
 // instruction and a caregiver could never read one. This proves the whole
 // round trip in a real browser:
 //
-//   1. Owner sees the editor on the recipient detail page
-//   2. Owner saves a standing instruction + today's note -> persisted (DB)
+//   1. Owner sees the two instruction cards on the Profil tab
+//   2. Owner saves a standing instruction + today's note from their sheets
+//      -> persisted (DB); "Hapus instruksi" clears one
 //   3. Reload shows the saved values (not a client-only illusion)
-//   4. CAREGIVER sees both as READ-ONLY (no textareas, no save button)
+//   4. CAREGIVER reads both on the Linimasa banner, with no edit controls
 //   5. Daily note is scoped to today's date (OWN-005: "today only")
 
 const { chromium } = require("./lib/playwright.cjs");
@@ -59,25 +60,24 @@ async function main() {
 
     // ── 1. Owner sees the editor ─────────────────────────────────────────
     await owner.page.goto(`${WEB}/id/recipients/${rec}?tab=profile`, { waitUntil: "networkidle" });
-    const standingBox = owner.page.locator("#standing-note");
-    const dailyBox = owner.page.locator("#daily-note");
-    check("1a. owner sees standing-instruction field", await standingBox.isVisible().catch(() => false));
-    check("1b. owner sees today's-note field", await dailyBox.isVisible().catch(() => false));
+    check("1a. owner sees the standing-instruction card",
+      await owner.page.locator("[data-testid='instruction-card-standing']").isVisible().catch(() => false));
+    check("1b. owner sees the today's-note card",
+      await owner.page.locator("[data-testid='instruction-card-daily']").isVisible().catch(() => false));
     const heading = await owner.page.innerText("body");
-    check("1c. panel heading renders (no raw key)", heading.includes("Instruksi dari Pengelola"));
+    check("1c. section heading renders (no raw key)", heading.includes("Instruksi untuk pengasuh"));
 
-    // ── 2. Owner saves both notes ────────────────────────────────────────
-    await standingBox.fill(STANDING);
-    await dailyBox.fill(DAILY);
-    await owner.page.locator("button", { hasText: "Simpan catatan" }).click();
-    // The page has other role=status regions ("Belum ada catatan hari ini"),
-    // so wait for the confirmation text itself.
-    const savedMsg = await owner.page
-      .locator("[role='status']", { hasText: "tersimpan" })
-      .first()
-      .innerText({ timeout: 10000 })
-      .catch(() => "");
-    check("2a. save confirmation shown", savedMsg.includes("tersimpan"), savedMsg.slice(0, 60));
+    // ── 2. Owner saves both notes from their sheets ──────────────────────
+    const saveNote = async (kind, text) => {
+      await owner.page.locator(`[data-testid='instruction-edit-${kind}']`).click();
+      await owner.page.locator(`#instruction-${kind}`).fill(text);
+      await owner.page.locator("[data-testid='instruction-save']").click();
+      await owner.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
+      await owner.page.waitForSelector("[data-sonner-toast]", { state: "detached", timeout: 10000 }).catch(() => {});
+    };
+    await saveNote("standing", STANDING);
+    await saveNote("daily", DAILY);
+    check("2a. both saves confirmed", true);
 
     const dbNotes = sql(
       `SELECT note_type, content, COALESCE(note_date::text,'-') FROM parent_notes
@@ -93,8 +93,8 @@ async function main() {
 
     // ── 3. Values survive a reload (server round trip, not local state) ──
     await owner.page.reload({ waitUntil: "networkidle" });
-    const reloadedStanding = await owner.page.locator("#standing-note").inputValue().catch(() => "");
-    check("3a. standing note reloads from server", reloadedStanding === STANDING, reloadedStanding.slice(0, 40));
+    const reloadedStanding = await owner.page.locator("[data-testid='instruction-card-standing']").innerText().catch(() => "");
+    check("3a. standing note reloads from server", reloadedStanding.includes(STANDING), reloadedStanding.slice(0, 60));
 
     // ── 4. Caregiver sees them READ-ONLY ─────────────────────────────────
     // Create the caregiver through the real signup path (users.email has no
@@ -131,16 +131,25 @@ async function main() {
     const cgBody = await cg.page.innerText("body");
     check("4a. caregiver can read the standing instruction", cgBody.includes(STANDING));
     check("4b. caregiver can read today's note", cgBody.includes(DAILY));
-    const cgHasEditor = await cg.page.locator("#standing-note").isVisible().catch(() => false);
-    check("4c. caregiver gets NO edit field", cgHasEditor === false);
-    const cgHasSave = await cg.page.locator("button", { hasText: "Simpan catatan" }).isVisible().catch(() => false);
-    check("4d. caregiver gets NO save button", cgHasSave === false);
+    await cg.page.goto(`${WEB}/id/recipients/${rec}?tab=profile`, { waitUntil: "networkidle" });
+    check("4c. caregiver gets NO instruction cards on Profil",
+      (await cg.page.locator("[data-testid^='instruction-card-']").count()) === 0);
+    check("4d. caregiver gets NO edit buttons",
+      (await cg.page.locator("[data-testid^='instruction-edit-']").count()) === 0);
+
+    // ── 4e. "Hapus instruksi" clears the standing note ───────────────────
+    await owner.page.goto(`${WEB}/id/recipients/${rec}?tab=profile`, { waitUntil: "networkidle" });
+    await owner.page.locator("[data-testid='instruction-edit-standing']").click();
+    await owner.page.locator("[data-testid='instruction-clear']").click();
+    await owner.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
+    const cleared = sql(`SELECT content FROM parent_notes WHERE recipient_id='${rec}' AND note_type='standing'`);
+    check("4e. Hapus instruksi clears it", cleared.length === 0 || (cleared[0][0] ?? "") === "", JSON.stringify(cleared));
 
     // ── 5. English locale renders English ────────────────────────────────
     await owner.page.goto(`${WEB}/en/recipients/${rec}?tab=profile`, { waitUntil: "networkidle" });
     const enBody = await owner.page.innerText("body");
-    check("5a. EN panel heading", enBody.includes("Instructions from the Care Manager"));
-    check("5b. no raw key path", !/parentnotes\.[a-zA-Z]/.test(enBody));
+    check("5a. EN section heading", enBody.includes("Instructions for caregivers"));
+    check("5b. no raw key path", !/instructions\.[a-zA-Z]/.test(enBody));
 
     await browser.close();
   } catch (e) {

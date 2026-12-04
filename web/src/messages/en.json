@@ -215,7 +215,9 @@
     "instructionsLabel": "Instructions for caregivers",
     "standingTitle": "Standing instructions",
     "dailyPrefix": "Today:",
-    "loading": "Loading the timeline"
+    "loading": "Loading the timeline",
+    "modulesHeading": "What gets logged",
+    "ownerOnlyEdit": "Only the manager can change the profile."
   },
   "recipientDetails": {
     "heading": "Profile details",
@@ -418,27 +420,6 @@
     "ackSubmitting": "Saving...",
     "ackErrorGeneric": "Could not acknowledge this incident. Please try again.",
     "reportShort": "Incident"
-  },
-  "parentnotes": {
-    "title": "Instructions from the Care Manager",
-    "standingLabel": "Standing instructions",
-    "standingPlaceholder": "e.g. Peanut allergy. Afternoon milk at 4. No going out after sunset.",
-    "dailyLabel": "Today's note",
-    "dailyPlaceholder": "e.g. Doctor appointment at 3 PM today.",
-    "save": "Save notes",
-    "saving": "Saving...",
-    "saved": "Notes saved",
-    "saveError": "Couldn't save notes. Please try again."
-  },
-  "assignments": {
-    "title": "Caregivers for this profile",
-    "empty": "No caregivers assigned yet.",
-    "assign": "Assign",
-    "pickLabel": "Choose a caregiver to assign",
-    "pickPlaceholder": "Choose caregiver...",
-    "noCandidates": "Every caregiver in the workspace is already assigned. Invite new caregivers from Care Team.",
-    "revokeAria": "Revoke {name}'s access",
-    "errorGeneric": "Couldn't change the assignment. Please try again."
   },
   "incidentsheet": {
     "title": "Report incident",
@@ -1001,5 +982,45 @@
     "caregiverFallback": "the caregiver",
     "seeAllToday": "See all of today's entries · {count}",
     "tilesErrorTitle": "Today's entries couldn't be loaded"
+  },
+  "instructions": {
+    "heading": "Instructions for caregivers",
+    "standingTitle": "Standing instructions",
+    "dailyTitle": "Today’s note",
+    "standingEmpty": "None yet. Shows every day until changed.",
+    "dailyEmpty": "None yet. Disappears by itself tomorrow.",
+    "standingHint": "Shows every day until changed",
+    "dailyHint": "For today only, gone tomorrow",
+    "standingPlaceholder": "For example: 150 ml formula every 3 hours. Peanut allergy.",
+    "dailyPlaceholder": "For example: Vaccination at 4 pm.",
+    "edit": "Edit",
+    "add": "Add",
+    "save": "Save instructions",
+    "standingClear": "Remove instructions",
+    "dailyClear": "Remove note",
+    "savedToast": "Instructions saved",
+    "clearedToast": "Instructions removed",
+    "saveFailed": "Not saved. Check your internet, then try again."
+  },
+  "careTeam": {
+    "heading": "Caring for {name} ({count})",
+    "you": "You ({name})",
+    "roleSince": "{role} · since {since}",
+    "roles": {
+      "owner": "Manager",
+      "caregiver": "Caregiver",
+      "viewer": "Viewer"
+    },
+    "assign": "Assign a caregiver",
+    "assignName": "Assign {name}",
+    "forRecipient": "for {name}",
+    "noCandidates": "Every caregiver is already assigned. Invite a new one from <link>Team</link>.",
+    "assignedToast": "{name} now cares for {recipient}",
+    "revoke": "Remove access",
+    "revokeAria": "Remove {name}’s access to {recipient}",
+    "revokeTitle": "Remove {name}’s access to {recipient}?",
+    "revokeBody": "{name} will no longer open {recipient}’s profile and timeline. Entries they already made stay.",
+    "revokedToast": "{name} no longer has access to {recipient}",
+    "errorGeneric": "That didn’t work. Check your internet, then try again."
   }
 }

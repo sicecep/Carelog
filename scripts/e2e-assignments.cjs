@@ -90,27 +90,30 @@ async function main() {
     // ── OWN-008D + A: owner assigns CG1 and CG2 to R1 via the UI ────────
     await owner.page.goto(`${WEB}/id/recipients/${R1}?tab=profile`, { waitUntil: "networkidle" });
     const heading = await owner.page.innerText("body");
-    check("D0. assignment panel renders", heading.includes("Pengasuh untuk profil ini"));
+    check("D0. care team section renders", heading.includes("Yang merawat"));
 
-    const assignViaUI = async (page, caregiverId) => {
-      await page.selectOption("#assign-picker", caregiverId);
-      await page.locator("button", { hasText: "Tugaskan" }).click();
-      await page.waitForTimeout(600); // refresh round trip
+    // "Tugaskan pengasuh" sheet: pick one caregiver, then confirm.
+    const assignViaUI = async (page, caregiverId, email) => {
+      await page.locator("[data-testid='assign-open']").click();
+      await page.locator(`[data-testid='assign-candidate-${caregiverId}']`).click();
+      await page.locator("[data-testid='assign-confirm']").click();
+      // The list re-renders from the server after the refresh lands.
+      await page.locator("[data-testid='care-team'] li", { hasText: email }).waitFor({ timeout: 10000 });
     };
-    await assignViaUI(owner.page, cg1.id);
-    await assignViaUI(owner.page, cg2.id);
+    await assignViaUI(owner.page, cg1.id, CG1);
+    await assignViaUI(owner.page, cg2.id, CG2);
     // Assert on list items, not body text — the picker <option> also carries
     // candidate emails in innerText (D1 once passed spuriously off the picker).
     const teamLis = await owner.page.evaluate(() =>
-      [...document.querySelectorAll("section[aria-labelledby='assignments-heading'] li")]
+      [...document.querySelectorAll("[data-testid='care-team'] li")]
         .map((li) => li.textContent)
         .join("\n")
     );
-    check("D1. both caregivers listed after assign", teamLis.includes(CG1) && teamLis.includes(CG2), teamLis.replace(/\n/g, " | ").slice(0, 120));
+    check("D1. both caregivers listed after assign", teamLis.includes(CG1) && teamLis.includes(CG2), teamLis.replace(/\n/g, " | ").slice(0, 400));
 
     // ── OWN-008B: assign CG1 to R2 as well (one caregiver, two children) ─
     await owner.page.goto(`${WEB}/id/recipients/${R2}?tab=profile`, { waitUntil: "networkidle" });
-    await assignViaUI(owner.page, cg1.id);
+    await assignViaUI(owner.page, cg1.id, CG1);
     const dbBoth = sql(
       `SELECT COUNT(*) FROM caregiver_assignments
        WHERE caregiver_id='${cg1.id}' AND is_active`
@@ -134,12 +137,14 @@ async function main() {
     const revokeBtn = owner.page.locator(`button[aria-label*="${CG1}"]`);
     check("C0. revoke button labeled with caregiver email", (await revokeBtn.count()) === 1);
     await revokeBtn.click();
-    await owner.page.waitForTimeout(600);
+    // DESIGN.md §8.6: revoking asks first.
+    await owner.page.locator("[data-testid='revoke-confirm']").click();
+    await owner.page.locator("[data-testid='care-team'] li", { hasText: CG1 }).waitFor({ state: "detached", timeout: 10000 });
     // Assert on the assigned LIST items, not the whole body: the picker's
     // <option> text also appears in innerText, which would false-fail this
     // check (the revoked caregiver legitimately re-appears as a candidate).
     const liEmails = await owner.page.evaluate(() =>
-      [...document.querySelectorAll("section[aria-labelledby='assignments-heading'] li")]
+      [...document.querySelectorAll("[data-testid='care-team'] li")]
         .map((li) => li.textContent)
         .join("\n")
     );
@@ -186,7 +191,7 @@ async function main() {
     // ── EN locale ───────────────────────────────────────────────────────
     await owner.page.goto(`${WEB}/en/recipients/${R1}?tab=profile`, { waitUntil: "networkidle" });
     const enBody = await owner.page.innerText("body");
-    check("L1. EN assignment panel heading", enBody.includes("Caregivers for this profile"));
+    check("L1. EN care team heading", enBody.includes("Caring for"));
     check("L2. no raw key path", !/assignments\.[a-zA-Z]/.test(enBody));
 
     await browser.close();

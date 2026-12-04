@@ -17,6 +17,16 @@ export const CONTRIBUTOR_INK: Record<ContributorTone, string> = {
   c5: "text-[var(--color-contrib-c5-ink)]",
 };
 
+/** Soft fill per tone (avatars on the care team). */
+export const CONTRIBUTOR_SOFT: Record<ContributorTone, string> = {
+  owner: "bg-[var(--color-contrib-owner-soft)]",
+  c1: "bg-[var(--color-contrib-c1-soft)]",
+  c2: "bg-[var(--color-contrib-c2-soft)]",
+  c3: "bg-[var(--color-contrib-c3-soft)]",
+  c4: "bg-[var(--color-contrib-c4-soft)]",
+  c5: "bg-[var(--color-contrib-c5-soft)]",
+};
+
 /** Dot fill per tone: the ink, which is ≥3:1 on the page (a 10px marker). */
 export const CONTRIBUTOR_DOT: Record<ContributorTone, string> = {
   owner: "bg-[var(--color-contrib-owner-ink)]",
