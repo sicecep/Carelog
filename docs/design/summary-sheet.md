@@ -1,6 +1,6 @@
 # SummarySheet (`components/ui/SummarySheet.tsx`)
 
-- **Status:** approved 2026-11-26, variant B; S1–S3 and the API change decided 2026-11-27 ("tick what happened"). Variant A (a − / + counter per
+- **Status:** approved 2026-11-26, variant B; built 2026-12-04 (§7); S1–S3 and the API change decided 2026-11-27 ("tick what happened"). Variant A (a − / + counter per
   category) was not chosen.
 - **Canvas page:** "5 · SummarySheet". Artboard "B · DISETUJUI", the timeline result, and the state
   row.
@@ -73,3 +73,22 @@ nothing else changes.
 - **S1:** keep the note field.
 - **S2:** after midnight (00.00–03.59) default to yesterday, with a switch to today.
 - **S3:** repeats via the "＋" button on a ticked chip.
+
+## 7. Decisions (2026-12-04, implementation)
+
+- **API:** `POST /recipients/{id}/summary` takes `{items: [{category, subcategory?, count}], note?,
+  day?}` and replaces `counts` (the web app was the only client). One entry per count, all
+  `is_summary`; the note is its own summary entry. Rules: at least one item; count 1..99, at most
+  200 entries; a category with options needs one; vitals can't be ticked (they need a
+  measurement); note and other can't be ticked; `day` is today or yesterday in the workspace
+  timezone (default today). Yesterday's entries happen at 23.59 that day. The summary's report is
+  filed under the workspace day (the day the Linimasa shows); `is_summary` already existed, so no
+  migration.
+- **Catatan** is not a "Terjadi" chip under "Kategori lain": a note without text carries nothing,
+  so it goes in "Catatan tambahan" (user choice). "Kategori lain" lists the enabled categories
+  without options (Pembelajaran, Terapi).
+- **＋** stays on the same row as its chip.
+- **Linimasa:** each summary becomes a full-width "Ringkasan akhir hari · {time}" card with no
+  per-row time; identical ticks fold into one row ("Camilan ×2", user choice; older count-based
+  summaries fold their `value_number`). The day's count line adds "· {n} dari ringkasan".
+- Greyed chips come from that day's entries by anyone, loaded when the sheet opens.
