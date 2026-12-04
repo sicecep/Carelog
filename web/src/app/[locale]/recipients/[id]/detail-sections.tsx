@@ -167,11 +167,16 @@ export function DaySummaryTrigger({
   workspaceId,
   modules,
   label,
+  recipientName,
+  timezone,
 }: {
   recipientId: string;
   workspaceId: string;
   modules: Module[];
   label: string;
+  recipientName: string;
+  /** Workspace IANA zone (the sheet's "today" and after-midnight rule). */
+  timezone: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -191,14 +196,18 @@ export function DaySummaryTrigger({
         <ClipboardList size={20} aria-hidden="true" />
         <span>{label}</span>
       </button>
-      <SummarySheet
-        open={open}
-        onClose={() => setOpen(false)}
-        recipientId={recipientId}
-        workspaceId={workspaceId}
-        modules={modules}
-        onLogged={handleLogged}
-      />
+      {open && (
+        <SummarySheet
+          open
+          onClose={() => setOpen(false)}
+          recipientId={recipientId}
+          recipientName={recipientName}
+          workspaceId={workspaceId}
+          modules={modules}
+          timezone={timezone}
+          onLogged={handleLogged}
+        />
+      )}
     </>
   );
 }

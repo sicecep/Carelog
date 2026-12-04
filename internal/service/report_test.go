@@ -306,79 +306,60 @@ func TestValidatePhotoURLs_PrefixSpoof_Fails(t *testing.T) {
 	require.Len(t, errs, 1)
 }
 
-func TestValidateSummaryCounts_Valid_Passes(t *testing.T) {
-	input := SubmitDaySummaryInput{
-		Counts: map[domain.LogCategory]int{
-			domain.LogCategoryMeal:  3,
-			domain.LogCategoryDiaper: 2,
-		},
-		Note: stringPtr("Hari yang panjang"),
-	}
-	err := validateSummaryCounts(input)
-	require.NoError(t, err)
-}
-
-func TestValidateSummaryCounts_Empty_Fails(t *testing.T) {
-	err := validateSummaryCounts(SubmitDaySummaryInput{})
-	require.Error(t, err)
-	var valErr ErrValidation
-	require.True(t, errors.As(err, &valErr))
-	require.Equal(t, "counts", valErr.Errors[0].Field)
-}
-
-func TestValidateSummaryCounts_ZeroCountsOnly_Fails(t *testing.T) {
-	input := SubmitDaySummaryInput{
-		Counts: map[domain.LogCategory]int{domain.LogCategoryMeal: 0},
-	}
-	err := validateSummaryCounts(input)
-	require.Error(t, err)
-	var valErr ErrValidation
-	require.True(t, errors.As(err, &valErr))
-	require.Contains(t, valErr.Errors[0].Message, "at least one count")
-}
-
-func TestValidateSummaryCounts_CountTooHigh_Fails(t *testing.T) {
-	input := SubmitDaySummaryInput{
-		Counts: map[domain.LogCategory]int{domain.LogCategoryMeal: 150},
-	}
-	err := validateSummaryCounts(input)
-	require.Error(t, err)
-	var valErr ErrValidation
-	require.True(t, errors.As(err, &valErr))
-	require.Contains(t, valErr.Errors[0].Message, "between 1 and 99")
-}
-
-func TestValidateSummaryCounts_UnknownCategory_Fails(t *testing.T) {
-	input := SubmitDaySummaryInput{
-		Counts: map[domain.LogCategory]int{domain.LogCategory("yoga"): 1},
-	}
-	err := validateSummaryCounts(input)
-	require.Error(t, err)
-	var valErr ErrValidation
-	require.True(t, errors.As(err, &valErr))
-	require.Contains(t, valErr.Errors[0].Message, "unknown category")
-}
-
-func TestValidateSummaryCounts_NoteIsNotCountable_Fails(t *testing.T) {
-	input := SubmitDaySummaryInput{
-		Counts: map[domain.LogCategory]int{domain.LogCategoryNote: 3},
-	}
-	err := validateSummaryCounts(input)
-	require.Error(t, err)
-	var valErr ErrValidation
-	require.True(t, errors.As(err, &valErr))
-	require.Contains(t, valErr.Errors[0].Message, "not countable")
-}
-
-func TestValidateSummaryCounts_NoteTooLong_Fails(t *testing.T) {
+func TestValidateSummaryItems(t *testing.T) {
+	const today, yesterday = "2026-12-04", "2026-12-03"
+	sub := func(s string) *domain.LogSubcategory { v := domain.LogSubcategory(s); return &v }
+	day := func(s string) *string { return &s }
 	longNote := string(make([]byte, domain.MaxNoteLength+1))
-	input := SubmitDaySummaryInput{
-		Counts: map[domain.LogCategory]int{domain.LogCategoryMeal: 1},
-		Note:   &longNote,
+	tests := []struct {
+		name    string
+		input   SubmitDaySummaryInput
+		wantErr string // substring of the first message; "" = valid
+	}{
+		{"valid items, note and yesterday", SubmitDaySummaryInput{
+			Items: []DaySummaryItem{{domain.LogCategoryMeal, sub("snack"), 2}, {domain.LogCategoryLearning, nil, 1}},
+			Note:  stringPtr("Hari yang panjang"), Day: day(yesterday)}, ""},
+		{"no items", SubmitDaySummaryInput{}, "at least one item"},
+		{"count zero", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryMeal, sub("lunch"), 0}}}, "between 1 and 99"},
+		{"count too high", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryMeal, sub("lunch"), 100}}}, "between 1 and 99"},
+		{"unknown category", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategory("yoga"), nil, 1}}}, "unknown category"},
+		{"note is not a tick", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryNote, nil, 1}}}, "can't be summarised"},
+		{"missing subcategory", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryMeal, nil, 1}}}, "needs a subcategory"},
+		{"wrong subcategory", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryMeal, sub("wet"), 1}}}, "invalid subcategory"},
+		{"vital refused", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryHealth, sub("temperature"), 1}}}, "needs a measurement"},
+		{"too many entries", SubmitDaySummaryInput{Items: []DaySummaryItem{
+			{domain.LogCategoryMeal, sub("snack"), 99}, {domain.LogCategoryMeal, sub("milk"), 99}, {domain.LogCategoryDiaper, sub("wet"), 99}}}, "at most 200"},
+		{"day too old", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryMeal, sub("lunch"), 1}}, Day: day("2026-12-01")}, "today or yesterday"},
+		{"note too long", SubmitDaySummaryInput{Items: []DaySummaryItem{{domain.LogCategoryMeal, sub("lunch"), 1}}, Note: &longNote}, "note too long"},
 	}
-	err := validateSummaryCounts(input)
-	require.Error(t, err)
-	var valErr ErrValidation
-	require.True(t, errors.As(err, &valErr))
-	require.Equal(t, "note", valErr.Errors[0].Field)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateSummaryItems(tc.input, today, yesterday)
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			var valErr ErrValidation
+			require.True(t, errors.As(err, &valErr), "err=%v", err)
+			require.Contains(t, valErr.Errors[0].Message, tc.wantErr)
+		})
+	}
+}
+
+func TestSummaryTime(t *testing.T) {
+	jakarta, err := time.LoadLocation("Asia/Jakarta")
+	require.NoError(t, err)
+	// 01.30 WIB on 4 Dec: "yesterday" is 3 Dec.
+	now := time.Date(2026, 12, 4, 1, 30, 0, 0, jakarta)
+	today, yesterday := summaryDays(now, jakarta)
+	require.Equal(t, "2026-12-04", today)
+	require.Equal(t, "2026-12-03", yesterday)
+
+	at, err := summaryTime(now, today, today, jakarta)
+	require.NoError(t, err)
+	require.Equal(t, now, at, "today's summary happens now")
+
+	at, err = summaryTime(now, yesterday, today, jakarta)
+	require.NoError(t, err)
+	require.True(t, at.Equal(time.Date(2026, 12, 3, 23, 59, 0, 0, jakarta)), "yesterday's ends the day: %v", at)
 }

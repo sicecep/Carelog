@@ -30,6 +30,8 @@ interface QuickLogProps {
   ownerName?: string;
   /** Today's latest entry by someone else, for the sheet's "Sudah dicatat" banner. */
   alreadyLogged: Partial<Record<LogCategory, AlreadyLogged>>;
+  /** Workspace IANA zone, for the day-end summary's "today". */
+  timezone: string;
   /** Time today's day-end summary was filed ("17.05"); undefined if not yet. */
   summaryFiledAt?: string;
 }
@@ -49,6 +51,7 @@ export function QuickLog({
   lastLogged,
   alreadyLogged,
   ownerName,
+  timezone,
   summaryFiledAt,
 }: QuickLogProps) {
   const t = useTranslations("today");
@@ -137,6 +140,8 @@ export function QuickLog({
 
           <DaySummaryCard
             recipientId={recipientId}
+            recipientName={recipientName}
+            timezone={timezone}
             workspaceId={workspaceId}
             modules={modules}
             filedAt={summaryFiledAt}
@@ -155,11 +160,15 @@ export function QuickLog({
  */
 function DaySummaryCard({
   recipientId,
+  recipientName,
+  timezone,
   workspaceId,
   modules,
   filedAt,
 }: {
   recipientId: string;
+  recipientName: string;
+  timezone: string;
   workspaceId: string;
   modules: readonly Module[];
   filedAt?: string;
@@ -198,14 +207,18 @@ function DaySummaryCard({
         </span>
         <ChevronRight size={22} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
       </button>
-      <SummarySheet
-        open={open}
-        onClose={() => setOpen(false)}
-        recipientId={recipientId}
-        workspaceId={workspaceId}
-        modules={[...modules]}
-        onLogged={handleLogged}
-      />
+      {open && (
+        <SummarySheet
+          open
+          onClose={() => setOpen(false)}
+          recipientId={recipientId}
+          recipientName={recipientName}
+          workspaceId={workspaceId}
+          modules={modules}
+          timezone={timezone}
+          onLogged={handleLogged}
+        />
+      )}
     </>
   );
 }
