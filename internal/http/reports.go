@@ -38,12 +38,21 @@ type CreateEntryRequest struct {
 	OccurredAt  *string         `json:"occurred_at,omitempty"` // ISO 8601 timestamp
 }
 
-// SubmitDaySummaryRequest is the JSON body for the day-end count summary.
-// Counts maps a log category to how many times it happened today. JSON
-// numbers must be integers — 2.5 meals fails the decode with a 400.
+// SummaryItemRequest is one ticked chip: what happened and how many times.
+// JSON numbers must be integers — 2.5 snacks fails the decode with a 400.
+type SummaryItemRequest struct {
+	Category    string  `json:"category"`
+	Subcategory *string `json:"subcategory,omitempty"`
+	Count       int     `json:"count"`
+}
+
+// SubmitDaySummaryRequest is the JSON body for the day-end summary
+// (docs/design/summary-sheet.md §6): the ticked items, an optional note, and
+// the workspace day summarised (today, or yesterday after midnight).
 type SubmitDaySummaryRequest struct {
-	Counts map[string]int `json:"counts"`
-	Note   *string        `json:"note,omitempty"`
+	Items []SummaryItemRequest `json:"items"`
+	Note  *string              `json:"note,omitempty"`
+	Day   *string              `json:"day,omitempty"` // YYYY-MM-DD
 }
 
 // EntryResponse is the JSON response for a single report entry.
@@ -467,13 +476,17 @@ func (h *ReportHandlers) handleSubmitDaySummary(w http.ResponseWriter, r *http.R
 	}
 
 	input := service.SubmitDaySummaryInput{
-		Counts: make(map[domain.LogCategory]int, len(req.Counts)),
-		Note:   req.Note,
+		Items: make([]service.DaySummaryItem, 0, len(req.Items)),
+		Note:  req.Note,
+		Day:   req.Day,
 	}
-	for cat, n := range req.Counts {
-		// Non-integer counts (e.g. 2.5) fail the decode above; here we only
-		// promote valid keys.
-		input.Counts[domain.LogCategory(cat)] = n
+	for _, it := range req.Items {
+		item := service.DaySummaryItem{Category: domain.LogCategory(it.Category), Count: it.Count}
+		if it.Subcategory != nil && *it.Subcategory != "" {
+			sub := domain.LogSubcategory(*it.Subcategory)
+			item.Subcategory = &sub
+		}
+		input.Items = append(input.Items, item)
 	}
 
 	entries, err := service.SubmitDaySummary(r.Context(), h.Queries, h.Pool, workspaceID, recipientID, userID, input)

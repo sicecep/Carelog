@@ -4,17 +4,19 @@
 //
 //   1. Caregiver (writer) sees the "Ringkasan Akhir Hari" trigger; a VIEWER
 //      does not (hidden, not disabled — the API 403s them: symmetric check)
-//   2. Sheet: steppers for enabled modules (note excluded), save disabled
-//      until a nonzero count, minus disabled at zero
-//   3. Submit meal=3, diaper=2 + note → persists one entry per count
-//      (value_number) + a note entry to the DB, contributor = caregiver
-//   4. Timeline renders "×3" / "×2" + the note; OWNER sees them too
-//   5. Server rejects: empty counts, count>99, note-as-category, unknown
-//      category → 400 validation_error; diaper for elderly is accepted
-//      (any module may be enabled for any care type)
+//   2. Sheet (variant B, "tick what happened"): chips per option for the
+//      enabled modules (note excluded), save disabled and explained until a
+//      tick, ＋ for repeats
+//   3. Tick lunch ×3, wet ×2 + note → one entry per repeat + a note entry,
+//      all is_summary, contributor = caregiver
+//   4. Timeline folds them into a "Ringkasan akhir hari" group ("×3");
+//      OWNER sees it too
+//   5. Server rejects: no items, count>99, note, unknown category, missing
+//      option, a day other than today/yesterday → 400; diaper for elderly is
+//      accepted (any module may be enabled for any care type)
 //   6. Viewer POST → 403
-//   7. GET /summary read side reflects the submitted counts (total=3 meal)
-//   8. EN locale renders English; 56px touch targets in the open sheet;
+//   7. GET /summary read side counts the entries (3 lunches)
+//   8. EN locale renders English; logged chips are greyed; 56px chips;
 //      no pageerror events
 
 const { chromium } = require("./lib/playwright.cjs");
@@ -117,63 +119,65 @@ async function main() {
       .catch(() => false);
     check("1b. viewer does NOT see the trigger (hidden, not disabled)", viewerSeesTrigger === false);
 
-    // ── 2. Sheet: steppers, disabled states ───────────────────────────────
+    // ── 2. Sheet: tick chips, disabled save ──────────────────────────────
     await cg.page.locator("[data-testid='day-summary-trigger']").click();
+    await cg.page.locator("[data-testid='summary-sheet']").waitFor();
     const sheetTitle = await cg.page.locator("[role='dialog'] h2").innerText().catch(() => "");
-    check("2a. sheet title (Ringkasan Akhir Hari)", sheetTitle === "Ringkasan Akhir Hari", sheetTitle);
+    // Before 04.00 the sheet summarises yesterday (summary-sheet.md §3).
+    check("2a. sheet title", /Ringkasan (hari ini|kemarin)/.test(sheetTitle), sheetTitle);
+    check("2b. chips for meal + diaper",
+      (await cg.page.locator("[data-testid='summary-chip-meal:lunch']").count()) === 1 &&
+        (await cg.page.locator("[data-testid='summary-chip-diaper:wet']").count()) === 1);
+    check("2c. NO chip for note (it has its own field)",
+      (await cg.page.locator("[data-testid^='summary-chip-note']").count()) === 0);
+    const saveBtn = cg.page.locator("[data-testid='summary-save']");
+    check("2d. save disabled and explained with nothing ticked",
+      (await saveBtn.isDisabled()) === true &&
+        (await cg.page.locator("[role='dialog']").innerText()).includes("Centang minimal satu kegiatan"));
+    const chipBox = await cg.page.locator("[data-testid='summary-chip-meal:lunch']").boundingBox();
+    check("2f. chip ≥56px touch target", !!chipBox && chipBox.height >= 56, chipBox ? `${chipBox.height}px` : "");
 
-    const rows = cg.page.locator("[role='dialog'] ul li");
-    const rowTexts = await rows.allInnerTexts();
-    check("2b. steppers for meal + diaper", rowTexts.some((t) => t.includes("Makanan")) && rowTexts.some((t) => t.includes("Popok")), rowTexts.join("|"));
-    check("2c. NO stepper for note", rowTexts.every((t) => !t.includes("Catatan")), rowTexts.join("|"));
+    // ── 3. Tick lunch ×3, wet ×2 + note ──────────────────────────────────
+    await cg.page.locator("[data-testid='summary-chip-meal:lunch']").click();
+    await cg.page.locator("[data-testid='summary-plus-meal:lunch']").click();
+    await cg.page.locator("[data-testid='summary-plus-meal:lunch']").click();
+    await cg.page.locator("[data-testid='summary-chip-diaper:wet']").click();
+    await cg.page.locator("[data-testid='summary-plus-diaper:wet']").click();
+    check("2g. chip shows ×3", (await cg.page.locator("[data-testid='summary-chip-meal:lunch']").innerText()).includes("×3"));
+    check("2h. footer counts 5", (await saveBtn.innerText()).includes("Simpan 5 catatan"));
 
-    const minusBtn = cg.page.locator("[role='dialog'] ul li").filter({ hasText: "Makanan" }).locator("button").first();
-    check("2d. minus disabled at zero", (await minusBtn.isDisabled()) === true);
-    const saveBtn = cg.page.locator("[role='dialog'] button", { hasText: "Simpan Ringkasan" });
-    check("2e. save disabled with no counts", (await saveBtn.isDisabled()) === true);
-
-    // Touch targets in the OPEN sheet (page sweeps can't reach modals).
-    const plusBtn = cg.page.locator("[role='dialog'] ul li").filter({ hasText: "Makanan" }).locator("button").last();
-    const plusHeight = await plusBtn.evaluate((el) => el.getBoundingClientRect().height);
-    check("2f. stepper button ≥56px touch target", plusHeight >= 56, `${plusHeight}px`);
-
-    // ── 3. Submit meal=3, diaper=2 + note ────────────────────────────────
-    await plusBtn.click();
-    await plusBtn.click();
-    await plusBtn.click();
-    const diaperPlus = cg.page.locator("[role='dialog'] ul li").filter({ hasText: "Popok" }).locator("button").last();
-    await diaperPlus.click();
-    await diaperPlus.click();
-    check("2g. save enabled with counts", (await saveBtn.isDisabled()) === false);
-
-    await cg.page.locator("[role='dialog'] textarea").fill(NOTE);
+    await cg.page.locator("#summary-note").fill(NOTE);
     await saveBtn.click();
     await cg.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
     const savedMsg = await cg.page.innerText("[data-sonner-toast][data-type='success']").catch(() => "");
-    check("3a. save confirmation shown", savedMsg.includes("Tersimpan"), savedMsg.slice(0, 40));
+    check("3a. save confirmation shown", savedMsg.includes("Ringkasan tersimpan · 5 catatan"), savedMsg.slice(0, 60));
 
     const dbRows = sql(
-      `SELECT e.category, COALESCE(e.value_number::text,'-'), COALESCE(e.value_text,'-'), r.contributor_id
+      `SELECT e.category, COALESCE(e.subcategory,'-'), COALESCE(e.value_text,'-'), r.contributor_id, e.is_summary
        FROM report_entries e JOIN daily_reports r ON r.id=e.report_id
        WHERE r.recipient_id='${rec}' ORDER BY e.category`
     );
-    const mealRow = dbRows.find((r) => r[0] === "meal");
-    const diaperRow = dbRows.find((r) => r[0] === "diaper");
+    const lunch = dbRows.filter((r) => r[0] === "meal" && r[1] === "lunch");
+    const wet = dbRows.filter((r) => r[0] === "diaper" && r[1] === "wet");
     const noteRow = dbRows.find((r) => r[0] === "note");
-    check("3b. meal entry persisted with count 3", mealRow && mealRow[1] === "3", JSON.stringify(mealRow));
-    check("3c. diaper entry persisted with count 2", diaperRow && diaperRow[1] === "2", JSON.stringify(diaperRow));
+    check("3b. one meal entry per repeat (3)", lunch.length === 3, JSON.stringify(dbRows));
+    check("3c. one diaper entry per repeat (2)", wet.length === 2);
     check("3d. note entry persisted", noteRow && noteRow[2] === NOTE);
-    check("3e. attributed to the caregiver", mealRow && mealRow[3] === cgId);
+    check("3e. attributed to the caregiver, flagged summary",
+      dbRows.every((r) => r[3] === cgId && r[4] === "t"), JSON.stringify(dbRows.map((r) => r[4])));
 
-    // ── 4. Timeline renders the counts; owner sees them too ───────────────
-    await cg.page.goto(`${WEB}/id/recipients/${rec}`, { waitUntil: "networkidle" });
-    const cgBody = await cg.page.innerText("body");
-    check("4a. caregiver timeline renders ×3 and ×2", cgBody.includes("×3") && cgBody.includes("×2"));
-    check("4b. timeline renders the note", cgBody.includes(NOTE));
+    // ── 4. Timeline groups and folds them; owner sees them too ───────────
+    const viewDay = sql(`SELECT r.report_date::text FROM daily_reports r WHERE r.recipient_id='${rec}' LIMIT 1`)[0][0];
+    await cg.page.goto(`${WEB}/id/recipients/${rec}?date=${viewDay}`, { waitUntil: "networkidle" });
+    const group = await cg.page.locator("[data-testid='timeline-summary-group']").innerText().catch(() => "");
+    check("4a. summary group folds repeats", group.includes("Makan siang ×3") && group.includes("Pipis ×2"), group.replace(/\s+/g, " "));
+    check("4b. summary group shows the note", group.includes(NOTE));
+    const cgBody = await cg.page.innerText("main");
+    check("4c. heading and count line", /RINGKASAN AKHIR HARI · \d{2}\.\d{2}/i.test(cgBody) && cgBody.includes("dari ringkasan"));
 
-    await owner.page.goto(`${WEB}/id/recipients/${rec}`, { waitUntil: "networkidle" });
-    const ownerBody = await owner.page.innerText("body");
-    check("4c. owner timeline renders ×3 / ×2 / note", ownerBody.includes("×3") && ownerBody.includes("×2") && ownerBody.includes(NOTE));
+    await owner.page.goto(`${WEB}/id/recipients/${rec}?date=${viewDay}`, { waitUntil: "networkidle" });
+    const ownerGroup = await owner.page.locator("[data-testid='timeline-summary-group']").innerText().catch(() => "");
+    check("4d. owner sees the same group", ownerGroup.includes("Makan siang ×3"));
 
     // ── 5. Server-side validation through the real API ────────────────────
     const post = (page) => async (recId, body) =>
@@ -191,37 +195,41 @@ async function main() {
       );
     const cgPost = post(cg.page);
 
-    const empty = await cgPost(rec, { counts: {} });
-    check("5a. empty counts → 400", empty.status === 400 && empty.code === "validation_error", JSON.stringify(empty));
-    const tooHigh = await cgPost(rec, { counts: { meal: 150 } });
+    const empty = await cgPost(rec, { items: [] });
+    check("5a. no items → 400", empty.status === 400 && empty.code === "validation_error", JSON.stringify(empty));
+    const tooHigh = await cgPost(rec, { items: [{ category: "meal", subcategory: "lunch", count: 150 }] });
     check("5b. count > 99 → 400", tooHigh.status === 400, JSON.stringify(tooHigh));
-    const noteCat = await cgPost(rec, { counts: { note: 3 } });
-    check("5c. note is not countable → 400", noteCat.status === 400, JSON.stringify(noteCat));
-    const unknown = await cgPost(rec, { counts: { hokkaido: 1 } });
+    const noteCat = await cgPost(rec, { items: [{ category: "note", count: 1 }] });
+    check("5c. note can't be ticked → 400", noteCat.status === 400, JSON.stringify(noteCat));
+    const unknown = await cgPost(rec, { items: [{ category: "hokkaido", count: 1 }] });
     check("5d. unknown category → 400", unknown.status === 400, JSON.stringify(unknown));
-    const diaperElderly = await cgPost(recElder, { counts: { diaper: 2 } });
-    check("5e. diaper for elderly is accepted", diaperElderly.status === 201, JSON.stringify(diaperElderly));
+    const noSub = await cgPost(rec, { items: [{ category: "meal", count: 1 }] });
+    check("5e. category with options needs one → 400", noSub.status === 400, JSON.stringify(noSub));
+    const oldDay = await cgPost(rec, { items: [{ category: "meal", subcategory: "snack", count: 1 }], day: "2020-01-01" });
+    check("5f. a day other than today/yesterday → 400", oldDay.status === 400, JSON.stringify(oldDay));
+    const diaperElderly = await cgPost(recElder, { items: [{ category: "diaper", subcategory: "wet", count: 2 }] });
+    check("5g. diaper for elderly is accepted", diaperElderly.status === 201, JSON.stringify(diaperElderly));
 
     // ── 6. Viewer POST → 403 (role symmetry on the API) ───────────────────
     await viewer.page.goto(`${WEB}/id/dashboard`, { waitUntil: "domcontentloaded" });
-    const viewerPost = await post(viewer.page)(rec, { counts: { meal: 1 } });
+    const viewerPost = await post(viewer.page)(rec, { items: [{ category: "meal", subcategory: "snack", count: 1 }] });
     check("6a. viewer POST → 403", viewerPost.status === 403, JSON.stringify(viewerPost));
 
-    // ── 7. Read side: GET /summary reflects the counts ────────────────────
+    // ── 7. Read side: GET /summary counts the entries ─────────────────────
     const summary = await cg.page.evaluate(
-      async ({ rec, ws }) => {
-        const r = await fetch(`/api/v1/recipients/${rec}/summary`, {
+      async ({ rec, ws, day }) => {
+        const r = await fetch(`/api/v1/recipients/${rec}/summary?date=${day}`, {
           headers: { "X-Workspace-ID": ws },
           credentials: "include",
         });
         return await r.json();
       },
-      { rec, ws }
+      { rec, ws, day: viewDay }
     );
-    const mealItem = (summary.data ?? []).find((i) => i.category === "meal");
-    check("7a. GET summary reports meal total 3", mealItem && Number(mealItem.total) === 3, JSON.stringify(mealItem));
+    const mealItem = (summary.data ?? []).find((i) => i.category === "meal" && i.subcategory === "lunch");
+    check("7a. GET summary counts 3 lunches", mealItem && Number(mealItem.count) === 3, JSON.stringify(mealItem));
 
-    // ── 8. EN locale renders English ──────────────────────────────────────
+    // ── 8. EN locale renders English; already-logged chips are greyed ─────
     await owner.page.goto(`${WEB}/en/recipients/${rec}`, { waitUntil: "networkidle" });
     const enTrigger = await owner.page
       .locator("[data-testid='day-summary-trigger']", { hasText: "end-of-day summary" })
@@ -230,7 +238,15 @@ async function main() {
     check("8a. EN trigger label", enTrigger);
     await owner.page.locator("[data-testid='day-summary-trigger']").click();
     const enTitle = await owner.page.locator("[role='dialog'] h2").innerText().catch(() => "");
-    check("8b. EN sheet title", enTitle === "Day-End Summary", enTitle);
+    check("8b. EN sheet title", /(Today|Yesterday)\u2019s summary/.test(enTitle), enTitle);
+    if (viewDay === sql(`SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date::text`)[0][0]) {
+      await owner.page.locator("[data-testid='summary-chip-meal:lunch']").waitFor();
+      await owner.page.waitForTimeout(800);
+      check("8c. already-logged lunch is greyed out",
+        (await owner.page.locator("[data-testid='summary-chip-meal:lunch']").isDisabled()) === true);
+    } else {
+      check("8c. (skipped: report day differs from today)", true);
+    }
 
     // ── 9. No pageerror events ────────────────────────────────────────────
     check("9a. no pageerror events", pageErrors.length === 0, pageErrors.join(" | ").slice(0, 200));

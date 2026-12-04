@@ -287,6 +287,7 @@ export default async function RecipientDetailPage({
       })
     : tTimeline("summary", {
         entries: filteredEntries.length,
+        fromSummary: filteredEntries.filter((e) => e.is_summary).length,
         incidents: filteredIncidents.length,
         last: lastAt ? formatClock(lastAt, locale, workspaceTimezone) : "none",
       });
@@ -528,6 +529,8 @@ export default async function RecipientDetailPage({
                             workspaceId={workspaceId}
                             modules={recipient.enabled_modules}
                             label={tTimeline("summaryCta")}
+                            recipientName={recipient.display_name?.trim() || recipient.full_name}
+                            timezone={workspaceTimezone}
                           />
                         )}
                       </>
@@ -562,6 +565,8 @@ export default async function RecipientDetailPage({
                         workspaceId={workspaceId}
                         modules={recipient.enabled_modules}
                         label={tTimeline("forgotCta")}
+                        recipientName={recipient.display_name?.trim() || recipient.full_name}
+                        timezone={workspaceTimezone}
                       />
                     )}
                   </>

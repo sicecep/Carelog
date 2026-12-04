@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -162,58 +161,112 @@ func validatePhotoURLs(urls []string, base string) []RecipientError {
 	return valErrs
 }
 
-// SubmitDaySummaryInput is the payload for the day-end count-based summary
-// (CGR-007): per-category counts of care that was given but never logged in
-// real time, plus an optional free-text note.
-type SubmitDaySummaryInput struct {
-	Counts map[domain.LogCategory]int
-	Note   *string
+// DaySummaryItem is one ticked chip on the day-end summary sheet: something that
+// happened Count times and was never logged in real time.
+type DaySummaryItem struct {
+	Category    domain.LogCategory
+	Subcategory *domain.LogSubcategory
+	Count       int
 }
 
-// validateSummaryCounts validates a day-end summary without database calls.
+// SubmitDaySummaryInput is the payload for the day-end summary (CGR-007,
+// docs/design/summary-sheet.md variant B "tick what happened"): the ticked
+// items, an optional note, and the day being summarised.
+type SubmitDaySummaryInput struct {
+	Items []DaySummaryItem
+	Note  *string
+	// Day is the workspace day summarised (YYYY-MM-DD): today, or yesterday
+	// when the sheet is filled in after midnight. Nil means today.
+	Day *string
+}
+
+const (
+	// summaryCountMax caps one item: "Camilan ×100" is a mistype.
+	summaryCountMax = 99
+	// summaryEntriesMax caps one submit, so a summary can't flood a timeline.
+	summaryEntriesMax = 200
+	dayLayout         = "2006-01-02"
+)
+
+// validateSummaryItems validates a day-end summary without database calls.
 //
 // Rules:
-//   - At least one count must be present and nonzero — an empty summary is a
-//     no-op button mash, not a record.
-//   - Counts are 1..99. A caregiver summarizing "100+ meals" has mistyped.
-//   - note and other are not countable categories.
+//   - At least one item; each count 1..99, at most 200 entries in all.
+//   - A known category other than note (the note has its own field) or other.
+//   - The subcategory belongs to the category; a category with subcategories
+//     needs one; vitals are refused (a measurement can't be ticked).
+//   - The day is today or yesterday (workspace days).
 //   - Note length obeys LOG-005.
-func validateSummaryCounts(input SubmitDaySummaryInput) error {
+func validateSummaryItems(input SubmitDaySummaryInput, today, yesterday string) error {
 	var valErrs []RecipientError
-
-	nonZero := 0
-	for cat, n := range input.Counts {
-		if !domain.IsValidLogCategory(cat.String()) {
-			valErrs = append(valErrs, RecipientError{Field: "counts", Message: fmt.Sprintf("unknown category %q", cat)})
-			continue
-		}
-		if cat == domain.LogCategoryNote || cat == domain.LogCategoryOther {
-			valErrs = append(valErrs, RecipientError{Field: "counts", Message: fmt.Sprintf("category %q is not countable", cat)})
-			continue
-		}
-		// A zero count is a no-op stepper, not an error — only a summary
-		// where NOTHING is countable is rejected (below).
-		if n == 0 {
-			continue
-		}
-		if n < 0 || n > 99 {
-			valErrs = append(valErrs, RecipientError{Field: "counts", Message: fmt.Sprintf("count for %q must be between 1 and 99", cat)})
-			continue
-		}
-		nonZero++
+	if len(input.Items) == 0 {
+		valErrs = append(valErrs, RecipientError{Field: "items", Message: "at least one item is required"})
 	}
-	if nonZero == 0 && len(valErrs) == 0 {
-		valErrs = append(valErrs, RecipientError{Field: "counts", Message: "at least one count is required"})
+	total := 0
+	for _, it := range input.Items {
+		cat := it.Category
+		switch {
+		case !domain.IsValidLogCategory(cat.String()):
+			valErrs = append(valErrs, RecipientError{Field: "items", Message: fmt.Sprintf("unknown category %q", cat)})
+			continue
+		case cat == domain.LogCategoryNote || cat == domain.LogCategoryOther:
+			valErrs = append(valErrs, RecipientError{Field: "items", Message: fmt.Sprintf("category %q can't be summarised", cat)})
+			continue
+		}
+		sub := ""
+		if it.Subcategory != nil {
+			sub = it.Subcategory.String()
+		}
+		if sub == "" && len(domain.LogSubcategoriesFor(cat)) > 0 {
+			valErrs = append(valErrs, RecipientError{Field: "items", Message: fmt.Sprintf("category %q needs a subcategory", cat)})
+			continue
+		}
+		if !domain.IsValidLogSubcategoryFor(cat, sub) {
+			valErrs = append(valErrs, RecipientError{Field: "items", Message: fmt.Sprintf("invalid subcategory %q for %q", sub, cat)})
+			continue
+		}
+		if it.Subcategory != nil && domain.IsVitalSubcategory(*it.Subcategory) {
+			valErrs = append(valErrs, RecipientError{Field: "items", Message: fmt.Sprintf("vital %q needs a measurement", sub)})
+			continue
+		}
+		if it.Count < 1 || it.Count > summaryCountMax {
+			valErrs = append(valErrs, RecipientError{Field: "items", Message: fmt.Sprintf("count must be between 1 and %d", summaryCountMax)})
+			continue
+		}
+		total += it.Count
 	}
-
+	if total > summaryEntriesMax {
+		valErrs = append(valErrs, RecipientError{Field: "items", Message: fmt.Sprintf("at most %d entries per summary", summaryEntriesMax)})
+	}
+	if input.Day != nil && *input.Day != today && *input.Day != yesterday {
+		valErrs = append(valErrs, RecipientError{Field: "day", Message: "day must be today or yesterday"})
+	}
 	if input.Note != nil && len(*input.Note) > domain.MaxNoteLength {
 		valErrs = append(valErrs, RecipientError{Field: "note", Message: fmt.Sprintf("note too long (max %d chars)", domain.MaxNoteLength)})
 	}
-
 	if len(valErrs) > 0 {
 		return ErrValidation{Errors: valErrs}
 	}
 	return nil
+}
+
+// summaryDays returns today and yesterday in the workspace timezone.
+func summaryDays(now time.Time, loc *time.Location) (today, yesterday string) {
+	local := now.In(loc)
+	return local.Format(dayLayout), local.AddDate(0, 0, -1).Format(dayLayout)
+}
+
+// summaryTime is when the summary's entries happened: now for today, the
+// last minute of the day for yesterday (spec §3 "After midnight").
+func summaryTime(now time.Time, day, today string, loc *time.Location) (time.Time, error) {
+	if day == today {
+		return now, nil
+	}
+	d, err := time.ParseInLocation(dayLayout, day, loc)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("parse day: %w", err)
+	}
+	return d.Add(24*time.Hour - time.Minute), nil
 }
 
 // SubmitDaySummary records a day-end count-based summary (CGR-007): one
@@ -241,8 +294,30 @@ func SubmitDaySummary(
 		return nil, fmt.Errorf("get recipient: %w", err)
 	}
 
-	if err := validateSummaryCounts(input); err != nil {
+	ws, err := queries.GetWorkspace(ctx, workspaceID)
+	if err != nil {
+		return nil, fmt.Errorf("get workspace: %w", err)
+	}
+	loc, err := time.LoadLocation(ws.Timezone)
+	if err != nil {
+		loc = time.UTC
+	}
+	now := time.Now()
+	today, yesterday := summaryDays(now, loc)
+	if err := validateSummaryItems(input, today, yesterday); err != nil {
 		return nil, err
+	}
+	day := today
+	if input.Day != nil {
+		day = *input.Day
+	}
+	at, err := summaryTime(now, day, today, loc)
+	if err != nil {
+		return nil, err
+	}
+	var reportDate pgtype.Date
+	if err := reportDate.Scan(day); err != nil {
+		return nil, fmt.Errorf("parse report date: %w", err)
 	}
 
 	role, err := queries.GetWorkspaceRoleForUser(ctx, store.GetWorkspaceRoleForUserParams{
@@ -263,13 +338,6 @@ func SubmitDaySummary(
 		return nil, fmt.Errorf("unsupported role for logging: %s", role)
 	}
 
-	// Deterministic order so tests (and the timeline) are stable.
-	cats := make([]domain.LogCategory, 0, len(input.Counts))
-	for cat := range input.Counts {
-		cats = append(cats, cat)
-	}
-	sort.Slice(cats, func(i, j int) bool { return cats[i] < cats[j] })
-
 	var entries []store.ReportEntry
 	err = func() error {
 		tx, err := pool.Begin(ctx)
@@ -282,37 +350,36 @@ func SubmitDaySummary(
 
 		qtx := store.New(tx)
 
-		// A summary filed by someone who logged nothing today gets its own
+		// A summary filed by someone who logged nothing that day gets its own
 		// summary-typed report; someone who did log reuses their report.
-		report, err := GetOrCreateTodayReport(ctx, qtx, workspaceID, recipientID, contributorID, contributorRole, domain.ReportTypeSummary)
+		report, err := GetOrCreateReportForDate(ctx, qtx, workspaceID, recipientID, contributorID, contributorRole, domain.ReportTypeSummary, reportDate)
 		if err != nil {
 			return err
 		}
 
-		now := time.Now()
-		for _, cat := range cats {
-			n := input.Counts[cat]
-			if n < 1 {
-				continue
+		// One entry per tick and per repeat (Camilan ×2 → two entries), in
+		// the order the sheet sent them.
+		for _, it := range input.Items {
+			var subcategory pgtype.Text
+			if it.Subcategory != nil {
+				subcategory = pgtype.Text{String: it.Subcategory.String(), Valid: true}
 			}
-			var valueNumber pgtype.Numeric
-			if err := valueNumber.Scan(fmt.Sprintf("%d", n)); err != nil {
-				return fmt.Errorf("parse count: %w", err)
+			for i := 0; i < it.Count; i++ {
+				entry, err := qtx.CreateReportEntry(ctx, store.CreateReportEntryParams{
+					ReportID:    report.ID,
+					Category:    it.Category.String(),
+					Subcategory: subcategory,
+					// Empty (NOT nil) slice: a nil []string encodes as NULL and
+					// violates photo_urls NOT NULL.
+					PhotoUrls:  []string{},
+					OccurredAt: pgtype.Timestamptz{Time: at, Valid: true},
+					IsSummary:  true,
+				})
+				if err != nil {
+					return fmt.Errorf("create summary entry: %w", err)
+				}
+				entries = append(entries, entry)
 			}
-			entry, err := qtx.CreateReportEntry(ctx, store.CreateReportEntryParams{
-				ReportID: report.ID,
-				Category: cat.String(),
-				// Empty (NOT nil) slice: a nil []string encodes as NULL and
-				// violates photo_urls NOT NULL.
-				PhotoUrls:  []string{},
-				ValueNumber: valueNumber,
-				OccurredAt:  pgtype.Timestamptz{Time: now, Valid: true},
-				IsSummary:   true,
-			})
-			if err != nil {
-				return fmt.Errorf("create summary entry: %w", err)
-			}
-			entries = append(entries, entry)
 		}
 
 		if input.Note != nil && strings.TrimSpace(*input.Note) != "" {
@@ -322,7 +389,7 @@ func SubmitDaySummary(
 				ValueText: pgtype.Text{String: strings.TrimSpace(*input.Note), Valid: true},
 				PhotoUrls: []string{},
 				OccurredAt: pgtype.Timestamptz{
-					Time:  now,
+					Time:  at,
 					Valid: true,
 				},
 				IsSummary: true,
@@ -342,7 +409,7 @@ func SubmitDaySummary(
 	return entries, nil
 }
 
-// GetOrCreateTodayReport ensures a report exists for the given recipient, date (today), and contributor.
+// GetOrCreateTodayReport ensures a report exists for the given recipient, today (UTC day), and contributor.
 func GetOrCreateTodayReport(
 	ctx context.Context,
 	queries store.Querier, // Use Querier interface to support both pool and tx
@@ -351,6 +418,25 @@ func GetOrCreateTodayReport(
 	contributorID uuid.UUID,
 	contributorRole domain.ContributorRole,
 	reportType domain.ReportType,
+) (store.DailyReport, error) {
+	var date pgtype.Date
+	if err := date.Scan(time.Now().UTC().Format(dayLayout)); err != nil {
+		return store.DailyReport{}, fmt.Errorf("parse date: %w", err)
+	}
+	return GetOrCreateReportForDate(ctx, queries, workspaceID, recipientID, contributorID, contributorRole, reportType, date)
+}
+
+// GetOrCreateReportForDate ensures a report exists for the recipient, day and
+// contributor (the day-end summary files a report for a chosen day).
+func GetOrCreateReportForDate(
+	ctx context.Context,
+	queries store.Querier,
+	workspaceID uuid.UUID,
+	recipientID uuid.UUID,
+	contributorID uuid.UUID,
+	contributorRole domain.ContributorRole,
+	reportType domain.ReportType,
+	date pgtype.Date,
 ) (store.DailyReport, error) {
 	// 1. Verify recipient belongs to workspace
 	exists, err := queries.CareRecipientExistsInWorkspace(ctx, store.CareRecipientExistsInWorkspaceParams{
@@ -362,12 +448,6 @@ func GetOrCreateTodayReport(
 	}
 	if !exists {
 		return store.DailyReport{}, ErrRecipientNotFound
-	}
-
-	today := time.Now().UTC().Format("2006-01-02")
-	var date pgtype.Date
-	if err := date.Scan(today); err != nil {
-		return store.DailyReport{}, fmt.Errorf("parse date: %w", err)
 	}
 
 	// 2. Try to get existing

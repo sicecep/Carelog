@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CircleAlert, CircleCheck, Clock, Info, Loader2, OctagonAlert, Pencil, Trash2, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, ClipboardList, Clock, Info, Loader2, OctagonAlert, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { VITAL_SPECS, type LogCategory, type Module } from "@/lib/constants.generated";
 import {
@@ -28,7 +28,7 @@ import {
 import { formatClock } from "@/lib/format-time";
 import { formatVitalMeasurement } from "@/lib/vitals";
 import { firstName } from "@/lib/today";
-import { buildTimeline, itemAuthor, itemKey, type TimelineItem } from "@/lib/timeline";
+import { buildTimeline, itemAuthor, itemKey, summaryRows, type TimelineGroup, type TimelineItem } from "@/lib/timeline";
 import { CONTRIBUTOR_INK, type ContributorTone } from "@/lib/contributors";
 import { categoryStyle } from "@/components/ui/CategoryIcon";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -121,7 +121,51 @@ export function TimelineRail(props: TimelineRailProps) {
     let dot: React.ReactNode;
     let body: React.ReactNode;
 
-    if (item.kind === "entry") {
+    if (item.kind === "summary") {
+      // "Ringkasan akhir hari": the ticks one person filed together, folded
+      // into rows ("Camilan ×2"), no per-row time (summary-sheet.md §2).
+      body = (
+        <div
+          data-testid="timeline-summary-group"
+          className="rounded-md border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3 py-1"
+        >
+          <ul>
+            {summaryRows(item.entries).map(({ entry: e, count }) => {
+              const style = categoryStyle(e.category);
+              const title = e.category === "note" ? e.value_text ?? tCategories("note") : entryTitle(e);
+              return (
+                <li key={e.id} className="border-b border-[var(--color-border)] last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenEntry(e)}
+                    data-testid={`timeline-entry-${e.id}`}
+                    className="flex min-h-14 w-full items-center gap-2.5 py-1.5 text-left"
+                  >
+                    <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${style.soft} ${style.ink}`}>
+                      <style.icon size={16} />
+                    </span>
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 wrap-anywhere",
+                        e.category === "note" ? "text-[var(--color-text-muted)]" : "font-semibold text-[var(--color-text)]"
+                      )}
+                    >
+                      {count > 1 ? t("times", { label: title, count }) : title}
+                    </span>
+                    <span className="shrink-0 rounded-sm bg-[var(--color-info-soft)] px-2 text-base font-medium text-[var(--color-info-ink)]">
+                      {t("summaryBadge")}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className={cn("pb-1 text-base wrap-anywhere", inkOf(author, item.entries[0].contributor_role))}>
+            {who(author, item.entries[0].contributor_name, item.entries[0].contributor_role)}
+          </p>
+        </div>
+      );
+    } else if (item.kind === "entry") {
       const e = item.entry;
       const style = categoryStyle(e.category);
       dot = (
@@ -246,18 +290,33 @@ export function TimelineRail(props: TimelineRailProps) {
       );
     }
 
+    // A summary has no per-row times, so its card takes the rail's full width
+    // (rows at 360px would otherwise wrap letter by letter).
+    if (item.kind === "summary") {
+      return (
+        <li key={itemKey(item)} className="relative pb-4">
+          {body}
+        </li>
+      );
+    }
+
     return (
       <li key={itemKey(item)} className="relative grid grid-cols-[2.75rem_2.5rem_minmax(0,1fr)] gap-x-2.5 pb-4">
         {/* The rail: a 2px line from under this circle to the next one. */}
         {!last && (
           <span aria-hidden="true" className="absolute top-11 bottom-0 left-[73px] w-0.5 bg-[var(--color-border)]" />
         )}
-        <span className="pt-2 text-right text-base tabular-nums text-[var(--color-text-muted)]">{clock(item.at)}</span>
+        <span className="pt-2 text-right text-base tabular-nums text-[var(--color-text-muted)]">
+          {clock(item.at)}
+        </span>
         <span className="relative">{dot}</span>
         <div className="min-w-0">{body}</div>
       </li>
     );
   };
+
+  const groupLabel = (g: TimelineGroup) =>
+    g.period === "summary" ? t("summaryGroup", { time: clock(g.items[0].at) }) : t(`period.${g.period}`);
 
   const canChange = (e: ReportEntry) => canWrite && isToday && e.contributor_id === viewerId;
 
@@ -265,9 +324,15 @@ export function TimelineRail(props: TimelineRailProps) {
     <>
       <div data-testid="timeline-rail">
         {groups.map((g, gi) => (
-          <section key={`${g.period}-${gi}`} aria-label={t(`period.${g.period}`)}>
-            <h3 className="mt-2 mb-2 ml-[104px] text-base font-semibold tracking-wide text-[var(--color-text-muted)] uppercase">
-              {t(`period.${g.period}`)}
+          <section key={`${g.period}-${gi}`} aria-label={groupLabel(g)}>
+            <h3
+              className={cn(
+                "mt-2 mb-2 text-base font-semibold tracking-wide text-[var(--color-text-muted)] uppercase",
+                g.period === "summary" ? "flex items-center gap-2" : "ml-[104px]"
+              )}
+            >
+              {g.period === "summary" && <ClipboardList size={18} aria-hidden="true" className="shrink-0" />}
+              {groupLabel(g)}
             </h3>
             <ul>{g.items.map(renderItem)}</ul>
           </section>

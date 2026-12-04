@@ -348,15 +348,19 @@ export const recipientApi = {
       { "X-Workspace-ID": workspaceId }
     ),
 
-  // POST /api/v1/recipients/{id}/summary - day-end count-based summary
-  // (CGR-007): counts of care that was given but never logged in real time.
+  // POST /api/v1/recipients/{id}/summary - day-end summary (CGR-007,
+  // docs/design/summary-sheet.md): the ticked items, one entry per count,
+  // flagged is_summary; an optional note; the workspace day summarised
+  // (today, or yesterday after midnight).
   submitDaySummary: (
     workspaceId: string,
     recipientId: string,
     body: {
-      /** Countable categories only (note/other are rejected server-side). */
-      counts: Partial<Record<LogCategory, number>>;
+      /** A category with options needs one; note/other and vitals are rejected. */
+      items: { category: LogCategory; subcategory?: LogSubcategory; count: number }[];
       note?: string;
+      /** YYYY-MM-DD; defaults to today (workspace time). */
+      day?: string;
     }
   ) =>
     api.post<ReportEntry[]>(`/api/v1/recipients/${recipientId}/summary`, body, {

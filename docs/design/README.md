@@ -25,7 +25,7 @@ shared components; these files say how each page uses them.
 | 2 | LoggingSheet | sheet | Approved 2026-11-25 (variant B); v2 restyle approved 2026-11-27; built 2026-12-03 | [logging-sheet.md](logging-sheet.md) |
 | 3 | IncidentSheet | sheet | Approved 2026-11-25 (variant A); built 2026-12-03 | [incident-sheet.md](incident-sheet.md) |
 | 4 | Recipient detail (Linimasa / Profil / Tugas) | `/recipients/[id]` | Approved 2026-11-25 (timeline variant B); tabs and states approved 2026-11-27; Linimasa built 2026-12-03, Profil and Tugas 2026-12-04 | [recipient-page.md](recipient-page.md) |
-| 5 | SummarySheet | sheet | Approved 2026-11-26 (variant B); API change, note, ×2 and after-midnight decided 2026-11-27 | [summary-sheet.md](summary-sheet.md) |
+| 5 | SummarySheet | sheet | Approved 2026-11-26 (variant B); API change, note, ×2 and after-midnight decided 2026-11-27; built 2026-12-04 | [summary-sheet.md](summary-sheet.md) |
 | 6 | Hari Ini (owner) | `/dashboard` | Approved 2026-11-27 | [hari-ini-pengelola.md](hari-ini-pengelola.md) |
 | 7 | Terawat list | `/recipients` | Approved 2026-11-27 (variant A) | [terawat.md](terawat.md) |
 | 8 | Tim | `/careteam` | Approved 2026-11-27 (variant A) | [tim.md](tim.md) |

@@ -490,6 +490,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
                   lastLogged={lastLoggedWithContributor(selectedEntries, viewerId, locale, workspaceTimezone)}
                   alreadyLogged={alreadyLoggedByOthers(selectedEntries, viewerId, locale, workspaceTimezone)}
                   ownerName={ownerToNotify(members, viewerId)}
+                  timezone={workspaceTimezone}
                   summaryFiledAt={summaryFiledAt}
                 />
               )}
