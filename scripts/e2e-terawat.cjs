@@ -11,6 +11,11 @@
 //      Pulihkan restores
 //   5. Viewer: no Tambah, no "⋯", no Pulihkan; caregiver: Tambah, no "⋯"
 //   6. 56px targets, no horizontal scroll, no page errors
+//   7. Photos: a recipient's photo replaces the initial on active and
+//      archived cards (56px), the rest keep the initial
+//
+// Needs the API on the dev uploader (IMAGEKIT_* unset): photo URLs are
+// under https://images.dev.carelog.test, served here by a route stub.
 //
 // Run: node scripts/e2e-terawat.cjs   (E2E_SHOTS=dir saves screenshots)
 
@@ -23,6 +28,13 @@ const SHOTS = process.env.E2E_SHOTS || "";
 const VIEWPORT = { width: 360, height: 780 };
 const TOUCH_TARGET_PX = 56;
 const HOUR_MS = 3600_000;
+const AVATAR_PX = 56;
+const DEV_PHOTO_HOST = "https://images.dev.carelog.test";
+// A 2×2 PNG.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+  "base64"
+);
 const results = [];
 function check(name, passed, detail = "") {
   results.push({ name, passed });
@@ -43,6 +55,7 @@ async function main() {
     const ws = sql(`SELECT workspace_id FROM workspace_members WHERE user_id='${ownerId}'`)[0][0];
     sql(`UPDATE workspaces SET plan='starter' WHERE id='${ws}'`);
     const page = owner.page;
+    await page.route(`${DEV_PHOTO_HOST}/**`, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
     const url = `${WEB}/id/recipients`;
     const shot = async (p, name) => {
       if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) });
@@ -73,6 +86,18 @@ async function main() {
     const budi = add(`Budi ${stamp}`, "child", "2023-03-12");
     const siti = add(LONG, "elderly", "1948-05-01");
     const aisyah = add(`Aisyah ${stamp}`, "infant", "2026-04-01");
+    const photo = (n) => `${DEV_PHOTO_HOST}/carelog/${ws}/e2e-${stamp}-${n}.png`;
+    sql(`UPDATE care_recipients SET photo_url='${photo("budi")}' WHERE id='${budi}'`);
+    sql(`UPDATE care_recipients SET photo_url='${photo("aisyah")}' WHERE id='${aisyah}'`);
+    const photoIn = (sel) =>
+      page.locator(`${sel} img[data-testid='recipient-photo']`).evaluateAll((els) =>
+        els.map((el) => ({
+          src: el.getAttribute("src"),
+          w: Math.round(el.getBoundingClientRect().width),
+          h: Math.round(el.getBoundingClientRect().height),
+          loaded: el.complete && el.naturalWidth > 0,
+        }))
+      );
     for (const r of [budi, siti, aisyah]) {
       sql(`INSERT INTO caregiver_assignments (workspace_id, recipient_id, caregiver_id) VALUES ('${ws}','${r}','${viewer.id}')`);
     }
@@ -110,6 +135,14 @@ async function main() {
     const nameBox = await page.locator(`[data-testid='recipient-card-${siti}'] a span span`).first().boundingBox();
     check("2e. long name wraps", !!nameBox && nameBox.height > 30, nameBox ? `h=${nameBox.height}` : "");
     await shot(page, "1-owner");
+    const budiPhoto = await photoIn(`[data-testid='recipient-card-${budi}']`);
+    check("7a. active card shows the photo, 56px",
+      budiPhoto.length === 1 && budiPhoto[0].src === photo("budi") && budiPhoto[0].loaded &&
+        budiPhoto[0].w === AVATAR_PX && budiPhoto[0].h === AVATAR_PX,
+      JSON.stringify(budiPhoto));
+    check("7b. no photo → initial",
+      (await photoIn(`[data-testid='recipient-card-${siti}']`)).length === 0 &&
+        (await page.locator(`[data-testid='recipient-card-${siti}'] a > span[aria-hidden='true']`).innerText()).trim() === "S");
 
     // ── 3. Menu and archive ──────────────────────────────────────────────
     const menuInLink = await page.locator(`[data-testid='recipient-card-${aisyah}'] a [data-testid^='recipient-menu-']`).count();
@@ -140,6 +173,10 @@ async function main() {
     const opacity = await arch.evaluate((el) => getComputedStyle(el).opacity);
     check("4b. full opacity with date tag", opacity === "1" && /Diarsipkan \d+ \w+/.test(await arch.innerText()), `opacity=${opacity}`);
     await shot(page, "2-archived");
+    const archPhoto = await photoIn(`[data-testid='archived-card-${aisyah}']`);
+    check("7c. archived card shows the photo, 56px",
+      archPhoto.length === 1 && archPhoto[0].src === photo("aisyah") && archPhoto[0].loaded && archPhoto[0].w === AVATAR_PX,
+      JSON.stringify(archPhoto));
     await page.locator(`[data-testid='restore-${aisyah}']`).click();
     await page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
     check("4c. Pulihkan restores", sql(`SELECT is_active FROM care_recipients WHERE id='${aisyah}'`)[0][0] === "t");

@@ -34,6 +34,7 @@ import { ShiftRow } from "@/components/ui/ShiftRow";
 import { StandingInstruction } from "@/components/ui/StandingInstruction";
 import { TodayTasks } from "@/components/ui/TodayTasks";
 import { TimelineRail } from "../recipients/[id]/timeline-rail";
+import { RecipientAvatar } from "@/components/ui/RecipientAvatar";
 import { contributorTones } from "@/lib/contributors";
 import { openTasks } from "@/lib/tasks";
 import { DEFAULT_TIMEZONE, formatClock } from "@/lib/format-time";
@@ -429,12 +430,12 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
                 data-testid="home-recipient-card"
                 className="flex items-center gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]"
               >
-                <span
-                  aria-hidden="true"
-                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-2xl font-bold text-[var(--color-highlight-ink)]"
-                >
-                  {recipientName.trim().charAt(0).toUpperCase()}
-                </span>
+                <RecipientAvatar
+                  name={recipientName}
+                  photoUrl={selected.photo_url}
+                  className="h-16 w-16 rounded-lg"
+                  initialClassName="bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-2xl font-bold text-[var(--color-highlight-ink)]"
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block font-heading text-xl font-bold wrap-anywhere text-[var(--color-text)]">
                     {recipientName}

@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
 import type { IncidentSeverity } from "@/lib/api-client";
+import { RecipientAvatar } from "@/components/ui/RecipientAvatar";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 
 export interface PickerRow {
   id: string;
   name: string;
+  photoUrl?: string;
   href: string;
   /** "3 catatan hari ini", "1 insiden terbuka" or "belum ada catatan". */
   status: string;
@@ -71,12 +73,12 @@ export function RecipientPicker({
                   }`}
                 >
                   <span className="relative shrink-0">
-                    <span
-                      aria-hidden="true"
-                      className="flex h-12 w-12 items-center justify-center rounded-md bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-lg font-bold text-[var(--color-highlight-ink)]"
-                    >
-                      {row.name.trim().charAt(0).toUpperCase()}
-                    </span>
+                    <RecipientAvatar
+                      name={row.name}
+                      photoUrl={row.photoUrl}
+                      className="h-12 w-12 rounded-md"
+                      initialClassName="bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-lg font-bold text-[var(--color-highlight-ink)]"
+                    />
                     {row.severity && (
                       <span
                         aria-hidden="true"

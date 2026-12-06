@@ -13,11 +13,14 @@ import { toast } from "sonner";
 import { Archive, ChevronDown, Ellipsis, Loader2, RotateCw, TriangleAlert, UserRound, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { APIError, recipientApi, type IncidentSeverity } from "@/lib/api-client";
+import { RecipientAvatar } from "@/components/ui/RecipientAvatar";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 
 export interface RecipientCardData {
   id: string;
   name: string;
+  /** Profile photo on the media host; absent when not set. */
+  photoUrl?: string;
   /** "Anak · 3 tahun". */
   subtitle: string;
   /** "Bersama Sari & Ani", or "Belum ada pengasuh". */
@@ -32,6 +35,7 @@ export interface RecipientCardData {
 export interface ArchivedCardData {
   id: string;
   name: string;
+  photoUrl?: string;
   subtitle: string;
   /** "2 Nov". */
   archivedOn: string;
@@ -76,12 +80,12 @@ export function RecipientList({
             className="flex items-start gap-1 rounded-lg border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface)] py-3 pr-1 pl-3"
           >
             <Link href={`/${locale}/recipients/${r.id}`} className="flex min-w-0 flex-1 gap-3 rounded-md">
-              <span
-                aria-hidden="true"
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-xl font-bold text-[var(--color-highlight-ink)]"
-              >
-                {r.name.trim().charAt(0).toUpperCase()}
-              </span>
+              <RecipientAvatar
+                name={r.name}
+                photoUrl={r.photoUrl}
+                className="h-14 w-14 rounded-md"
+                initialClassName="bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-xl font-bold text-[var(--color-highlight-ink)]"
+              />
               <span className="min-w-0 flex-1">
                 <span className="block font-heading text-lg leading-snug font-bold wrap-anywhere text-[var(--color-text)]">
                   {r.name}
@@ -307,12 +311,12 @@ function ArchivedCard({
       className="rounded-lg border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface-hover)] p-3"
     >
       <div className="flex gap-3">
-        <span
-          aria-hidden="true"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-[var(--color-border)] font-heading text-xl font-bold text-[var(--color-text-muted)]"
-        >
-          {recipient.name.trim().charAt(0).toUpperCase()}
-        </span>
+        <RecipientAvatar
+          name={recipient.name}
+          photoUrl={recipient.photoUrl}
+          className="h-14 w-14 rounded-md"
+          initialClassName="bg-[var(--color-border)] font-heading text-xl font-bold text-[var(--color-text-muted)]"
+        />
         <div className="min-w-0 flex-1">
           <p className="font-heading text-lg leading-snug font-bold wrap-anywhere text-[var(--color-text)]">{recipient.name}</p>
           {recipient.subtitle && <p className="text-base text-[var(--color-text-muted)]">{recipient.subtitle}</p>}
