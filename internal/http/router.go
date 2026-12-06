@@ -193,9 +193,10 @@ func NewRouter(deps Deps) http.Handler {
 				Uploader: deps.Uploader,
 			}
 			recipientHandlers := &RecipientHandlers{
-				Queries: deps.Queries,
-				Pool:    deps.Pool,
-				Reports: reportHandlers,
+				Queries:  deps.Queries,
+				Pool:     deps.Pool,
+				Reports:  reportHandlers,
+				Uploader: deps.Uploader,
 			}
 			RegisterRecipientRoutes(r, recipientHandlers)
 

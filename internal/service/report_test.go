@@ -363,3 +363,24 @@ func TestSummaryTime(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, at.Equal(time.Date(2026, 12, 3, 23, 59, 0, 0, jakarta)), "yesterday's ends the day: %v", at)
 }
+
+// Recipient photos use the same host rule as entry photos; no uploader
+// configured means no URL is acceptable.
+func TestValidPhotoURL(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+		base string
+		want bool
+	}{
+		{"uploader URL", testPhotoBase + "/ws/a.jpg", testPhotoBase, true},
+		{"other host", "https://evil.example/a.jpg", testPhotoBase, false},
+		{"prefix spoof", testPhotoBase + ".evil.example/a.jpg", testPhotoBase, false},
+		{"no uploader", "/a.jpg", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, ValidPhotoURL(tt.url, tt.base))
+		})
+	}
+}

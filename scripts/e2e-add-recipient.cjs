@@ -113,7 +113,7 @@ async function main() {
     await page.waitForURL("**/onboarding?new=1", { timeout: 1000 }).catch(() => {});
     // Step 3: modules. Defaults are auto-selected; medication is not an
     // infant default, but any module may be enabled for any care type.
-    await page.locator("label", { hasText: "Obat" }).click();
+    await page.locator("[data-testid='module-medication']").click();
     await page.locator("button", { hasText: "Buat profil" }).click();
     await page.waitForURL("**/id/recipients", { timeout: 10000 }).then(
       () => check("3a. submit returns to /recipients", true, page.url()),

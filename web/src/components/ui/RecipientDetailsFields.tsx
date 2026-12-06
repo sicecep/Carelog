@@ -54,9 +54,9 @@ export function RecipientDetailsFields({ value, onChange, errors = {}, idPrefix 
     <fieldset className="space-y-4">
       <legend className="text-base font-semibold text-[var(--color-text)]">
         {t("heading")}{" "}
-        <span className="text-sm font-normal text-[var(--color-text-muted)]">({t("optional")})</span>
+        <span className="text-base font-normal text-[var(--color-text-muted)]">({t("optional")})</span>
       </legend>
-      <p className="text-sm text-[var(--color-text-muted)]">{t("hint")}</p>
+      <p className="text-base text-[var(--color-text-muted)]">{t("hint")}</p>
 
       <div>
         <p id={ids.gender} className="mb-1 text-base font-medium text-[var(--color-text)]">
@@ -85,7 +85,7 @@ export function RecipientDetailsFields({ value, onChange, errors = {}, idPrefix 
             );
           })}
         </div>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">{t("genderClearHint")}</p>
+        <p className="mt-1 text-base text-[var(--color-text-muted)]">{t("genderClearHint")}</p>
       </div>
 
       <div>
@@ -104,7 +104,7 @@ export function RecipientDetailsFields({ value, onChange, errors = {}, idPrefix 
           className="input-base w-full"
         />
         {dobError && (
-          <p id={`${ids.dob}-error`} role="alert" className="mt-1 text-sm text-[var(--color-error-ink)]">
+          <p id={`${ids.dob}-error`} role="alert" className="mt-1 text-base text-[var(--color-error-ink)]">
             {dobError}
           </p>
         )}
@@ -176,7 +176,7 @@ function MeasurementInput({
         </span>
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-[var(--color-error-ink)]">
+        <p id={`${id}-error`} role="alert" className="mt-1 text-base text-[var(--color-error-ink)]">
           {error}
         </p>
       )}

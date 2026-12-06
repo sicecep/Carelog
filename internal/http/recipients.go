@@ -16,6 +16,7 @@ import (
 
 	"github.com/sicecep/carelog/internal/domain"
 	"github.com/sicecep/carelog/internal/http/middleware"
+	"github.com/sicecep/carelog/internal/media"
 	"github.com/sicecep/carelog/internal/response"
 	"github.com/sicecep/carelog/internal/service"
 	store "github.com/sicecep/carelog/internal/store/generated"
@@ -32,6 +33,9 @@ type RecipientHandlers struct {
 	// the onboarding-completed flag in one transaction.
 	Pool    *pgxpool.Pool
 	Reports *ReportHandlers
+	// Uploader's base URL is the only host a recipient photo may point at
+	// (same rule as entry photos). nil: photos are refused.
+	Uploader media.PhotoUploader
 }
 
 // RegisterRecipientRoutes mounts routes behind Auth+Workspace middleware.
@@ -97,7 +101,9 @@ type UpdateRecipientRequest struct {
 	// value, "" clears it.
 	DateOfBirth     *string  `json:"date_of_birth,omitempty"`
 	Gender          *string  `json:"gender,omitempty"`
-	PhotoURL        string   `json:"photo_url,omitempty"`
+	// PhotoURL follows DisplayName: absent keeps the photo, "" removes it,
+	// anything else must be a URL from POST /uploads.
+	PhotoURL        *string  `json:"photo_url,omitempty"`
 	Notes           string   `json:"notes,omitempty"`
 	MedicalNotes    string   `json:"medical_notes,omitempty"`
 	EnabledModules  []string `json:"enabled_modules,omitempty"`
@@ -367,6 +373,9 @@ func (h *RecipientHandlers) handleCreateRecipient(w http.ResponseWriter, r *http
 		input.Gender = &g
 	}
 	if req.PhotoURL != "" {
+		if !service.ValidPhotoURL(req.PhotoURL, photoBase(h.Uploader)) {
+			return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo_url", Message: "invalid photo URL"}}}
+		}
 		input.PhotoURL = &req.PhotoURL
 	}
 	if req.Notes != "" {
@@ -547,9 +556,12 @@ func (h *RecipientHandlers) handleUpdateRecipient(w http.ResponseWriter, r *http
 	if err != nil {
 		return err
 	}
-	photoURL := req.PhotoURL
-	if photoURL == "" {
-		photoURL = pgTextFrom(existing.PhotoUrl)
+	photoURL := pgTextFrom(existing.PhotoUrl)
+	if req.PhotoURL != nil {
+		photoURL = strings.TrimSpace(*req.PhotoURL)
+		if photoURL != "" && !service.ValidPhotoURL(photoURL, photoBase(h.Uploader)) {
+			return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo_url", Message: "invalid photo URL"}}}
+		}
 	}
 	notes := req.Notes
 	if notes == "" {

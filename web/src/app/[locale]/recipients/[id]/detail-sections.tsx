@@ -90,12 +90,23 @@ export function DetailHeader({ recipient, today, editWorkspaceId }: DetailHeader
   return (
     <section className="card" data-testid="profile-card">
       <div className="flex items-center gap-4">
-        <span
-          aria-hidden="true"
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-2xl font-bold text-[var(--color-highlight-ink)]"
-        >
-          {initial}
-        </span>
+        {recipient.photo_url ? (
+          // Owner-uploaded photo on the media host; not optimised by next/image.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={recipient.photo_url}
+            alt=""
+            data-testid="profile-photo"
+            className="h-16 w-16 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[var(--color-highlight-soft)] to-[var(--color-highlight)] font-heading text-2xl font-bold text-[var(--color-highlight-ink)]"
+          >
+            {initial}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold wrap-anywhere text-[var(--color-text)]">{name}</h1>
           {subtitle && <p className="text-base text-[var(--color-text-muted)]">{subtitle}</p>}
