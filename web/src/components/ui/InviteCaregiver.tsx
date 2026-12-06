@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { UserRoundPlus, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
@@ -8,6 +9,13 @@ import { invitationApi, APIError } from "@/lib/api-client";
 
 interface InviteCaregiverProps {
   workspaceId: string;
+  /**
+   * The closed-state button: "pill" is the 48px header pill on Tim
+   * (tim.md §1), "block" the full-width primary in the empty state.
+   */
+  trigger?: "default" | "pill" | "block";
+  /** Overrides the trigger's label ("Undang", "Undang pengasuh"). */
+  triggerLabel?: string;
 }
 
 type UsernameStatus = "idle" | "checking" | "available" | "taken" | "invalid";
@@ -44,8 +52,9 @@ function suggestUsername(name: string): string {
  * single-use token server-side, and hand back a wa.me link with the message
  * pre-filled so the owner just taps "send" in their own WhatsApp.
  */
-export function InviteCaregiver({ workspaceId }: InviteCaregiverProps) {
+export function InviteCaregiver({ workspaceId, trigger = "default", triggerLabel }: InviteCaregiverProps) {
   const t = useTranslations("invitecaregiver");
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -102,9 +111,11 @@ export function InviteCaregiver({ workspaceId }: InviteCaregiverProps) {
   const hasIdentifier = phone.trim() !== "" || username.trim() !== "";
 
   const handleClose = useCallback(() => {
+    // A new invite was made: show it under "Undangan tertunda".
+    if (whatsappUrl) router.refresh();
     reset();
     setOpen(false);
-  }, [reset]);
+  }, [reset, router, whatsappUrl]);
 
   const handleSubmit = useCallback(async () => {
     setSubmitting(true);
@@ -133,14 +144,35 @@ export function InviteCaregiver({ workspaceId }: InviteCaregiverProps) {
   }, [workspaceId, name, phone, username, t]);
 
   if (!open) {
+    const label = triggerLabel ?? t("inviteButton");
+    if (trigger === "pill") {
+      // 48px pill inside a 56px tap area, as on Terawat.
+      return (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          data-testid="team-invite"
+          className="flex min-h-14 shrink-0 items-center"
+        >
+          <span className="btn-base btn-primary min-h-12! gap-1.5 px-4 text-base">
+            <UserRoundPlus size={20} aria-hidden="true" />
+            {label}
+          </span>
+        </button>
+      );
+    }
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="btn-base btn-secondary touch-target inline-flex items-center gap-2"
+        className={
+          trigger === "block"
+            ? "btn-base btn-primary touch-target w-full gap-2 text-base"
+            : "btn-base btn-secondary touch-target inline-flex items-center gap-2"
+        }
       >
         <UserRoundPlus size={20} aria-hidden="true" />
-        <span>{t("inviteButton")}</span>
+        <span>{label}</span>
       </button>
     );
   }
