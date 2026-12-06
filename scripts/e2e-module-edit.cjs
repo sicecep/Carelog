@@ -89,18 +89,18 @@ async function main() {
     await owner.page.goto(`${WEB}/id/recipients/${rec}?tab=profile`, { waitUntil: "networkidle" });
     await owner.page.locator("button", { hasText: "Ubah profil" }).click();
     const sheet = owner.page.locator("[role='dialog']");
-    await sheet.locator("label", { hasText: "Makanan" }).click();
-    await sheet.locator("label", { hasText: "Catatan" }).click();
-    await sheet.locator("button[type='submit']").click();
+    await sheet.locator("[data-testid='module-meal']").click();
+    await sheet.locator("[data-testid='module-note']").click();
+    await owner.page.locator("[data-testid='edit-save']").click();
     check("2a. no activities selected is refused",
-      await sheet.getByText("Pilih minimal satu kegiatan.").isVisible());
-    await sheet.locator("label", { hasText: "Makanan" }).click();
-    await sheet.locator("label", { hasText: "Catatan" }).click();
-    await sheet.locator("label", { hasText: "Terapi" }).click();
-    await sheet.locator("label", { hasText: "Aktivitas" }).click();
+      await sheet.getByText("Pilih minimal satu yang dicatat.").isVisible());
+    await sheet.locator("[data-testid='module-meal']").click();
+    await sheet.locator("[data-testid='module-note']").click();
+    await sheet.locator("[data-testid='module-therapy']").click();
+    await sheet.locator("[data-testid='module-activity']").click();
     const sheetWidth = await owner.page.evaluate(() => document.documentElement.scrollWidth);
     check("5a. edit sheet has no horizontal scroll at 360px", sheetWidth <= 360, `${sheetWidth}px`);
-    await sheet.locator("button[type='submit']").click();
+    await owner.page.locator("[data-testid='edit-save']").click();
     await owner.page.waitForSelector("[data-sonner-toast][data-type='success']", { timeout: 10000 });
     const mods = sql(`SELECT enabled_modules FROM care_recipients WHERE id='${rec}'`)[0][0];
     check("2b. modules saved in canonical order",

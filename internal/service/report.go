@@ -150,15 +150,19 @@ func validatePhotoURLs(urls []string, base string) []RecipientError {
 	}
 	var valErrs []RecipientError
 	for _, u := range urls {
-		// Prefix alone is spoofable (base + ".evil.com"); the character
-		// after the prefix must end the host: '/' or end of string.
-		ok := strings.HasPrefix(u, base) && (len(u) == len(base) || u[len(base)] == '/')
-		if !ok {
+		if !ValidPhotoURL(u, base) {
 			valErrs = append(valErrs, RecipientError{Field: "photo_urls", Message: "invalid photo URL"})
 			break
 		}
 	}
 	return valErrs
+}
+
+// ValidPhotoURL reports whether u was issued by the uploader at base. Prefix
+// alone is spoofable (base + ".evil.com"); the character after the prefix
+// must end the host: '/' or end of string.
+func ValidPhotoURL(u, base string) bool {
+	return base != "" && strings.HasPrefix(u, base) && (len(u) == len(base) || u[len(base)] == '/')
 }
 
 // DaySummaryItem is one ticked chip on the day-end summary sheet: something that
