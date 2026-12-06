@@ -26,7 +26,7 @@ import {
   type ShiftRow as OpenShift,
 } from "@/lib/api-client";
 import { AppHeader } from "@/components/ui/AppHeader";
-import { EmptyState } from "./recipients-section";
+import { EmptyRecipients } from "@/components/ui/EmptyRecipients";
 import { QuickLog, type LastLogged } from "./today-client";
 import { OwnerToday, type OwnerTodayProps } from "./owner-today";
 import { NotificationBell } from "@/components/ui/NotificationBell";
@@ -578,7 +578,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
               {bell}
             </div>
           </section>
-          <main className="mx-auto max-w-5xl px-5 py-6 md:px-6">{loadFailed ? loadError : <EmptyState />}</main>
+          <main className="mx-auto max-w-5xl px-5 py-6 md:px-6">{loadFailed ? loadError : <EmptyRecipients locale={locale} canAdd={!isViewer} />}</main>
         </>
       ) : (
         renderCaregiverHome()

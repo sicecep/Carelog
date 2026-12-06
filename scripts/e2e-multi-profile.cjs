@@ -147,15 +147,18 @@ async function main() {
     await owner.page.goto(`${WEB}/id/recipients`, { waitUntil: "networkidle" });
     const idBody = await owner.page.innerText("body");
     check("M10. ID: limit notice rendered",
-      idBody.includes("Batas profil perawatan tercapai"),
+      idBody.includes("Batas paket Gratis tercapai"),
       idBody.slice(0, 120).replace(/\n/g, " | "));
     check("M11. ID: upgrade CTA rendered", idBody.includes("Lihat paket"));
-    check("M12. ID: usage count shown", /2 dari 2 profil terpakai/.test(idBody),
-      (idBody.match(/\d+ dari \d+ profil terpakai/) || []).join(""));
+    check("M12. ID: usage count shown", /2 dari 2 profil · paket Gratis/.test(idBody),
+      (idBody.match(/\d+ dari \d+ profil[^\n]*/) || []).join(""));
 
-    // Add control must be present but DISABLED (vanishing reads as a bug).
-    const disabledAdd = await owner.page.locator("button[disabled]", { hasText: /Tambah/i }).count();
-    check("M13. add control present and disabled at cap", disabledAdd === 1, `count=${disabledAdd}`);
+    // terawat.md §1 row 5: at the cap "Tambah" stays, turns secondary and
+    // points at the limit notice instead of the add flow.
+    const capAdd = owner.page.locator("[data-testid='recipient-add']");
+    check("M13. add control present and pointing at the notice at cap",
+      (await capAdd.count()) === 1 && (await capAdd.getAttribute("href")) === "#plan-limit",
+      String(await capAdd.getAttribute("href").catch(() => "")));
     const liveAddLink = await owner.page.locator('a[href*="onboarding"]').count();
     check("M14. no live add link at cap", liveAddLink === 0, `count=${liveAddLink}`);
 
@@ -163,10 +166,10 @@ async function main() {
     await owner.page.goto(`${WEB}/en/recipients`, { waitUntil: "networkidle" });
     const enBody = await owner.page.innerText("body");
     check("M15. EN: limit notice in English",
-      enBody.includes("Care profile limit reached") && enBody.includes("See plans"),
+      enBody.includes("Free plan limit reached") && enBody.includes("See plans"),
       enBody.slice(0, 120).replace(/\n/g, " | "));
     check("M16. no raw i18n keys leaked",
-      !/recipients\.planLimit|planCountLabel/.test(enBody),
+      !/terawat\.\w|recipients\.planLimit/.test(enBody),
       (enBody.match(/recipients\.\w+/g) || []).join(","));
 
     // ── Archiving frees a slot: the trigger counts ACTIVE only ───────────

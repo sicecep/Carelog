@@ -1,6 +1,6 @@
 "use client";
 
-// Client component; see the note in dashboard/recipients-section.tsx. All
+// Client component (sheets hold open/close state). All
 // data arrives as props from the server page.
 
 import { useCallback, useState } from "react";
