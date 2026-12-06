@@ -109,6 +109,11 @@ type Invitation struct {
 	InviteeUsername pgtype.Text        `json:"invitee_username"`
 }
 
+type InvitationRecipient struct {
+	InvitationID uuid.UUID `json:"invitation_id"`
+	RecipientID  uuid.UUID `json:"recipient_id"`
+}
+
 type Notification struct {
 	ID          uuid.UUID          `json:"id"`
 	WorkspaceID uuid.UUID          `json:"workspace_id"`

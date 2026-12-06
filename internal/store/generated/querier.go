@@ -17,6 +17,7 @@ type Querier interface {
 	// a second attempt matches zero rows and surfaces as no-rows to the caller.
 	// Scoped by workspace_id for tenant safety.
 	AcknowledgeIncident(ctx context.Context, arg AcknowledgeIncidentParams) (Incident, error)
+	AddInvitationRecipients(ctx context.Context, arg AddInvitationRecipientsParams) error
 	AddWorkspaceMember(ctx context.Context, arg AddWorkspaceMemberParams) error
 	// Guarded on status and expiry so an already-approved or stale request
 	// cannot be re-approved into a second valid token.
@@ -24,6 +25,9 @@ type Querier interface {
 	// Records who approved and when, so the decision is auditable after the fact.
 	// Clears any previous rejection_reason: approving supersedes a past rejection.
 	ApproveUser(ctx context.Context, arg ApproveUserParams) (User, error)
+	// On claim: assign the caregiver to the invite's recipients that are still
+	// active in the workspace (one archived since the invite is skipped).
+	AssignInvitationRecipients(ctx context.Context, arg AssignInvitationRecipientsParams) error
 	CareRecipientExistsInWorkspace(ctx context.Context, arg CareRecipientExistsInWorkspaceParams) (bool, error)
 	// SFT-001: caregiver starts a shift. No open-shift check here — the service
 	// layer enforces "one active shift per caregiver" before calling this.
@@ -51,6 +55,9 @@ type Querier interface {
 	// from the device that asked (device_hash must match).
 	ConsumePINReset(ctx context.Context, arg ConsumePINResetParams) (PinResetRequest, error)
 	CountActiveRecipientsByWorkspace(ctx context.Context, workspaceID uuid.UUID) (int64, error)
+	// How many of the given ids are active recipients of this workspace: the
+	// invite refuses ids from another tenant or archived profiles.
+	CountActiveRecipientsIn(ctx context.Context, arg CountActiveRecipientsInParams) (int64, error)
 	// NOT-002: the unread badge.
 	CountUnreadNotifications(ctx context.Context, arg CountUnreadNotificationsParams) (int64, error)
 	// Drives the pending badge count in the admin nav.
@@ -259,8 +266,9 @@ type Querier interface {
 	// Both the persistent standing note and the note for the requested date
 	// (usually today), scoped by workspace for tenant safety.
 	ListParentNotesForRecipient(ctx context.Context, arg ListParentNotesForRecipientParams) ([]ParentNote, error)
-	// Owner-facing list of outstanding invites for the workspace.
-	ListPendingInvitations(ctx context.Context, workspaceID uuid.UUID) ([]Invitation, error)
+	// Owner-facing list of outstanding invites for the workspace, with the
+	// recipients each one assigns on claim.
+	ListPendingInvitations(ctx context.Context, workspaceID uuid.UUID) ([]ListPendingInvitationsRow, error)
 	// Backs the owner's approval UI.
 	ListPendingPINResets(ctx context.Context, workspaceID uuid.UUID) ([]ListPendingPINResetsRow, error)
 	// NOT-001: caregiver 5 PM reminder queries.

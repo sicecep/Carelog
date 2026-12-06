@@ -137,6 +137,9 @@ func ClaimInvitationWithPIN(
 		}); err != nil {
 			return fmt.Errorf("add workspace member: %w", err)
 		}
+		if err := assignInvitedRecipients(ctx, qtx, claimed, user.ID); err != nil {
+			return err
+		}
 
 		if _, err := qtx.UpsertUserPIN(ctx, store.UpsertUserPINParams{
 			UserID:  user.ID,

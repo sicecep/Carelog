@@ -287,6 +287,13 @@ CREATE INDEX idx_invitations_invitee_email_pending ON invitations (LOWER(invitee
       AND consumed_at IS NULL
       AND revoked_at IS NULL;
 
+-- invitation_recipients (20261206100000): recipients an invite assigns on claim
+CREATE TABLE invitation_recipients (
+    invitation_id UUID NOT NULL REFERENCES invitations(id) ON DELETE CASCADE,
+    recipient_id  UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    PRIMARY KEY (invitation_id, recipient_id)
+);
+
 -- tasks (OWN-006 / TSK-001 / TSK-002)
 CREATE TABLE tasks (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),

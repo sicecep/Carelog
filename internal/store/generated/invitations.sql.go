@@ -12,6 +12,47 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addInvitationRecipients = `-- name: AddInvitationRecipients :exec
+INSERT INTO invitation_recipients (invitation_id, recipient_id)
+SELECT $1, unnest($2::uuid[])
+ON CONFLICT DO NOTHING
+`
+
+type AddInvitationRecipientsParams struct {
+	InvitationID uuid.UUID   `json:"invitation_id"`
+	RecipientIds []uuid.UUID `json:"recipient_ids"`
+}
+
+func (q *Queries) AddInvitationRecipients(ctx context.Context, arg AddInvitationRecipientsParams) error {
+	_, err := q.db.Exec(ctx, addInvitationRecipients, arg.InvitationID, arg.RecipientIds)
+	return err
+}
+
+const assignInvitationRecipients = `-- name: AssignInvitationRecipients :exec
+INSERT INTO caregiver_assignments (workspace_id, recipient_id, caregiver_id)
+SELECT r.workspace_id, r.id, $1
+FROM invitation_recipients ir
+JOIN care_recipients r ON r.id = ir.recipient_id
+WHERE ir.invitation_id = $2
+  AND r.workspace_id = $3
+  AND r.is_active
+ON CONFLICT (recipient_id, caregiver_id)
+DO UPDATE SET is_active = true, updated_at = now()
+`
+
+type AssignInvitationRecipientsParams struct {
+	CaregiverID  uuid.UUID `json:"caregiver_id"`
+	InvitationID uuid.UUID `json:"invitation_id"`
+	WorkspaceID  uuid.UUID `json:"workspace_id"`
+}
+
+// On claim: assign the caregiver to the invite's recipients that are still
+// active in the workspace (one archived since the invite is skipped).
+func (q *Queries) AssignInvitationRecipients(ctx context.Context, arg AssignInvitationRecipientsParams) error {
+	_, err := q.db.Exec(ctx, assignInvitationRecipients, arg.CaregiverID, arg.InvitationID, arg.WorkspaceID)
+	return err
+}
+
 const consumeInvitation = `-- name: ConsumeInvitation :one
 UPDATE invitations
 SET consumed_at = now(), consumed_by = $2
@@ -50,6 +91,27 @@ func (q *Queries) ConsumeInvitation(ctx context.Context, arg ConsumeInvitationPa
 		&i.InviteeUsername,
 	)
 	return i, err
+}
+
+const countActiveRecipientsIn = `-- name: CountActiveRecipientsIn :one
+SELECT count(*) FROM care_recipients
+WHERE workspace_id = $1
+  AND id = ANY($2::uuid[])
+  AND is_active
+`
+
+type CountActiveRecipientsInParams struct {
+	WorkspaceID  uuid.UUID   `json:"workspace_id"`
+	RecipientIds []uuid.UUID `json:"recipient_ids"`
+}
+
+// How many of the given ids are active recipients of this workspace: the
+// invite refuses ids from another tenant or archived profiles.
+func (q *Queries) CountActiveRecipientsIn(ctx context.Context, arg CountActiveRecipientsInParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveRecipientsIn, arg.WorkspaceID, arg.RecipientIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createInvitation = `-- name: CreateInvitation :one
@@ -159,24 +221,49 @@ func (q *Queries) GetInvitationByHash(ctx context.Context, tokenHash []byte) (Ge
 }
 
 const listPendingInvitations = `-- name: ListPendingInvitations :many
-SELECT id, workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at, consumed_at, consumed_by, revoked_at, created_at, invitee_username FROM invitations
-WHERE workspace_id = $1
-  AND consumed_at IS NULL
-  AND revoked_at IS NULL
-  AND expires_at > now()
-ORDER BY created_at DESC
+SELECT i.id, i.workspace_id, i.recipient_id, i.token_hash, i.invitee_name, i.invitee_email, i.role, i.invited_by, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.created_at, i.invitee_username,
+    COALESCE(
+        (SELECT array_agg(ir.recipient_id ORDER BY ir.recipient_id)
+         FROM invitation_recipients ir WHERE ir.invitation_id = i.id),
+        '{}'
+    )::uuid[] AS recipient_ids
+FROM invitations i
+WHERE i.workspace_id = $1
+  AND i.consumed_at IS NULL
+  AND i.revoked_at IS NULL
+  AND i.expires_at > now()
+ORDER BY i.created_at DESC
 `
 
-// Owner-facing list of outstanding invites for the workspace.
-func (q *Queries) ListPendingInvitations(ctx context.Context, workspaceID uuid.UUID) ([]Invitation, error) {
+type ListPendingInvitationsRow struct {
+	ID              uuid.UUID          `json:"id"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	RecipientID     pgtype.UUID        `json:"recipient_id"`
+	TokenHash       []byte             `json:"token_hash"`
+	InviteeName     string             `json:"invitee_name"`
+	InviteeEmail    pgtype.Text        `json:"invitee_email"`
+	Role            string             `json:"role"`
+	InvitedBy       uuid.UUID          `json:"invited_by"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	ConsumedAt      pgtype.Timestamptz `json:"consumed_at"`
+	ConsumedBy      pgtype.UUID        `json:"consumed_by"`
+	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	InviteeUsername pgtype.Text        `json:"invitee_username"`
+	RecipientIds    []uuid.UUID        `json:"recipient_ids"`
+}
+
+// Owner-facing list of outstanding invites for the workspace, with the
+// recipients each one assigns on claim.
+func (q *Queries) ListPendingInvitations(ctx context.Context, workspaceID uuid.UUID) ([]ListPendingInvitationsRow, error) {
 	rows, err := q.db.Query(ctx, listPendingInvitations, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Invitation{}
+	items := []ListPendingInvitationsRow{}
 	for rows.Next() {
-		var i Invitation
+		var i ListPendingInvitationsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,
@@ -192,6 +279,7 @@ func (q *Queries) ListPendingInvitations(ctx context.Context, workspaceID uuid.U
 			&i.RevokedAt,
 			&i.CreatedAt,
 			&i.InviteeUsername,
+			&i.RecipientIds,
 		); err != nil {
 			return nil, err
 		}

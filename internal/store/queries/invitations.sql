@@ -30,13 +30,20 @@ WHERE token_hash = $1
 RETURNING *;
 
 -- name: ListPendingInvitations :many
--- Owner-facing list of outstanding invites for the workspace.
-SELECT * FROM invitations
-WHERE workspace_id = $1
-  AND consumed_at IS NULL
-  AND revoked_at IS NULL
-  AND expires_at > now()
-ORDER BY created_at DESC;
+-- Owner-facing list of outstanding invites for the workspace, with the
+-- recipients each one assigns on claim.
+SELECT i.*,
+    COALESCE(
+        (SELECT array_agg(ir.recipient_id ORDER BY ir.recipient_id)
+         FROM invitation_recipients ir WHERE ir.invitation_id = i.id),
+        '{}'
+    )::uuid[] AS recipient_ids
+FROM invitations i
+WHERE i.workspace_id = $1
+  AND i.consumed_at IS NULL
+  AND i.revoked_at IS NULL
+  AND i.expires_at > now()
+ORDER BY i.created_at DESC;
 
 -- name: RevokeInvitation :one
 -- WRK-004.2: owner cancels an outstanding invite. Workspace-scoped so an owner
@@ -45,3 +52,29 @@ UPDATE invitations
 SET revoked_at = now()
 WHERE id = $1 AND workspace_id = $2 AND consumed_at IS NULL AND revoked_at IS NULL
 RETURNING *;
+
+-- name: CountActiveRecipientsIn :one
+-- How many of the given ids are active recipients of this workspace: the
+-- invite refuses ids from another tenant or archived profiles.
+SELECT count(*) FROM care_recipients
+WHERE workspace_id = sqlc.arg(workspace_id)
+  AND id = ANY(sqlc.arg(recipient_ids)::uuid[])
+  AND is_active;
+
+-- name: AddInvitationRecipients :exec
+INSERT INTO invitation_recipients (invitation_id, recipient_id)
+SELECT sqlc.arg(invitation_id), unnest(sqlc.arg(recipient_ids)::uuid[])
+ON CONFLICT DO NOTHING;
+
+-- name: AssignInvitationRecipients :exec
+-- On claim: assign the caregiver to the invite's recipients that are still
+-- active in the workspace (one archived since the invite is skipped).
+INSERT INTO caregiver_assignments (workspace_id, recipient_id, caregiver_id)
+SELECT r.workspace_id, r.id, sqlc.arg(caregiver_id)
+FROM invitation_recipients ir
+JOIN care_recipients r ON r.id = ir.recipient_id
+WHERE ir.invitation_id = sqlc.arg(invitation_id)
+  AND r.workspace_id = sqlc.arg(workspace_id)
+  AND r.is_active
+ON CONFLICT (recipient_id, caregiver_id)
+DO UPDATE SET is_active = true, updated_at = now();

@@ -46,13 +46,15 @@ func RegisterPublicInvitationRoutes(r chi.Router, h *InvitationHandlers, authMW 
 }
 
 type CreateInvitationRequest struct {
-	InviteeName string  `json:"invitee_name"`
+	InviteeName string `json:"invitee_name"`
 	// Optional. When supplied, the invitee is exempted from the signup
 	// approval gate on their magic-link click — the invitation is the approval.
-	InviteeEmail string  `json:"invitee_email,omitempty"`
-	Role        string  `json:"role,omitempty"`
-	RecipientID *string `json:"recipient_id,omitempty"`
-	Phone       *string `json:"phone,omitempty"` // optional, for the wa.me deep link
+	InviteeEmail string `json:"invitee_email,omitempty"`
+	Role         string `json:"role,omitempty"`
+	// Deprecated single recipient; RecipientIDs wins when both are sent.
+	RecipientID  *string  `json:"recipient_id,omitempty"`
+	RecipientIDs []string `json:"recipient_ids,omitempty"`
+	Phone        *string  `json:"phone,omitempty"` // optional, for the wa.me deep link
 	// Username is the caregiver's login name (spec §5.2). At least one of
 	// phone and username is required.
 	Username string `json:"username,omitempty"`
@@ -73,13 +75,13 @@ type CreateInvitationResponse struct {
 type InvitationListItem struct {
 	ID          uuid.UUID `json:"id"`
 	InviteeName string    `json:"invitee_name"`
-	// RecipientID is set when the invite assigns a recipient on claim; the
-	// Tim "Kirim ulang" carries it over to the new invite.
-	RecipientID *uuid.UUID `json:"recipient_id,omitempty"`
-	Username    string     `json:"username,omitempty"`
-	Role        string     `json:"role"`
-	ExpiresAt   string     `json:"expires_at"`
-	CreatedAt   string     `json:"created_at"`
+	// RecipientIDs are assigned to the caregiver on claim; the Tim
+	// "Kirim ulang" carries them over to the new invite.
+	RecipientIDs []uuid.UUID `json:"recipient_ids"`
+	Username     string      `json:"username,omitempty"`
+	Role         string      `json:"role"`
+	ExpiresAt    string      `json:"expires_at"`
+	CreatedAt    string      `json:"created_at"`
 }
 
 type InvitationPreviewResponse struct {
@@ -126,17 +128,21 @@ func (h *InvitationHandlers) handleCreateInvitation(w http.ResponseWriter, r *ht
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: "invalid JSON"}}}
 	}
 
-	var recipientID *uuid.UUID
-	if req.RecipientID != nil && *req.RecipientID != "" {
-		parsed, err := uuid.Parse(*req.RecipientID)
+	rawIDs := req.RecipientIDs
+	if len(rawIDs) == 0 && req.RecipientID != nil && *req.RecipientID != "" {
+		rawIDs = []string{*req.RecipientID}
+	}
+	recipientIDs := make([]uuid.UUID, 0, len(rawIDs))
+	for _, raw := range rawIDs {
+		parsed, err := uuid.Parse(raw)
 		if err != nil {
-			return service.ErrValidation{Errors: []service.RecipientError{{Field: "recipient_id", Message: "invalid UUID"}}}
+			return service.ErrValidation{Errors: []service.RecipientError{{Field: "recipient_ids", Message: "invalid UUID"}}}
 		}
-		recipientID = &parsed
+		recipientIDs = append(recipientIDs, parsed)
 	}
 
 	res, err := service.CreateInvitation(
-		r.Context(), h.Queries, workspaceID, userID, role, req.InviteeName, req.InviteeEmail, req.Role, recipientID,
+		r.Context(), h.Queries, workspaceID, userID, role, req.InviteeName, req.InviteeEmail, req.Role, recipientIDs,
 		req.Username, req.Phone != nil && strings.TrimSpace(*req.Phone) != "",
 	)
 	if err != nil {
@@ -175,19 +181,14 @@ func (h *InvitationHandlers) handleListInvitations(w http.ResponseWriter, r *htt
 
 	resp := make([]InvitationListItem, len(rows))
 	for i, row := range rows {
-		var recipientID *uuid.UUID
-		if row.RecipientID.Valid {
-			id := uuid.UUID(row.RecipientID.Bytes)
-			recipientID = &id
-		}
 		resp[i] = InvitationListItem{
-			ID:          row.ID,
-			InviteeName: row.InviteeName,
-			RecipientID: recipientID,
-			Username:    row.InviteeUsername.String,
-			Role:        row.Role,
-			ExpiresAt:   row.ExpiresAt.Time.Format(time.RFC3339),
-			CreatedAt:   row.CreatedAt.Time.Format(time.RFC3339),
+			ID:           row.ID,
+			InviteeName:  row.InviteeName,
+			RecipientIDs: row.RecipientIds,
+			Username:     row.InviteeUsername.String,
+			Role:         row.Role,
+			ExpiresAt:    row.ExpiresAt.Time.Format(time.RFC3339),
+			CreatedAt:    row.CreatedAt.Time.Format(time.RFC3339),
 		}
 	}
 
