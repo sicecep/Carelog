@@ -94,7 +94,7 @@ func CreateInvitation(
 	inviteeName string,
 	inviteeEmail string,
 	role string,
-	recipientID *uuid.UUID,
+	recipientIDs []uuid.UUID,
 	inviteeUsername string,
 	hasPhone bool,
 ) (CreateInvitationResult, error) {
@@ -140,6 +140,21 @@ func CreateInvitation(
 		}}}
 	}
 
+	recipientIDs = uniqueIDs(recipientIDs)
+	if len(recipientIDs) > 0 {
+		n, err := q.CountActiveRecipientsIn(ctx, store.CountActiveRecipientsInParams{
+			WorkspaceID: workspaceID, RecipientIds: recipientIDs,
+		})
+		if err != nil {
+			return CreateInvitationResult{}, fmt.Errorf("check invite recipients: %w", err)
+		}
+		if int(n) != len(recipientIDs) {
+			return CreateInvitationResult{}, ErrValidation{Errors: []RecipientError{{
+				Field: "recipient_ids", Message: "must be active recipients of this workspace",
+			}}}
+		}
+	}
+
 	raw := make([]byte, InviteTokenBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return CreateInvitationResult{}, fmt.Errorf("random invite token: %w", err)
@@ -147,24 +162,25 @@ func CreateInvitation(
 	sum := sha256.Sum256(raw)
 	expiresAt := time.Now().Add(InviteTTL)
 
-	var recip pgtype.UUID
-	if recipientID != nil {
-		recip = pgtype.UUID{Bytes: *recipientID, Valid: true}
-	}
-
 	inv, err := q.CreateInvitation(ctx, store.CreateInvitationParams{
-		WorkspaceID:  workspaceID,
-		RecipientID:  recip,
-		TokenHash:    sum[:],
-		InviteeName:  inviteeName,
-		InviteeEmail: pgtype.Text{String: strings.ToLower(strings.TrimSpace(inviteeEmail)), Valid: strings.TrimSpace(inviteeEmail) != ""},
-		Role:         role,
-		InvitedBy:    inviterID,
-		ExpiresAt:    pgtype.Timestamptz{Time: expiresAt, Valid: true},
+		WorkspaceID:     workspaceID,
+		TokenHash:       sum[:],
+		InviteeName:     inviteeName,
+		InviteeEmail:    pgtype.Text{String: strings.ToLower(strings.TrimSpace(inviteeEmail)), Valid: strings.TrimSpace(inviteeEmail) != ""},
+		Role:            role,
+		InvitedBy:       inviterID,
+		ExpiresAt:       pgtype.Timestamptz{Time: expiresAt, Valid: true},
 		InviteeUsername: username,
 	})
 	if err != nil {
 		return CreateInvitationResult{}, fmt.Errorf("create invitation: %w", err)
+	}
+	if len(recipientIDs) > 0 {
+		if err := q.AddInvitationRecipients(ctx, store.AddInvitationRecipientsParams{
+			InvitationID: inv.ID, RecipientIds: recipientIDs,
+		}); err != nil {
+			return CreateInvitationResult{}, fmt.Errorf("add invitation recipients: %w", err)
+		}
 	}
 
 	return CreateInvitationResult{
@@ -283,6 +299,9 @@ func ClaimInvitation(
 		}); err != nil {
 			return fmt.Errorf("add workspace member: %w", err)
 		}
+		if err := assignInvitedRecipients(ctx, qtx, claimed, userID); err != nil {
+			return err
+		}
 
 		return tx.Commit(ctx)
 	}()
@@ -291,6 +310,35 @@ func ClaimInvitation(
 	}
 
 	return claimed, nil
+}
+
+// assignInvitedRecipients assigns a claiming caregiver to the recipients the
+// invite names (invite-and-edit.md §1 step 2), in the claim transaction.
+func assignInvitedRecipients(ctx context.Context, qtx *store.Queries, inv store.Invitation, userID uuid.UUID) error {
+	if domain.Role(inv.Role) != domain.RoleCaregiver {
+		return nil
+	}
+	if err := qtx.AssignInvitationRecipients(ctx, store.AssignInvitationRecipientsParams{
+		CaregiverID:  userID,
+		InvitationID: inv.ID,
+		WorkspaceID:  inv.WorkspaceID,
+	}); err != nil {
+		return fmt.Errorf("assign invited recipients: %w", err)
+	}
+	return nil
+}
+
+// uniqueIDs drops duplicates, keeping the first occurrence's order.
+func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]bool, len(ids))
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // ─── Revoke ──────────────────────────────────────────────────────────────────

@@ -200,3 +200,55 @@ func TestSetMemberUsername(t *testing.T) {
 	_, err = set(ownerID, "owner", otherID, newName)
 	require.ErrorIs(t, err, service.ErrUsernameTaken{})
 }
+
+// Invite flow v2: the recipients picked on the invite are assigned on claim;
+// ids from another workspace or archived profiles are refused.
+func TestInvitationRecipients_AssignedOnClaim(t *testing.T) {
+	_, pool, done := pinTestDeps(t)
+	defer done()
+	q := store.New(pool)
+	ws, ownerID, cleanup := makeOwnerWorkspace(t, pool)
+	defer cleanup()
+	otherWS, _, cleanupOther := makeOwnerWorkspace(t, pool)
+	defer cleanupOther()
+	ctx := context.Background()
+	// Three recipients in one workspace: past the free plan's profile limit.
+	_, err := pool.Exec(ctx, `UPDATE workspaces SET plan='pro' WHERE id=$1`, ws)
+	require.NoError(t, err)
+
+	recipient := func(workspace uuid.UUID, active bool) uuid.UUID {
+		var id uuid.UUID
+		require.NoError(t, pool.QueryRow(ctx,
+			`INSERT INTO care_recipients (workspace_id, full_name, care_type, created_by, is_active)
+			 VALUES ($1, 'Budi', 'child', $2, $3) RETURNING id`, workspace, ownerID, active).Scan(&id))
+		return id
+	}
+	budi, siti := recipient(ws, true), recipient(ws, true)
+	archived, foreign := recipient(ws, false), recipient(otherWS, true)
+
+	create := func(ids ...uuid.UUID) (service.CreateInvitationResult, error) {
+		return service.CreateInvitation(ctx, q, ws, ownerID, "owner",
+			"Bu Sari", "", "caregiver", ids, uniqueUsername("sari"), false)
+	}
+	var verr service.ErrValidation
+	_, err = create(budi, archived)
+	require.ErrorAs(t, err, &verr, "archived recipient refused")
+	_, err = create(foreign)
+	require.ErrorAs(t, err, &verr, "other workspace refused")
+
+	inv, err := create(budi, siti, budi)
+	require.NoError(t, err)
+	pending, err := q.ListPendingInvitations(ctx, ws)
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	require.ElementsMatch(t, []uuid.UUID{budi, siti}, pending[0].RecipientIds)
+
+	res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, "", "284917", "Phone", "id")
+	require.NoError(t, err)
+	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, res.UserID) }()
+	assigned, err := q.ListActiveRecipientIDsForCaregiver(ctx, store.ListActiveRecipientIDsForCaregiverParams{
+		WorkspaceID: ws, CaregiverID: res.UserID,
+	})
+	require.NoError(t, err)
+	require.ElementsMatch(t, []uuid.UUID{budi, siti}, assigned)
+}

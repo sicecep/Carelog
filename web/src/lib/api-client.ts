@@ -224,6 +224,8 @@ export interface Recipient {
   date_of_birth?: string; // YYYY-MM-DD
   weight_kg?: number;
   height_cm?: number;
+  /** Profile photo on the media host; absent when not set. */
+  photo_url?: string;
   is_active: boolean;
   created_at: string;
   /** Last change; for an archived profile, when it was archived. */
@@ -523,7 +525,8 @@ export const incidentApi = {
 export interface Invitation {
   id: string;
   workspace_id: string;
-  recipient_id?: string;
+  /** Recipients the caregiver is assigned to on claim (list endpoint). */
+  recipient_ids?: string[];
   invitee_name: string;
   // Login name the owner picked for the caregiver, if any.
   username?: string;
@@ -531,6 +534,8 @@ export interface Invitation {
   expires_at: string;
   created_at: string;
   whatsapp_url?: string;
+  /** The plain invite link, returned once by create ("Salin tautan"). */
+  claim_url?: string;
 }
 
 // GET /api/v1/invites/{token} returns a PREVIEW, not the full Invitation row:
@@ -555,7 +560,8 @@ export const invitationApi = {
     body: {
       invitee_name: string;
       role: string;
-      recipient_id?: string;
+      // Assigned to the caregiver when the invite is claimed.
+      recipient_ids?: string[];
       phone?: string;
       // At least one of phone and username is required.
       username?: string;

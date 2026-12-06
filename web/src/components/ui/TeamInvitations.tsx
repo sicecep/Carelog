@@ -23,7 +23,7 @@ export interface TeamInvitationData {
   name: string;
   role: Invitation["role"];
   username?: string;
-  recipientId?: string;
+  recipientIds: string[];
   /** "9 Des", in the workspace zone. */
   expiresOn: string;
 }
@@ -214,7 +214,7 @@ function ResendSheet({
       const res = await invitationApi.create(workspaceId, {
         invitee_name: invite.name,
         role: invite.role,
-        recipient_id: invite.recipientId,
+        recipient_ids: invite.recipientIds,
         phone: phone.trim() || undefined,
         username: invite.username,
       });

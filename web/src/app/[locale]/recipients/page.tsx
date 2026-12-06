@@ -22,7 +22,7 @@ import { AppHeader } from "@/components/ui/AppHeader";
 import { EmptyRecipients } from "@/components/ui/EmptyRecipients";
 import { dayInTimezone, shiftDay } from "@/lib/day";
 import { DEFAULT_TIMEZONE, formatClock } from "@/lib/format-time";
-import { ageFrom } from "@/lib/recipient-details";
+import { recipientSubtitle } from "@/lib/recipient-details";
 import { firstName, joinNames } from "@/lib/today";
 import { RetryButton } from "./[id]/retry-button";
 import { RecipientList, type ArchivedCardData, type RecipientCardData } from "./recipient-list";
@@ -122,15 +122,13 @@ export default async function RecipientsPage({ params }: RecipientsPageProps) {
   const atLimit = isOwner && maxRecipients !== null && active.length >= maxRecipients;
   const today = dayInTimezone(new Date(), timezone);
   const nameOf = (r: Recipient) => r.display_name?.trim() || r.full_name;
-  const subtitleOf = (r: Recipient) => {
-    const age = ageFrom(r.date_of_birth, today);
-    return [
-      isCareType(r.care_type) ? tRecipients(`careTypes.${r.care_type}`) : null,
-      age ? tDetails(age.unit === "months" ? "ageMonths" : "ageYears", { count: age.count }) : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  };
+  const subtitleOf = (r: Recipient) =>
+    recipientSubtitle(
+      r,
+      today,
+      (c) => (isCareType(c) ? tRecipients(`careTypes.${c}`) : null),
+      (age) => tDetails(age.unit === "months" ? "ageMonths" : "ageYears", { count: age.count })
+    );
 
   // Today's status per card (terawat.md §1 row 2): one timeline and one
   // assignment call per active recipient, in parallel; open incidents from

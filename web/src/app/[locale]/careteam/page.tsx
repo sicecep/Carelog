@@ -1,9 +1,8 @@
 import Image from "next/image";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { CircleAlert, UserRoundPlus } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import {
   APIError,
   assignmentApi,
@@ -17,13 +16,16 @@ import {
   type Member,
   type MeResponse,
   type PendingPINReset,
+  type Recipient,
 } from "@/lib/api-client";
-import { PLAN_LIMITS, type Plan } from "@/lib/constants.generated";
+import { CARE_TYPES, PLAN_LIMITS, type CareType, type Plan } from "@/lib/constants.generated";
+import { dayInTimezone } from "@/lib/day";
+import { recipientSubtitle } from "@/lib/recipient-details";
 import { contributorTones, toneFor } from "@/lib/contributors";
 import { DEFAULT_TIMEZONE } from "@/lib/format-time";
 import { firstName } from "@/lib/today";
 import { AppHeader } from "@/components/ui/AppHeader";
-import { InviteCaregiver } from "@/components/ui/InviteCaregiver";
+import { InviteCaregiver, type InviteRecipientOption } from "@/components/ui/InviteCaregiver";
 import { PinResetApprovals } from "@/components/ui/PinResetApprovals";
 import { TeamMembers, type TeamMemberData } from "@/components/ui/TeamMembers";
 import { TeamInvitations, type TeamInvitationData } from "@/components/ui/TeamInvitations";
@@ -35,6 +37,7 @@ interface CareTeamPageProps {
 
 // The empty-team illustration (640×640) at its card size on a 360px phone.
 const ILLUSTRATION_PX = 160;
+const isCareType = (v: string): v is CareType => (CARE_TYPES as readonly string[]).includes(v);
 // Owner first, then caregivers, then Keluarga; joined order within a role.
 const ROLE_ORDER: Record<Member["role"], number> = { owner: 0, caregiver: 1, viewer: 2 };
 
@@ -47,6 +50,8 @@ export default async function CareTeamPage({ params }: CareTeamPageProps) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "tim" });
   const tPlans = await getTranslations({ locale, namespace: "settings.plans" });
+  const tRecipients = await getTranslations({ locale, namespace: "recipients" });
+  const tDetails = await getTranslations({ locale, namespace: "recipientDetails" });
 
   const forwarded = { Cookie: (await cookies()).toString() };
 
@@ -73,6 +78,7 @@ export default async function CareTeamPage({ params }: CareTeamPageProps) {
   let timezone = DEFAULT_TIMEZONE;
   let plan: Plan = "free";
   let loadFailed = !workspace;
+  let activeRecipients: Recipient[] = [];
   // user id → first names of the recipients they are assigned to.
   const caresFor = new Map<string, string[]>();
 
@@ -107,6 +113,7 @@ export default async function CareTeamPage({ params }: CareTeamPageProps) {
     // invert the per-recipient lists, in parallel. A non-owner sees only the
     // recipients they can open, so their view of others is the shared ones.
     const recipients = (recipientsRes?.data ?? []).filter((r) => r.is_active);
+    activeRecipients = recipients;
     const assigned = await Promise.all(
       recipients.map((r) =>
         assignmentApi
@@ -120,6 +127,20 @@ export default async function CareTeamPage({ params }: CareTeamPageProps) {
       for (const a of assigned[i]) caresFor.set(a.user_id, [...(caresFor.get(a.user_id) ?? []), name]);
     });
   }
+
+  // Step 2 of the invite sheet: the active recipients as cards.
+  const today = dayInTimezone(new Date(), timezone);
+  const inviteOptions: InviteRecipientOption[] = activeRecipients.map((r) => ({
+    id: r.id,
+    name: r.display_name?.trim() || r.full_name,
+    subtitle: recipientSubtitle(
+      r,
+      today,
+      (c) => (isCareType(c) ? tRecipients(`careTypes.${c}`) : null),
+      (age) => tDetails(age.unit === "months" ? "ageMonths" : "ageYears", { count: age.count })
+    ),
+    photoUrl: r.photo_url || undefined,
+  }));
 
   const tones = contributorTones(members);
   // "5 Nov": day and month in the workspace zone, as on Terawat.
@@ -148,13 +169,13 @@ export default async function CareTeamPage({ params }: CareTeamPageProps) {
     name: i.invitee_name,
     role: i.role,
     username: i.username,
-    recipientId: i.recipient_id,
+    recipientIds: i.recipient_ids ?? [],
     expiresOn: joinedFmt(i.expires_at),
   }));
 
   const caregivers = rows.filter((m) => m.role === "caregiver").length;
   const maxCaregivers = PLAN_LIMITS[plan].maxCaregivers;
-  const atLimit = isOwner && maxCaregivers !== null && caregivers >= maxCaregivers;
+  const remaining = maxCaregivers === null ? null : Math.max(0, maxCaregivers - caregivers);
   const planName = tPlans(plan);
   const subtitle = !isOwner
     ? t("subtitleMember")
@@ -178,39 +199,19 @@ export default async function CareTeamPage({ params }: CareTeamPageProps) {
               </p>
             )}
           </div>
-          {isOwner && !loadFailed && workspace &&
-            (atLimit ? (
-              // Stays tappable at the plan limit: it points at the notice.
-              <Link href="#plan-limit" aria-label={t("planLimitAria")} data-testid="team-invite" className="flex min-h-14 shrink-0 items-center">
-                <span className="btn-base btn-secondary min-h-12! gap-1.5 px-4 text-base">
-                  <UserRoundPlus size={20} aria-hidden="true" />
-                  {t("invite")}
-                </span>
-              </Link>
-            ) : (
-              <InviteCaregiver workspaceId={workspace.id} trigger="pill" triggerLabel={t("invite")} />
-            ))}
+          {isOwner && !loadFailed && workspace && (
+            // At the plan limit the sheet opens on "Tim sudah penuh".
+            <InviteCaregiver
+              workspaceId={workspace.id}
+              recipients={inviteOptions}
+              remaining={remaining}
+              maxCaregivers={maxCaregivers}
+              planName={planName}
+              trigger="pill"
+              triggerLabel={t("invite")}
+            />
+          )}
         </div>
-
-        {atLimit && !loadFailed && (
-          <section
-            id="plan-limit"
-            aria-labelledby="plan-limit-heading"
-            data-testid="team-plan-limit"
-            className="mb-4 rounded-lg bg-[var(--color-lavender-soft)] px-4 py-3 text-base text-[var(--color-lavender-ink)]"
-          >
-            <h2 id="plan-limit-heading" className="font-semibold">
-              {t("limitTitle", { plan: planName })}
-            </h2>
-            <p>{t("limitBody")}</p>
-            <Link
-              href={`/${locale}/settings`}
-              className="btn-base btn-secondary touch-target mt-3 w-full bg-[var(--color-surface)] text-base"
-            >
-              {t("seePlans")}
-            </Link>
-          </section>
-        )}
 
         {loadFailed || !workspace ? (
           <div role="alert" className="card space-y-4" data-testid="team-error">
@@ -254,11 +255,17 @@ export default async function CareTeamPage({ params }: CareTeamPageProps) {
                 />
                 <h2 className="text-xl font-semibold text-[var(--color-text)]">{t("emptyTitle")}</h2>
                 <p className="mt-2 mb-6 max-w-sm text-base text-[var(--color-text-muted)]">{t("emptyBody")}</p>
-                {!atLimit && (
-                  <div className="w-full">
-                    <InviteCaregiver workspaceId={workspace.id} trigger="block" triggerLabel={t("emptyCta")} />
-                  </div>
-                )}
+                <div className="w-full">
+                  <InviteCaregiver
+                    workspaceId={workspace.id}
+                    recipients={inviteOptions}
+                    remaining={remaining}
+                    maxCaregivers={maxCaregivers}
+                    planName={planName}
+                    trigger="block"
+                    triggerLabel={t("emptyCta")}
+                  />
+                </div>
               </div>
             )}
 

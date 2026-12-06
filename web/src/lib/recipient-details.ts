@@ -133,3 +133,17 @@ export function ageFrom(dateOfBirth: string | undefined, today: string): { unit:
     ? { unit: "months", count: months }
     : { unit: "years", count: Math.floor(months / 12) };
 }
+
+/**
+ * "Anak · 3 tahun": a recipient's care type and age for cards (Terawat, the
+ * invite sheet). The labels come from the caller's translations.
+ */
+export function recipientSubtitle(
+  recipient: { care_type: string; date_of_birth?: string },
+  today: string,
+  careTypeLabel: (careType: string) => string | null,
+  ageLabel: (age: { unit: "months" | "years"; count: number }) => string
+): string {
+  const age = ageFrom(recipient.date_of_birth, today);
+  return [careTypeLabel(recipient.care_type), age ? ageLabel(age) : null].filter(Boolean).join(" · ");
+}
