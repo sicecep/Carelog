@@ -162,6 +162,7 @@ export default async function RecipientsPage({ params }: RecipientsPageProps) {
         return {
           id: r.id,
           name: nameOf(r),
+          photoUrl: r.photo_url,
           subtitle: subtitleOf(r),
           carers: carers.length > 0 ? t("withCarers", { names: joinNames(carers, "&") }) : t("noCarers"),
           status:
@@ -183,6 +184,7 @@ export default async function RecipientsPage({ params }: RecipientsPageProps) {
   const archivedCards: ArchivedCardData[] = archived.map((r) => ({
     id: r.id,
     name: nameOf(r),
+    photoUrl: r.photo_url,
     subtitle: subtitleOf(r),
     archivedOn: archivedFmt.format(new Date(r.updated_at || r.created_at)),
   }));

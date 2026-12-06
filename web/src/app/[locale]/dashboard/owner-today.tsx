@@ -10,6 +10,7 @@ import { ageFrom } from "@/lib/recipient-details";
 import { firstName, joinNames } from "@/lib/today";
 import { formatVitalMeasurement } from "@/lib/vitals";
 import type { LogCategory, Module } from "@/lib/constants.generated";
+import { RecipientAvatar } from "@/components/ui/RecipientAvatar";
 import { RecipientPicker, type PickerRow } from "./recipient-picker";
 
 // The spec's 2×2 summary grid: the first four active modules.
@@ -77,6 +78,7 @@ export async function OwnerToday(props: OwnerTodayProps) {
     return {
       id: r.id,
       name: nameOf(r),
+      photoUrl: r.photo_url,
       href: `/${locale}/dashboard?r=${r.id}`,
       status:
         s.openIncidents > 0
@@ -218,12 +220,12 @@ export async function OwnerToday(props: OwnerTodayProps) {
             data-testid="owner-recipient-card"
             className="flex items-center gap-4 rounded-xl bg-[var(--color-highlight-soft)] p-4 md:col-start-1"
           >
-            <span
-              aria-hidden="true"
-              className="flex h-18 w-18 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[var(--color-surface)] to-[var(--color-highlight)] font-heading text-2xl font-bold text-[var(--color-highlight-ink)]"
-            >
-              {name.trim().charAt(0).toUpperCase()}
-            </span>
+            <RecipientAvatar
+              name={name}
+              photoUrl={selected.photo_url}
+              className="h-18 w-18 rounded-full"
+              initialClassName="bg-linear-to-br from-[var(--color-surface)] to-[var(--color-highlight)] font-heading text-2xl font-bold text-[var(--color-highlight-ink)]"
+            />
             <span className="min-w-0 flex-1">
               <span className="block font-heading text-[22px] leading-[1.3] font-bold wrap-anywhere text-[var(--color-text)]">{name}</span>
               {cardLine && <span className="block text-base wrap-anywhere text-[var(--color-text-muted)]">{cardLine}</span>}
