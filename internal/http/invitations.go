@@ -73,10 +73,13 @@ type CreateInvitationResponse struct {
 type InvitationListItem struct {
 	ID          uuid.UUID `json:"id"`
 	InviteeName string    `json:"invitee_name"`
-	Username    string    `json:"username,omitempty"`
-	Role        string    `json:"role"`
-	ExpiresAt   string    `json:"expires_at"`
-	CreatedAt   string    `json:"created_at"`
+	// RecipientID is set when the invite assigns a recipient on claim; the
+	// Tim "Kirim ulang" carries it over to the new invite.
+	RecipientID *uuid.UUID `json:"recipient_id,omitempty"`
+	Username    string     `json:"username,omitempty"`
+	Role        string     `json:"role"`
+	ExpiresAt   string     `json:"expires_at"`
+	CreatedAt   string     `json:"created_at"`
 }
 
 type InvitationPreviewResponse struct {
@@ -172,9 +175,15 @@ func (h *InvitationHandlers) handleListInvitations(w http.ResponseWriter, r *htt
 
 	resp := make([]InvitationListItem, len(rows))
 	for i, row := range rows {
+		var recipientID *uuid.UUID
+		if row.RecipientID.Valid {
+			id := uuid.UUID(row.RecipientID.Bytes)
+			recipientID = &id
+		}
 		resp[i] = InvitationListItem{
 			ID:          row.ID,
 			InviteeName: row.InviteeName,
+			RecipientID: recipientID,
 			Username:    row.InviteeUsername.String,
 			Role:        row.Role,
 			ExpiresAt:   row.ExpiresAt.Time.Format(time.RFC3339),

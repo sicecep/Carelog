@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { Loader2 } from "lucide-react";
 import { pinResetApi, type PendingPINReset } from "@/lib/api-client";
+import { formatClock } from "@/lib/format-time";
 
 /**
  * Owner-facing approval list for caregiver PIN resets (AUTH-005).
@@ -21,12 +23,17 @@ export function PinResetApprovals({
   workspaceId,
   initialItems,
   initialError = false,
+  timezone,
 }: {
   workspaceId: string;
   initialItems: PendingPINReset[];
   initialError?: boolean;
+  /** Workspace IANA zone for "Diminta {time}". */
+  timezone: string;
 }) {
   const t = useTranslations("pinResets");
+  const tTim = useTranslations("tim");
+  const locale = useLocale();
   const [items, setItems] = useState<PendingPINReset[]>(initialItems);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [granted, setGranted] = useState<{ id: string; token: string } | null>(null);
@@ -72,22 +79,21 @@ export function PinResetApprovals({
     }
   }
 
-  // Nothing pending is the normal state — say so plainly rather than
-  // rendering an empty box the owner has to interpret.
-  if (items.length === 0 && !granted && !error) {
-    return (
-      <p data-testid="pin-resets-empty" className="text-base text-[var(--color-text-muted)]">
-        {t("empty")}
-      </p>
-    );
-  }
+  // The page shows this section only while something is pending; after the
+  // last decision it simply empties (the token panel, if any, stays).
+  if (items.length === 0 && !granted && !error) return null;
 
   return (
-    <div className="space-y-4" data-testid="pin-resets">
+    <section aria-labelledby="pin-resets-heading" className="mb-6 space-y-3" data-testid="pin-resets">
+      {items.length > 0 && (
+        <h2 id="pin-resets-heading" className="font-heading text-lg font-semibold text-[var(--color-text)]">
+          {tTim("pinHeading", { count: items.length })}
+        </h2>
+      )}
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-[var(--color-error)] bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
+          className="rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
         >
           {error}
         </p>
@@ -97,14 +103,14 @@ export function PinResetApprovals({
         <div
           role="status"
           data-testid="pin-reset-token"
-          className="rounded-md border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-4"
+          className="rounded-lg bg-[var(--color-success-soft)] px-4 py-4 text-[var(--color-success-ink)]"
         >
-          <p className="text-base font-medium text-[var(--color-success-ink)]">{t("approvedTitle")}</p>
-          <p className="mt-1 text-sm text-[var(--color-success-ink)]">{t("approvedBody")}</p>
-          <p className="mt-3 select-all break-all rounded bg-[var(--color-surface)] px-3 py-2 font-mono text-sm text-[var(--color-text)]">
+          <p className="text-base font-semibold">{t("approvedTitle")}</p>
+          <p className="mt-1 text-base">{t("approvedBody")}</p>
+          <p className="mt-3 select-all break-all rounded-md bg-[var(--color-surface)] px-3 py-2 font-mono text-base text-[var(--color-text)]">
             {granted.token}
           </p>
-          <p className="mt-2 text-sm text-[var(--color-success-ink)]">{t("approvedExpiry")}</p>
+          <p className="mt-2 text-base">{t("approvedExpiry")}</p>
         </div>
       )}
 
@@ -112,38 +118,37 @@ export function PinResetApprovals({
         <div
           key={item.id}
           data-testid="pin-reset-request"
-          className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+          className="rounded-lg bg-[var(--color-warning-soft)] px-4 py-3 text-[var(--color-warning-ink)]"
         >
-          <p className="text-base font-medium text-[var(--color-text)]">{item.name}</p>
-          <p className="text-sm text-[var(--color-text-muted)]">{item.phone}</p>
-          {item.device_label && (
-            // The device string is what makes this decision reviewable: an
-            // unexpected device is the owner's cue to deny.
-            <p className="mt-1 break-words text-sm text-[var(--color-text-muted)]">
-              {t("device", { device: item.device_label })}
-            </p>
-          )}
-
-          <div className="mt-4 flex gap-3">
+          <p className="text-base font-semibold wrap-anywhere">{tTim("pinForgot", { name: item.name })}</p>
+          <p className="text-base wrap-anywhere">
+            {tTim("pinRequested", { time: formatClock(item.requested_at, locale, timezone) })}
+            {/* The device is what makes the decision reviewable: an
+                unexpected one is the owner's cue to deny. */}
+            {item.device_label && ` · ${item.device_label}`}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => approve(item.id)}
               disabled={busyId === item.id}
-              className="btn-base flex-1 bg-[var(--color-accent)] text-[var(--color-text-inverse)] disabled:opacity-50"
+              aria-busy={busyId === item.id}
+              className="btn-base btn-primary touch-target text-base"
             >
+              {busyId === item.id && <Loader2 size={20} aria-hidden="true" className="animate-spin" />}
               {t("approve")}
             </button>
             <button
               type="button"
               onClick={() => deny(item.id)}
               disabled={busyId === item.id}
-              className="btn-base flex-1 border border-[var(--color-border-control)] bg-[var(--color-surface)] text-[var(--color-text)] disabled:opacity-50"
+              className="btn-base btn-secondary touch-target text-base"
             >
               {t("deny")}
             </button>
           </div>
         </div>
       ))}
-    </div>
+    </section>
   );
 }

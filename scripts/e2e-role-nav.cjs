@@ -161,8 +161,8 @@ async function main() {
     await mobPage.goto(`${WEB}/id/careteam`, { waitUntil: "networkidle" });
     const ctBody = await mobPage.innerText("body");
     check("B1. careteam page renders", mobPage.url().includes("/careteam"), mobPage.url());
-    check("B2. owner sees Invite Caregiver", ctBody.includes("Undang Pengasuh"));
-    check("B3. owner sees Pending Invitations", ctBody.includes("Undangan Tertunda"));
+    check("B2. owner sees Invite", (await mobPage.locator("[data-testid='team-invite']").count()) === 1);
+    check("B3. owner sees the member list", ctBody.includes("Anggota tim"));
 
     await mobPage.goto(`${WEB}/id/recipients`, { waitUntil: "networkidle" });
     const recBody = await mobPage.innerText("body");
@@ -211,8 +211,8 @@ async function main() {
     check("D1. EN nav labels are English", enNav.includes("Team") && enNav.includes("Account") && enNav.includes("Home"), enNav.replace(/\n/g, " | "));
     await deskPage.goto(`${WEB}/en/careteam`, { waitUntil: "networkidle" });
     const enCT = await deskPage.innerText("body");
-    check("D2. EN careteam shows Invite", enCT.includes("Invite Caregiver"));
-    check("D3. EN careteam shows Pending Invitations", enCT.includes("Pending Invitations"));
+    check("D2. EN careteam shows Invite", (await deskPage.locator("[data-testid='team-invite']").count()) === 1 && enCT.includes("Invite"));
+    check("D3. EN careteam shows the member list", enCT.includes("Team members"));
 
     // ── E. Caregiver: management entries hidden, logging entry visible ────
     const CG = `navcg${stamp}@carelog.test`;
@@ -224,9 +224,9 @@ async function main() {
     );
     await cg.page.goto(`${WEB}/id/careteam`, { waitUntil: "networkidle" });
     const cgCT = await cg.page.innerText("body");
-    check("E1. caregiver sees care team list", cgCT.includes("Tim Perawat"));
-    check("E2. caregiver does NOT see Invite", !cgCT.includes("Undang Pengasuh"));
-    check("E3. caregiver does NOT see Pending Invitations", !cgCT.includes("Undangan Tertunda"));
+    check("E1. caregiver sees care team list", cgCT.includes("Orang yang ikut merawat"));
+    check("E2. caregiver does NOT see Invite", !cgCT.includes("Undang"));
+    check("E3. caregiver does NOT see Pending Invitations", !cgCT.includes("Undangan tertunda"));
     await cg.page.goto(`${WEB}/id/recipients`, { waitUntil: "networkidle" });
     const cgRec = await cg.page.innerText("body");
     check(

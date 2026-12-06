@@ -320,10 +320,11 @@ async function main() {
 
     // Owner sees and approves it in the real UI.
     await ownerPage.goto(`${WEB}/id/careteam`);
-    await ownerPage.waitForLoadState("domcontentloaded");
+    // The Tim loading skeleton comes first: wait for the request card.
+    await ownerPage.locator('[data-testid="pin-reset-request"]').first().waitFor({ timeout: 10000 }).catch(() => {});
     const careteamBody = await ownerPage.innerText("body");
     check("owner sees the pending reset request",
-      careteamBody.includes("Bu Sari") || /Permintaan PIN/i.test(careteamBody),
+      careteamBody.includes("Bu Sari") || /Permintaan (reset )?PIN/i.test(careteamBody),
       careteamBody.slice(0, 200));
 
     const approveBtn = ownerPage.locator('[data-testid="pin-reset-request"] button').first();
