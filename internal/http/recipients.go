@@ -145,6 +145,9 @@ type RecipientResponse struct {
 	HeightCm        *float64  `json:"height_cm,omitempty"`
 	IsActive        bool      `json:"is_active"`
 	CreatedAt       string    `json:"created_at"`
+	// UpdatedAt doubles as "Diarsipkan {date}" on the Terawat list: archiving
+	// is the last write to an inactive profile.
+	UpdatedAt string `json:"updated_at"`
 	CreatedBy       uuid.UUID `json:"created_by"`
 }
 
@@ -296,6 +299,7 @@ func toRecipientResponse(r store.CareRecipient) RecipientResponse {
 		HeightCm:        floatFromNumeric(r.HeightCm),
 		IsActive:        r.IsActive,
 		CreatedAt:       r.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt:       r.UpdatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),
 		CreatedBy:       pgUUID(r.CreatedBy),
 	}
 }

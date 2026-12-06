@@ -1,6 +1,6 @@
 # Terawat — recipient list (`/recipients`)
 
-- **Status:** approved 2026-11-27, variant A (list cards). Variant B (two-column photo grid) was
+- **Status:** approved 2026-11-27, variant A (list cards); built 2026-12-06 (§5). Variant B (two-column photo grid) was
   not chosen.
 - **Canvas page:** "7 · Terawat". Artboard "✓ A" plus the state rows.
 - **Roles:** owner (add, archive, restore), caregiver (add, as today; no archive), viewer
@@ -44,3 +44,23 @@ Two-column grid of the same cards (three from 1024px). The "⋯" menu becomes a 
 5. Today's status per recipient: needs today's entry count, last entry time and open-incident
    count per recipient from the list API (or one batched call), shared with owner Hari Ini.
 6. Plan-limit copy and the secondary "Tambah" stay; text moves from 14px to 16px.
+
+## 5. Decisions (2026-12-06, implementation)
+
+- **Today's status per card:** the server calls each active recipient's timeline and assignments
+  in parallel (user choice: no new endpoint; the plan caps the count). Open incidents come from
+  the owner's workspace log (unacknowledged, last 7 days, as on the owner Hari Ini) or from each
+  recipient's incidents today for everyone else. An open incident wins over the entry count.
+- **"Bersama …"** lists the assigned caregivers' first names, not viewers and not the signed-in
+  person; with none it reads "Belum ada pengasuh".
+- **Subtitle:** owners see the plan quota; caregivers see "{n} penerima yang Anda rawat" (they
+  only see their own profiles, so a quota count would mislead); viewers see "Anda melihat sebagai
+  Pemantau".
+- **Plan limit** is shown to owners only. At the limit "Tambah" turns secondary and jumps to the
+  limit card; "Pulihkan" explains instead of calling the API.
+- **"Diarsipkan {date}"** uses the profile's `updated_at` (now in the recipient response):
+  archiving is the last write to an inactive profile.
+- The empty state (`EmptyRecipients`, with the illustration) is shared with an empty Hari Ini.
+- `RecipientsSection` and `RecipientArchiveActions` are gone.
+- **≥ 768px:** two- and three-column grid. The "⋯" menu stays a sheet on desktop too (a dropdown
+  is left for later).

@@ -226,6 +226,8 @@ export interface Recipient {
   height_cm?: number;
   is_active: boolean;
   created_at: string;
+  /** Last change; for an archived profile, when it was archived. */
+  updated_at: string;
 }
 
 export interface ReportEntry {

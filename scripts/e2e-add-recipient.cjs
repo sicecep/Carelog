@@ -120,6 +120,8 @@ async function main() {
       () => check("3a. submit returns to /recipients", false, page.url())
     );
 
+    // The list route streams behind a loading skeleton; wait for the cards.
+    await page.locator("[data-testid='recipient-list']").waitFor({ timeout: 10000 }).catch(() => {});
     const listBody = await page.innerText("body");
     check("3b. new recipient visible in list", listBody.includes(CHILD));
 
