@@ -21,16 +21,16 @@ shared components; these files say how each page uses them.
 
 | # | Page | Route | Status | Spec |
 |---|---|---|---|---|
-| 1 | Hari Ini (caregiver / viewer) | `/dashboard` | Approved 2026-11-25 (variant A); v2 restyle approved 2026-11-27 | [hari-ini-pengasuh.md](hari-ini-pengasuh.md) |
+| 1 | Hari Ini (caregiver / viewer) | `/dashboard` | Approved 2026-11-25 (variant A); v2 restyle approved 2026-11-27; built 2026-11-28 | [hari-ini-pengasuh.md](hari-ini-pengasuh.md) |
 | 2 | LoggingSheet | sheet | Approved 2026-11-25 (variant B); v2 restyle approved 2026-11-27; built 2026-12-03 | [logging-sheet.md](logging-sheet.md) |
 | 3 | IncidentSheet | sheet | Approved 2026-11-25 (variant A); built 2026-12-03 | [incident-sheet.md](incident-sheet.md) |
 | 4 | Recipient detail (Linimasa / Profil / Tugas) | `/recipients/[id]` | Approved 2026-11-25 (timeline variant B); tabs and states approved 2026-11-27; Linimasa built 2026-12-03, Profil and Tugas 2026-12-04 | [recipient-page.md](recipient-page.md) |
 | 5 | SummarySheet | sheet | Approved 2026-11-26 (variant B); API change, note, ×2 and after-midnight decided 2026-11-27; built 2026-12-04 | [summary-sheet.md](summary-sheet.md) |
-| 6 | Hari Ini (owner) | `/dashboard` | Approved 2026-11-27 | [hari-ini-pengelola.md](hari-ini-pengelola.md) |
+| 6 | Hari Ini (owner) | `/dashboard` | Approved 2026-11-27; built 2026-11-28 | [hari-ini-pengelola.md](hari-ini-pengelola.md) |
 | 7 | Terawat list | `/recipients` | Approved 2026-11-27 (variant A); built 2026-12-06 | [terawat.md](terawat.md) |
-| 8 | Tim | `/careteam` | Approved 2026-11-27 (variant A) | [tim.md](tim.md) |
-| 9 | InviteCaregiver, EditRecipientSheet | sheet | Approved 2026-11-27 (invite B, edit A) | [invite-and-edit.md](invite-and-edit.md) |
-| 10 | Login, invite claim, Akun, onboarding | various | Approved 2026-11-27 (sign-in variant B) | [signin-akun-onboarding.md](signin-akun-onboarding.md) |
-| 11 | Register, pending, change password, landing, admin, notifications | various | Approved 2026-11-27 (landing variant B) | [landing-and-account-flows.md](landing-and-account-flows.md) |
+| 8 | Tim | `/careteam` | Approved 2026-11-27 (variant A); built 2026-12-06 | [tim.md](tim.md) |
+| 9 | InviteCaregiver, EditRecipientSheet | sheet | Approved 2026-11-27 (invite B, edit A); built 2026-12-06 | [invite-and-edit.md](invite-and-edit.md) |
+| 10 | Login, invite claim, Akun, onboarding | various | Approved 2026-11-27 (sign-in variant B); built 2026-12-07 | [signin-akun-onboarding.md](signin-akun-onboarding.md) |
+| 11 | Register, pending, change password, landing, admin, notifications | various | Approved 2026-11-27 (landing variant B); built 2026-12-07 | [landing-and-account-flows.md](landing-and-account-flows.md) |
 
 Order agreed 2026-11-24: caregiver screens first, then owner screens, then sign-in and settings.
