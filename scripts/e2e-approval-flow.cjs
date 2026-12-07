@@ -116,7 +116,8 @@ async function main() {
       );
 
       // And they must not be able to reach the app.
-      await page.goto(`${WEB}/id/dashboard`, { waitUntil: "domcontentloaded" });
+      // networkidle: the pending redirect must finish before the page is read.
+      await page.goto(`${WEB}/id/dashboard`, { waitUntil: "networkidle" });
       check(
         "1d. pending user cannot reach dashboard",
         !page.url().includes("/dashboard") || (await page.content()).includes("login"),

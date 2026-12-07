@@ -124,11 +124,12 @@ async function main() {
     const cgChip = owner.page.locator(`[data-testid='contributor-chip-${cgId}']`);
     check("1d. owner chip renders", (await ownerChip.count()) === 1);
     check("1e. caregiver chip renders", (await cgChip.count()) === 1);
-    check("1f. owner chip shows the owner's real name",
-      (await ownerChip.innerText()) === "Owner Ibu",
+    // Linimasa v2 (#126): the viewer's own chip reads "Anda", others their first name.
+    check("1f. owner's own chip reads Anda",
+      (await ownerChip.innerText()) === "Anda",
       await ownerChip.innerText());
-    check("1g. caregiver chip shows the caregiver's real name",
-      (await cgChip.innerText()) === "Suster Pagi",
+    check("1g. caregiver chip shows the caregiver's first name",
+      (await cgChip.innerText()) === "Suster",
       await cgChip.innerText());
 
     // ── 2. Both markers visible with "All" active ─────────────────────────
