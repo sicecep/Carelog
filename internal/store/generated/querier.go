@@ -233,6 +233,9 @@ type Querier interface {
 	ListIncidents(ctx context.Context, arg ListIncidentsParams) ([]ListIncidentsRow, error)
 	// RPT-001: Lists incidents for a specific recipient, pinned at the top of the timeline.
 	ListIncidentsByRecipient(ctx context.Context, arg ListIncidentsByRecipientParams) ([]ListIncidentsByRecipientRow, error)
+	// The claim page's "Anda akan merawat {name}": names and photos of the
+	// invite's recipients that are still active, nothing else.
+	ListInvitationPreviewRecipients(ctx context.Context, invitationID uuid.UUID) ([]ListInvitationPreviewRecipientsRow, error)
 	// NOT-002: the notification centre, newest first.
 	ListNotificationsForUser(ctx context.Context, arg ListNotificationsForUserParams) ([]Notification, error)
 	// Caregiver home screen: everything I still owe, oldest-due first so the

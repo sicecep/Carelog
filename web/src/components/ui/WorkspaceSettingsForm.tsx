@@ -8,6 +8,12 @@ import { Workspace, workspaceApi, APIError } from "@/lib/api-client";
 interface WorkspaceSettingsFormProps {
   workspace: Workspace;
   locale: string;
+  /** Which part to show: the Akun sheets open "general" or "danger" alone. */
+  section?: "all" | "general" | "danger";
+  /** Inside a sheet: no cards or section headings. */
+  bare?: boolean;
+  /** Called after a successful save (the sheet closes). */
+  onSaved?: () => void;
 }
 
 // A short list beats a full IANA picker: these are the zones an Indonesian
@@ -22,7 +28,13 @@ const TIMEZONES = [
   "UTC",
 ];
 
-export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFormProps) {
+export function WorkspaceSettingsForm({
+  workspace,
+  locale,
+  section = "all",
+  bare = false,
+  onSaved,
+}: WorkspaceSettingsFormProps) {
   const t = useTranslations("workspaceSettings");
   const router = useRouter();
 
@@ -55,6 +67,7 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
     try {
       await workspaceApi.update(workspace.id, { name, locale: wsLocale, timezone });
       setSaved(true);
+      onSaved?.();
       // The locale lives in the URL, so a language change has to re-route
       // rather than just re-render.
       if (wsLocale !== workspace.locale) {
@@ -84,22 +97,22 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
   return (
     <div className="space-y-8">
       {!canEdit && (
-        <p className="card p-4 text-sm text-[var(--color-text-muted)]">{t("readOnlyNotice")}</p>
+        <p className="card p-4 text-base text-[var(--color-text-muted)]">{t("readOnlyNotice")}</p>
       )}
 
-      <section aria-labelledby="general-heading" className="card p-6">
-        <h2
-          id="general-heading"
-          className="mb-4 text-lg font-semibold text-[var(--color-text)]"
-        >
-          {t("generalHeading")}
-        </h2>
+      {section !== "danger" && (
+      <section aria-labelledby={bare ? undefined : "general-heading"} className={bare ? "" : "card p-6"}>
+        {!bare && (
+          <h2 id="general-heading" className="mb-4 text-lg font-semibold text-[var(--color-text)]">
+            {t("generalHeading")}
+          </h2>
+        )}
 
         <form onSubmit={handleSave} className="space-y-5">
           <div>
             <label
               htmlFor="ws-name"
-              className="mb-1 block text-sm font-medium text-[var(--color-text)]"
+              className="mb-1 block text-base font-medium text-[var(--color-text)]"
             >
               {t("nameLabel")}
             </label>
@@ -111,14 +124,14 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
               maxLength={80}
               placeholder={t("namePlaceholder")}
               onChange={(e) => setName(e.target.value)}
-              className="touch-target w-full rounded-md border border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 text-base text-[var(--color-text)] disabled:opacity-60"
+              className="input-base w-full text-base! disabled:opacity-60"
             />
           </div>
 
           <div>
             <label
               htmlFor="ws-locale"
-              className="mb-1 block text-sm font-medium text-[var(--color-text)]"
+              className="mb-1 block text-base font-medium text-[var(--color-text)]"
             >
               {t("localeLabel")}
             </label>
@@ -127,7 +140,7 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
               value={wsLocale}
               disabled={!canEdit || saving}
               onChange={(e) => setWsLocale(e.target.value as Workspace["locale"])}
-              className="touch-target w-full rounded-md border border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 text-base text-[var(--color-text)] disabled:opacity-60"
+              className="input-base w-full text-base! disabled:opacity-60"
             >
               <option value="id">{t("localeID")}</option>
               <option value="en">{t("localeEN")}</option>
@@ -137,7 +150,7 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
           <div>
             <label
               htmlFor="ws-timezone"
-              className="mb-1 block text-sm font-medium text-[var(--color-text)]"
+              className="mb-1 block text-base font-medium text-[var(--color-text)]"
             >
               {t("timezoneLabel")}
             </label>
@@ -146,7 +159,7 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
               value={timezone}
               disabled={!canEdit || saving}
               onChange={(e) => setTimezone(e.target.value)}
-              className="touch-target w-full rounded-md border border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 text-base text-[var(--color-text)] disabled:opacity-60"
+              className="input-base w-full text-base! disabled:opacity-60"
             >
               {/* Keep the stored value selectable even if it predates this
                   list, so saving the form can't silently change it. */}
@@ -157,28 +170,26 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">{t("timezoneHint")}</p>
+            <p className="mt-1 text-base text-[var(--color-text-muted)]">{t("timezoneHint")}</p>
           </div>
 
-          <div>
-            <span className="mb-1 block text-sm font-medium text-[var(--color-text)]">
-              {t("planLabel")}
-            </span>
-            <p className="text-base text-[var(--color-text)]">
-              {workspace.plan}{" "}
-              <span className="text-xs text-[var(--color-text-muted)]">
-                ({t("planReadOnly")})
-              </span>
-            </p>
-          </div>
+          {!bare && (
+            <div>
+              <span className="mb-1 block text-base font-medium text-[var(--color-text)]">{t("planLabel")}</span>
+              <p className="text-base text-[var(--color-text)]">
+                {workspace.plan}{" "}
+                <span className="text-base text-[var(--color-text-muted)]">({t("planReadOnly")})</span>
+              </p>
+            </div>
+          )}
 
           {error && (
-            <p role="alert" className="text-sm text-[var(--color-error-ink)]">
+            <p role="alert" className="text-base text-[var(--color-error-ink)]">
               {error}
             </p>
           )}
           {saved && !error && (
-            <p role="status" className="text-sm text-[var(--color-success-ink)]">
+            <p role="status" className="text-base text-[var(--color-success-ink)]">
               {t("saved")}
             </p>
           )}
@@ -187,27 +198,28 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
             <button
               type="submit"
               disabled={saving || !dirty}
-              className="btn-base btn-primary touch-target px-5 disabled:opacity-50"
+              data-testid="workspace-save"
+              className={`btn-base btn-primary touch-target px-5 text-base disabled:opacity-50 ${bare ? "w-full" : ""}`}
             >
               {saving ? t("saving") : t("save")}
             </button>
           )}
         </form>
       </section>
+      )}
 
-      {canEdit && (
+      {canEdit && section !== "general" && (
         <section
-          aria-labelledby="danger-heading"
-          className="rounded-lg border border-[var(--color-error-ink)] p-6"
+          aria-labelledby={bare ? undefined : "danger-heading"}
+          className={bare ? "" : "rounded-lg border border-[var(--color-error-ink)] p-6"}
         >
-          <h2
-            id="danger-heading"
-            className="mb-2 text-lg font-semibold text-[var(--color-error-ink)]"
-          >
-            {t("dangerHeading")}
-          </h2>
-          <h3 className="mb-1 font-medium text-[var(--color-text)]">{t("deleteTitle")}</h3>
-          <p className="mb-4 text-sm text-[var(--color-text-muted)]">{t("deleteWarning")}</p>
+          {!bare && (
+            <h2 id="danger-heading" className="mb-2 text-lg font-semibold text-[var(--color-error-ink)]">
+              {t("dangerHeading")}
+            </h2>
+          )}
+          {!bare && <h3 className="mb-1 font-medium text-[var(--color-text)]">{t("deleteTitle")}</h3>}
+          <p className="mb-4 text-base text-[var(--color-text-muted)]">{t("deleteWarning")}</p>
 
           {!showDelete ? (
             <button
@@ -221,7 +233,7 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
             <div className="space-y-3">
               <label
                 htmlFor="ws-confirm"
-                className="block text-sm font-medium text-[var(--color-text)]"
+                className="block text-base font-medium text-[var(--color-text)]"
               >
                 {t("deleteConfirmLabel", { name: workspace.name })}
               </label>
@@ -232,7 +244,7 @@ export function WorkspaceSettingsForm({ workspace, locale }: WorkspaceSettingsFo
                 disabled={deleting}
                 placeholder={t("deleteConfirmPlaceholder")}
                 onChange={(e) => setConfirmName(e.target.value)}
-                className="touch-target w-full rounded-md border border-[var(--color-border-control)] bg-[var(--color-surface)] px-3 text-base text-[var(--color-text)]"
+                className="input-base w-full text-base!"
               />
               <div className="flex flex-wrap gap-2">
                 <button

@@ -2,7 +2,7 @@
 
 import { forwardRef, ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
-import { Baby, UserRound, UsersRound, Heart, CircleCheck } from "lucide-react";
+import { Baby, Check, HeartPulse, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 
 type CareTypeId = "infant" | "child" | "elderly" | "patient";
 
@@ -11,20 +11,23 @@ export interface CareTypeChipProps
   type: CareTypeId;
   selected: boolean;
   onSelect: (type: CareTypeId) => void;
-  /** Scoped to the `onboarding` namespace — labels resolve as `careType.<type>`. */
+  /** Scoped to the `onboarding` namespace: `careTypeName.<type>`, `careTypeAge.<type>`. */
   t: (key: string) => string;
 }
 
-const icons = {
-  infant: Baby,
-  child: UserRound,
-  elderly: UsersRound,
-  patient: Heart,
+// One pastel per care type (brand v2 onboarding §3.2), same family as the
+// Catat cepat tiles.
+const STYLES: Record<CareTypeId, { icon: LucideIcon; soft: string; ink: string }> = {
+  infant: { icon: Baby, soft: "bg-[var(--color-highlight-soft)]", ink: "text-[var(--color-highlight-ink)]" },
+  child: { icon: UserRound, soft: "bg-[var(--color-contrib-c1-soft)]", ink: "text-[var(--color-contrib-c1-ink)]" },
+  elderly: { icon: UsersRound, soft: "bg-[var(--color-lavender-soft)]", ink: "text-[var(--color-lavender-ink)]" },
+  patient: { icon: HeartPulse, soft: "bg-[var(--color-accent-soft)]", ink: "text-[var(--color-accent-ink)]" },
 };
 
+/** A care-type tile: icon, name and age range; selected = 2px accent ring + check. */
 export const CareTypeChip = forwardRef<HTMLButtonElement, CareTypeChipProps>(
   ({ type, selected, onSelect, t, className, ...props }, ref) => {
-    const Icon = icons[type];
+    const { icon: Icon, soft, ink } = STYLES[type];
 
     return (
       <button
@@ -33,31 +36,22 @@ export const CareTypeChip = forwardRef<HTMLButtonElement, CareTypeChipProps>(
         role="radio"
         aria-checked={selected}
         onClick={() => onSelect(type)}
+        data-testid={`care-type-${type}`}
         className={cn(
-          "chip shadow-sm relative transition-all duration-200",
-          selected && "chip-selected ring-2 ring-[var(--color-accent)] ring-offset-2",
+          "relative flex min-h-28 flex-col items-start justify-center gap-0.5 rounded-xl px-3.5 py-3 text-left transition-transform duration-[120ms] active:scale-[0.98]",
+          soft,
+          selected && "ring-2 ring-[var(--color-accent)] ring-inset",
           className
         )}
         {...props}
       >
-        <div className={cn(
-          "w-12 h-12 rounded-full flex items-center justify-center mb-1 transition-colors",
-          selected ? "bg-[var(--color-accent)] text-[var(--color-text-inverse)]" : "bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
-        )}>
-          <Icon size={28} />
-        </div>
-        <span className={cn(
-          "text-base font-semibold",
-          selected ? "text-[var(--color-accent-ink)]" : "text-[var(--color-text)]"
-        )}>
-          {t(`careType.${type}`)}
-        </span>
+        <Icon size={26} aria-hidden="true" className={cn("mb-1", ink)} />
+        <span className="text-base font-semibold text-[var(--color-text)]">{t(`careTypeName.${type}`)}</span>
+        <span className="text-base text-[var(--color-text-muted)]">{t(`careTypeAge.${type}`)}</span>
         {selected && (
-          <div className="absolute top-2 right-2">
-            <div className="w-5 h-5 bg-[var(--color-accent)] rounded-full flex items-center justify-center shadow-sm">
-              <CircleCheck size={14} className="text-[var(--color-text-inverse)]" />
-            </div>
-          </div>
+          <span className="absolute top-2.5 right-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-text-inverse)]">
+            <Check size={15} aria-hidden="true" />
+          </span>
         )}
       </button>
     );

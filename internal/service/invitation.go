@@ -203,6 +203,17 @@ type InvitationPreview struct {
 	// secret: the claim page shows it so the caregiver learns it, and a
 	// phone becomes optional when it is set.
 	Username string
+	// InviterFirstName is who sent it ("Rina mengundang Anda"); first name
+	// only, since the page is public to whoever holds the link.
+	InviterFirstName string
+	// Recipients the caregiver will look after (names and photos).
+	Recipients []InvitationPreviewRecipient
+}
+
+// InvitationPreviewRecipient is one "Anda akan merawat …" entry.
+type InvitationPreviewRecipient struct {
+	Name     string
+	PhotoURL string
 }
 
 // PeekInvitation validates a raw token and returns display info without
@@ -230,13 +241,23 @@ func PeekInvitation(ctx context.Context, q *store.Queries, rawToken string) (Inv
 		return InvitationPreview{}, ErrInviteInvalid{Reason: "expired"}
 	}
 
-	return InvitationPreview{
-		InviteeName:   row.InviteeName,
-		WorkspaceName: row.WorkspaceName,
-		Role:          row.Role,
-		ExpiresAt:     row.ExpiresAt.Time,
-		Username:      row.InviteeUsername.String,
-	}, nil
+	recipients, err := q.ListInvitationPreviewRecipients(ctx, row.ID)
+	if err != nil {
+		return InvitationPreview{}, fmt.Errorf("list invitation recipients: %w", err)
+	}
+	preview := InvitationPreview{
+		InviteeName:      row.InviteeName,
+		WorkspaceName:    row.WorkspaceName,
+		Role:             row.Role,
+		ExpiresAt:        row.ExpiresAt.Time,
+		Username:         row.InviteeUsername.String,
+		InviterFirstName: firstWord(row.InviterName),
+		Recipients:       make([]InvitationPreviewRecipient, len(recipients)),
+	}
+	for i, r := range recipients {
+		preview.Recipients[i] = InvitationPreviewRecipient{Name: r.Name, PhotoURL: r.PhotoUrl.String}
+	}
+	return preview, nil
 }
 
 // ─── Claim ───────────────────────────────────────────────────────────────────
@@ -326,6 +347,14 @@ func assignInvitedRecipients(ctx context.Context, qtx *store.Queries, inv store.
 		return fmt.Errorf("assign invited recipients: %w", err)
 	}
 	return nil
+}
+
+// firstWord returns the first word of a name, or "" for a blank one.
+func firstWord(name string) string {
+	if f := strings.Fields(name); len(f) > 0 {
+		return f[0]
+	}
+	return ""
 }
 
 // uniqueIDs drops duplicates, keeping the first occurrence's order.

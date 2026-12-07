@@ -1,21 +1,22 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
   APIError,
   authApi,
+  memberApi,
+  recipientApi,
   reminderApi,
   workspaceApi,
+  type Member,
   type MeResponse,
   type ReminderPrefs,
   type Workspace,
 } from "@/lib/api-client";
-import { WorkspaceSettingsForm } from "@/components/ui/WorkspaceSettingsForm";
-import { ReminderSettings } from "@/components/ui/ReminderSettings";
+import { PLAN_LIMITS, type Plan } from "@/lib/constants.generated";
+import { CONTRIBUTOR_INK, CONTRIBUTOR_SOFT, contributorTones, toneFor } from "@/lib/contributors";
 import { AppHeader } from "@/components/ui/AppHeader";
-import { LogoutButton } from "@/components/ui/LogoutButton";
-import { AppearanceSetting } from "@/components/ui/AppearanceSetting";
+import { AccountLists, type PlanUsage } from "@/components/ui/AccountLists";
 import { APPEARANCE_COOKIE, parseAppearance } from "@/lib/appearance";
 
 interface SettingsPageProps {
@@ -28,8 +29,9 @@ interface SettingsPageProps {
 export default async function SettingsPage({ params }: SettingsPageProps) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "workspaceSettings" });
-  const tAccount = await getTranslations({ locale, namespace: "settings" });
   const tMe = await getTranslations({ locale, namespace: "account" });
+  const tAkun = await getTranslations({ locale, namespace: "akun" });
+  const tPlans = await getTranslations({ locale, namespace: "settings.plans" });
 
   // A server fetch has no cookie jar, so the incoming Cookie header is
   // forwarded explicitly. See authApi.me for the full reasoning.
@@ -98,98 +100,91 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
   if (redirectToLogin) redirect(`/${locale}/login`);
   if (mustChangePassword) redirect(`/${locale}/change-password`);
 
+  const role = (active?.role ?? "viewer") as "owner" | "caregiver" | "viewer";
+
+  // Profile card and plan usage: the members (contributor colour, username,
+  // caregiver count) and, for owners, the active recipients. Non-fatal.
+  let members: Member[] = [];
+  let activeRecipients = 0;
+  if (active && !loadFailed) {
+    const [membersRes, recipientsRes] = await Promise.all([
+      memberApi.list(active.id, forwarded).catch(() => null),
+      isOwner ? recipientApi.list(active.id, forwarded).catch(() => null) : null,
+    ]);
+    members = membersRes?.data ?? [];
+    activeRecipients = (recipientsRes?.data ?? []).filter((r) => r.is_active).length;
+  }
+  const self = members.find((m) => m.user_id === me?.user.id);
+  const tone = toneFor(contributorTones(members), me?.user.id ?? "", role);
+  const displayName = me?.user.full_name?.trim() || self?.username || me?.user.email || "";
+  const identity = me?.user.email ? maskEmail(me.user.email) : self?.username ?? "";
+  const plan = workspace && workspace.plan in PLAN_LIMITS ? (workspace.plan as Plan) : "free";
+  const limits = PLAN_LIMITS[plan];
+  const planUsage: PlanUsage | null =
+    isOwner && workspace
+      ? {
+          planName: tPlans(plan),
+          recipients: { used: activeRecipients, max: limits.maxRecipients },
+          caregivers: { used: members.filter((m) => m.role === "caregiver").length, max: limits.maxCaregivers },
+        }
+      : null;
+  const roleLabel = { owner: tAkun("roleOwner"), caregiver: tAkun("roleCaregiver"), viewer: tAkun("roleViewer") }[role];
+
   return (
     <div className="min-h-screen bg-[var(--color-bg)] pb-20 md:pb-0">
       <AppHeader locale={locale} />
 
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <h1 className="mb-6 text-2xl font-semibold text-[var(--color-text)]">{tMe("title")}</h1>
+      <main className="mx-auto max-w-xl px-4 py-6 sm:px-6">
+        <h1 className="mb-4 font-heading text-[22px] font-bold text-[var(--color-text)]">{tMe("title")}</h1>
 
         {/* Outside the load-failed branch: signing out must work even when
             the workspace can't be loaded. */}
-        <section className="card" aria-labelledby="account-heading">
-          <h2 id="account-heading" className="text-lg font-semibold text-[var(--color-text)]">
-            {tMe("profileHeading")}
-          </h2>
-          {me?.user.full_name?.trim() && (
-            <p className="mt-3 text-lg font-medium wrap-anywhere text-[var(--color-text)]">
-              {me.user.full_name.trim()}
-            </p>
-          )}
-          {me?.user.email && (
-            <p className="mt-1 text-base wrap-anywhere text-[var(--color-text-muted)]">
-              {tMe("signedInAs", { identity: me.user.email })}
-            </p>
-          )}
-          {showPassword && (
-            <div className="mt-6 border-t border-[var(--color-border)] pt-5">
-              <h3 className="text-base font-semibold text-[var(--color-text)]">
-                {tAccount("passwordSection")}
-              </h3>
-              <Link
-                href={`/${locale}/change-password`}
-                className="btn-base btn-secondary touch-target mt-3 w-full sm:w-auto"
-              >
-                {me?.auth?.has_password ? tAccount("passwordChange") : tAccount("passwordSet")}
-              </Link>
-            </div>
-          )}
-          <div className="mt-6 border-t border-[var(--color-border)] pt-5">
-            <p className="mb-3 text-base text-[var(--color-text-muted)]">{tMe("logoutHint")}</p>
-            <LogoutButton />
+        <section
+          className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5"
+          aria-label={tMe("profileHeading")}
+          data-testid="akun-profile"
+        >
+          <span
+            aria-hidden="true"
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-heading text-[22px] font-bold ${CONTRIBUTOR_SOFT[tone]} ${CONTRIBUTOR_INK[tone]}`}
+          >
+            {displayName.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-heading text-lg font-semibold wrap-anywhere text-[var(--color-text)]">{displayName}</p>
+            {active && (
+              <p className="text-base wrap-anywhere text-[var(--color-text-muted)]">
+                {tAkun("profileLine", { role: roleLabel, workspace: active.name })}
+              </p>
+            )}
+            {identity && <p className="text-base wrap-anywhere text-[var(--color-text-muted)]">{identity}</p>}
           </div>
         </section>
 
-        {/* Platform admins only: the way into approving sign-ups. The API
-            sends is_super_admin to admins alone, so nobody else learns the
-            page exists. */}
-        {me?.user.is_super_admin && (
-          <section className="card mt-6" aria-labelledby="admin-heading">
-            <h2 id="admin-heading" className="text-lg font-semibold text-[var(--color-text)]">
-              {tMe("adminHeading")}
-            </h2>
-            <p className="mt-1 text-base text-[var(--color-text-muted)]">{tMe("adminHint")}</p>
-            <Link
-              href={`/${locale}/admin`}
-              data-testid="akun-admin-link"
-              className="btn-base btn-secondary touch-target mt-4 w-full sm:w-auto"
-            >
-              {tMe("adminOpen")}
-            </Link>
-          </section>
-        )}
-
-        {/* Device preference, not account data: works even if the workspace
-            failed to load. */}
-        <AppearanceSetting
-          initial={parseAppearance((await cookies()).get(APPEARANCE_COOKIE)?.value)}
-        />
-
-        {loadFailed || !workspace ? (
-          <p role="alert" className="card mt-6 p-6 text-base text-[var(--color-error-ink)]">
+        {loadFailed && (
+          <p role="alert" className="mt-4 rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]">
             {t("errorGeneric")}
           </p>
-        ) : (
-          <>
-            {reminderPrefs && active && (
-              <ReminderSettings workspaceId={active.id} initial={reminderPrefs} />
-            )}
-            {/* Only owners can change workspace settings. A caregiver used to
-                see the whole form greyed out behind a "read-only" note. */}
-            {isOwner && (
-              <section aria-labelledby="workspace-settings-heading" className="mt-10">
-                <h2
-                  id="workspace-settings-heading"
-                  className="mb-4 text-xl font-semibold text-[var(--color-text)]"
-                >
-                  {tMe("workspaceHeading")}
-                </h2>
-                <WorkspaceSettingsForm workspace={workspace} locale={locale} />
-              </section>
-            )}
-          </>
         )}
+
+        <AccountLists
+          role={role}
+          workspace={isOwner ? workspace : null}
+          plan={planUsage}
+          appearance={parseAppearance((await cookies()).get(APPEARANCE_COOKIE)?.value)}
+          reminders={reminderPrefs && active ? { workspaceId: active.id, prefs: reminderPrefs } : null}
+          password={showPassword ? (me?.auth?.has_password ? "change" : "set") : null}
+          canChangePin={role === "caregiver"}
+          isSuperAdmin={Boolean(me?.user.is_super_admin)}
+        />
       </main>
     </div>
   );
+}
+
+// "r•••@contoh.id": enough to recognise the account, not to read it out.
+function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return email;
+  return `${local.charAt(0)}•••@${domain}`;
 }

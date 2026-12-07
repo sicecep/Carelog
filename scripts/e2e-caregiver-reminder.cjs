@@ -103,9 +103,12 @@ async function main() {
     // ── 1. Role gating on /settings ───────────────────────────────────────
     await owner.page.goto(`${WEB}/id/settings`, { waitUntil: "networkidle" });
     check("1a. owner does NOT see the reminder card",
-      (await owner.page.locator("[data-testid='reminder-settings']").count()) === 0);
+      (await owner.page.locator("[data-testid='akun-reminders']").count()) === 0);
 
     await cg.page.goto(`${WEB}/id/settings`, { waitUntil: "networkidle" });
+    // Akun v2: the reminder control lives in a sheet behind its row.
+    await cg.page.locator("[data-testid='akun-reminders']").click();
+    await cg.page.locator("[data-testid='reminder-settings']").waitFor();
     const card = cg.page.locator("[data-testid='reminder-settings']");
     check("1b. caregiver sees the reminder card", (await card.count()) === 1);
 
@@ -132,6 +135,9 @@ async function main() {
     check("2b. disabled caregiver is NOT a candidate", !isCandidate());
 
     await cg.page.reload({ waitUntil: "networkidle" });
+    // Akun v2: the reminder control lives in a sheet behind its row.
+    await cg.page.locator("[data-testid='akun-reminders']").click();
+    await cg.page.locator("[data-testid='reminder-settings']").waitFor();
     check("2c. still OFF after reload (server state, not local)",
       (await toggle.getAttribute("aria-checked")) === "false");
     check("2d. snooze control hidden while disabled",
@@ -145,6 +151,9 @@ async function main() {
       { timeout: 10000 },
     );
     await cg.page.reload({ waitUntil: "networkidle" });
+    // Akun v2: the reminder control lives in a sheet behind its row.
+    await cg.page.locator("[data-testid='akun-reminders']").click();
+    await cg.page.locator("[data-testid='reminder-settings']").waitFor();
     check("3a. still ON after reload",
       (await toggle.getAttribute("aria-checked")) === "true");
     check("3b. re-enabled caregiver is a candidate again", isCandidate());
@@ -160,6 +169,9 @@ async function main() {
     check("6a. a snoozed caregiver is NOT a candidate today", !isCandidate());
 
     await cg.page.reload({ waitUntil: "networkidle" });
+    // Akun v2: the reminder control lives in a sheet behind its row.
+    await cg.page.locator("[data-testid='akun-reminders']").click();
+    await cg.page.locator("[data-testid='reminder-settings']").waitFor();
     check("4b. snoozed state survives reload",
       (await cg.page.locator("[data-testid='reminder-unsnooze']").count()) === 1);
 
@@ -229,8 +241,10 @@ async function main() {
       idText.slice(0, 60).replace(/\n/g, " "));
 
     await cg.page.goto(`${WEB}/en/settings`, { waitUntil: "networkidle" });
+    await cg.page.locator("[data-testid='akun-reminders']").click();
+    // The sheet carries the title; the control sits inside it.
     const enText = await cg.page
-      .locator("[data-testid='reminder-settings']")
+      .locator("[role='dialog']")
       .innerText()
       .catch(() => "");
     check("9c. EN locale copy renders", /daily reminder/i.test(enText),

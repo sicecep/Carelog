@@ -171,9 +171,10 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 }
 
 const getInvitationByHash = `-- name: GetInvitationByHash :one
-SELECT i.id, i.workspace_id, i.recipient_id, i.token_hash, i.invitee_name, i.invitee_email, i.role, i.invited_by, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.created_at, i.invitee_username, w.name AS workspace_name
+SELECT i.id, i.workspace_id, i.recipient_id, i.token_hash, i.invitee_name, i.invitee_email, i.role, i.invited_by, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.created_at, i.invitee_username, w.name AS workspace_name, COALESCE(u.full_name, '')::text AS inviter_name
 FROM invitations i
 JOIN workspaces w ON w.id = i.workspace_id
+LEFT JOIN users u ON u.id = i.invited_by
 WHERE i.token_hash = $1
 `
 
@@ -193,6 +194,7 @@ type GetInvitationByHashRow struct {
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	InviteeUsername pgtype.Text        `json:"invitee_username"`
 	WorkspaceName   string             `json:"workspace_name"`
+	InviterName     string             `json:"inviter_name"`
 }
 
 // Public lookup used by the claim page. Returns the row regardless of state so
@@ -216,8 +218,44 @@ func (q *Queries) GetInvitationByHash(ctx context.Context, tokenHash []byte) (Ge
 		&i.CreatedAt,
 		&i.InviteeUsername,
 		&i.WorkspaceName,
+		&i.InviterName,
 	)
 	return i, err
+}
+
+const listInvitationPreviewRecipients = `-- name: ListInvitationPreviewRecipients :many
+SELECT COALESCE(NULLIF(TRIM(r.display_name), ''), r.full_name)::text AS name, r.photo_url
+FROM invitation_recipients ir
+JOIN care_recipients r ON r.id = ir.recipient_id
+WHERE ir.invitation_id = $1 AND r.is_active
+ORDER BY r.created_at
+`
+
+type ListInvitationPreviewRecipientsRow struct {
+	Name     string      `json:"name"`
+	PhotoUrl pgtype.Text `json:"photo_url"`
+}
+
+// The claim page's "Anda akan merawat {name}": names and photos of the
+// invite's recipients that are still active, nothing else.
+func (q *Queries) ListInvitationPreviewRecipients(ctx context.Context, invitationID uuid.UUID) ([]ListInvitationPreviewRecipientsRow, error) {
+	rows, err := q.db.Query(ctx, listInvitationPreviewRecipients, invitationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvitationPreviewRecipientsRow{}
+	for rows.Next() {
+		var i ListInvitationPreviewRecipientsRow
+		if err := rows.Scan(&i.Name, &i.PhotoUrl); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPendingInvitations = `-- name: ListPendingInvitations :many

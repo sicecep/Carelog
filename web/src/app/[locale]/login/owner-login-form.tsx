@@ -24,6 +24,8 @@ export function OwnerLoginForm({ supportWhatsApp }: OwnerLoginFormProps) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Wrong credentials also mark the password field (spec §1 states).
+  const [badCredentials, setBadCredentials] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -48,6 +50,7 @@ export function OwnerLoginForm({ supportWhatsApp }: OwnerLoginFormProps) {
       hardNavigate(`/${locale}${result.next ?? "/dashboard"}`);
     } catch (err) {
       setError(messageFor(err));
+      setBadCredentials(err instanceof APIError && err.code === "invalid_credentials");
       setBusy(false);
     }
   }
@@ -74,7 +77,7 @@ export function OwnerLoginForm({ supportWhatsApp }: OwnerLoginFormProps) {
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-[var(--color-error)] bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
+          className="rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
         >
           {error}
         </p>
@@ -96,14 +99,18 @@ export function OwnerLoginForm({ supportWhatsApp }: OwnerLoginFormProps) {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           placeholder={t("identifierPlaceholder")}
-          className="input-base mt-1 block w-full"
+          className="input-base mt-1 block w-full text-base!"
         />
       </div>
 
       <PasswordInput
         label={t("passwordLabel")}
         value={password}
-        onChange={setPassword}
+        onChange={(v) => {
+          setPassword(v);
+          setBadCredentials(false);
+        }}
+        invalid={badCredentials}
         autoComplete="current-password"
         name="password"
       />
@@ -111,7 +118,7 @@ export function OwnerLoginForm({ supportWhatsApp }: OwnerLoginFormProps) {
       <button
         type="submit"
         disabled={busy || identifier.trim() === "" || password === ""}
-        className="btn-base btn-primary touch-target w-full disabled:opacity-50"
+        className="btn-base btn-primary touch-target w-full text-base disabled:opacity-50"
       >
         {busy ? t("signingIn") : t("signInButton")}
       </button>

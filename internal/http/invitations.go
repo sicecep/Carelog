@@ -92,6 +92,16 @@ type InvitationPreviewResponse struct {
 	// Username, when set, is shown on the claim page and makes the phone
 	// optional there.
 	Username string `json:"username,omitempty"`
+	// InviterName is the inviter's first name ("Rina mengundang Anda").
+	InviterName string `json:"inviter_name,omitempty"`
+	// Recipients the caregiver will look after.
+	Recipients []InvitationPreviewRecipient `json:"recipients"`
+}
+
+// InvitationPreviewRecipient is a recipient's name and photo on the claim page.
+type InvitationPreviewRecipient struct {
+	Name     string `json:"name"`
+	PhotoURL string `json:"photo_url,omitempty"`
 }
 
 // buildWhatsAppInvite composes the wa.me deep link. Indonesian copy is the
@@ -225,6 +235,10 @@ func (h *InvitationHandlers) handlePeekInvitation(w http.ResponseWriter, r *http
 	if err != nil {
 		return err
 	}
+	recipients := make([]InvitationPreviewRecipient, len(preview.Recipients))
+	for i, rc := range preview.Recipients {
+		recipients[i] = InvitationPreviewRecipient{Name: rc.Name, PhotoURL: rc.PhotoURL}
+	}
 
 	OK(w, ptr(InvitationPreviewResponse{
 		InviteeName:   preview.InviteeName,
@@ -232,6 +246,8 @@ func (h *InvitationHandlers) handlePeekInvitation(w http.ResponseWriter, r *http
 		Role:          preview.Role,
 		ExpiresAt:     preview.ExpiresAt.Format(time.RFC3339),
 		Username:      preview.Username,
+		InviterName:   preview.InviterFirstName,
+		Recipients:    recipients,
 	}))
 	return nil
 }
