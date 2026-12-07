@@ -69,11 +69,25 @@
   "landing": {
     "tagline": "Daily care for your family, recorded and shared clearly.",
     "registerButton": "Create account",
-    "loginButton": "Sign in"
+    "loginButton": "Sign in",
+    "headline": "Closer in every moment",
+    "lead": "Daily care notes for children and elders, from the caregiver straight to the family.",
+    "ctaRegister": "Create a free account",
+    "ctaLogin": "Sign in",
+    "feature1Title": "Log in 3 taps",
+    "feature1Body": "Meals, sleep, medicine: pick, then save.",
+    "feature2Title": "One team, one record",
+    "feature2Body": "Family and caregivers see the same day.",
+    "feature3Title": "Incidents recorded in full",
+    "feature3Body": "Time, severity, photos, and who already knows.",
+    "freeTitle": "Free to start",
+    "freeRecipients": "{count} care recipients",
+    "freeCaregivers": "{count} caregivers",
+    "freeHistory": "{count} days of history"
   },
   "register": {
-    "title": "Create your account",
-    "intro": "Fill in your details. Your account becomes active once the CareLog admin approves it.",
+    "title": "Create an owner account",
+    "intro": "Your account is active once a CareLog admin approves it.",
     "error": "Couldn't sign up. Check your details and try again.",
     "haveAccount": "Already have an account?",
     "signIn": "Sign in",
@@ -675,7 +689,7 @@
   },
   "pending": {
     "titlePending": "Account awaiting approval",
-    "bodyPending": "Thanks for signing up. An administrator needs to approve your account before you can start using CareLog. You'll be able to sign in as soon as that's done.",
+    "bodyPending": "Thank you. A CareLog admin needs to approve your account first.",
     "titleRejected": "Account not approved",
     "bodyRejected": "An administrator did not approve this account.",
     "reasonLabel": "Reason",
@@ -685,7 +699,8 @@
     "nextNoContact": "We don't send an email or text when your account is approved. Try signing in again later, or contact the CareLog admin.",
     "whatsAppButton": "WhatsApp the admin",
     "whatsAppMessagePending": "Hi CareLog admin, I just signed up and my account is waiting for approval.",
-    "whatsAppMessageRejected": "Hi CareLog admin, my account sign-up wasn't approved. Could you tell me why?"
+    "whatsAppMessageRejected": "Hi CareLog admin, my account sign-up wasn't approved. Could you tell me why?",
+    "nextRejectedNoContact": "If you think this is a mistake, contact the CareLog admin."
   },
   "admin": {
     "title": "Administration",
@@ -717,7 +732,17 @@
     "copy": "Copy",
     "copied": "Copied",
     "done": "Done",
-    "backToAccount": "Back to Account"
+    "backToAccount": "Back to Account",
+    "tabPendingCount": "Pending ({count})",
+    "rejectTitle": "Reject {name}?",
+    "rejectBody": "{name} can't sign in. The reason is shown on their sign-in page.",
+    "reasonOptional": "Reason (optional)",
+    "reasonPlaceholder": "e.g. Incomplete sign-up details",
+    "resetTitle": "Reset {name}'s password?",
+    "resetConfirm": "Reset",
+    "cancel": "Cancel",
+    "close": "Close",
+    "signedUpOn": "Signed up {date}"
   },
   "workspaceSettings": {
     "title": "Workspace Settings",
@@ -814,10 +839,12 @@
     "newDeviceTitle": "Sign-in from a new device",
     "newDeviceBody": "{name} signed in from a new device ({device}) at {time}.",
     "pinLockedTitle": "Caregiver account locked",
-    "pinLockedBody": "There were failed sign-in attempts on {name}'s account. Unlock it from Manage Care Team if it was them.",
+    "pinLockedBody": "There were failed sign-in attempts on {name}'s account. Unlock it from the Team page if it was them.",
     "usernameChangedTitle": "Username changed",
     "usernameChangedBody": "Your username was changed to {username} by {owner}.",
-    "someone": "the care manager"
+    "someone": "the care manager",
+    "close": "Close",
+    "justNow": "just now"
   },
   "pin": {
     "phoneLabel": "Phone number",

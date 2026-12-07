@@ -64,7 +64,7 @@ export function ChangePasswordForm({ hasPassword, required }: ChangePasswordForm
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-[var(--color-error)] bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
+          className="rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
         >
           {error}
         </p>
@@ -98,7 +98,7 @@ export function ChangePasswordForm({ hasPassword, required }: ChangePasswordForm
       <button
         type="submit"
         disabled={busy || (hasPassword && current === "") || next === ""}
-        className="btn-base btn-primary touch-target w-full disabled:opacity-50"
+        className="btn-base btn-primary touch-target w-full text-base disabled:opacity-50"
       >
         {busy ? t("submitting") : t("submit")}
       </button>

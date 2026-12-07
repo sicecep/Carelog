@@ -57,7 +57,7 @@ export function AuthShell({ appName, illustration = "onboarding-01-connect.webp"
  * The CareLog mark: a leaf-heart in sage and forest with a terracotta dot,
  * on a white rounded square, and the name. Inline SVG, no request.
  */
-function AppMark({ appName }: { appName: string }) {
+export function AppMark({ appName }: { appName: string }) {
   return (
     <div className="absolute top-[calc(1.25rem+env(safe-area-inset-top))] left-4 flex items-center gap-2 group-has-[[data-auth-bare]]:static group-has-[[data-auth-bare]]:mr-auto group-has-[[data-auth-bare]]:mt-5 group-has-[[data-auth-bare]]:ml-5">
       <span aria-hidden="true" className="relative flex h-10 w-10 items-center justify-center rounded-[14px] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">

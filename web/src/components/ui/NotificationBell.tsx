@@ -3,8 +3,35 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { Bell } from "lucide-react";
+import { Bell, Clock, Lock, Smartphone, UserRound, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { notificationApi, APIError, type Notification } from "@/lib/api-client";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+
+// Icon circle per type, in its status colour (landing-and-account-flows.md
+// §4): locked = error, overdue task = warning, new device = info.
+const TYPE_STYLE: Record<string, { icon: LucideIcon; tone: string }> = {
+  caregiver_pin_locked: { icon: Lock, tone: "bg-[var(--color-error-soft)] text-[var(--color-error-ink)]" },
+  task_overdue: { icon: Clock, tone: "bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]" },
+  caregiver_new_device: { icon: Smartphone, tone: "bg-[var(--color-contrib-c1-soft)] text-[var(--color-contrib-c1-ink)]" },
+  username_changed: { icon: UserRound, tone: "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]" },
+};
+const FALLBACK_STYLE = { icon: Bell, tone: "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]" };
+
+const MINUTE_MS = 60_000;
+const HOUR_MIN = 60;
+const DAY_MIN = 24 * HOUR_MIN;
+
+/** "5 menit lalu", "kemarin": relative to now, in the app locale. */
+function relativeTime(iso: string, locale: string, justNow: string): string {
+  const mins = Math.round((Date.parse(iso) - Date.now()) / MINUTE_MS);
+  if (Number.isNaN(mins)) return "";
+  if (Math.abs(mins) < 1) return justNow;
+  const rtf = new Intl.RelativeTimeFormat(locale === "id" ? "id" : "en", { numeric: "auto" });
+  if (Math.abs(mins) < HOUR_MIN) return rtf.format(mins, "minute");
+  if (Math.abs(mins) < DAY_MIN) return rtf.format(Math.round(mins / HOUR_MIN), "hour");
+  return rtf.format(Math.round(mins / DAY_MIN), "day");
+}
 
 interface NotificationBellProps {
   workspaceId: string;
@@ -115,20 +142,37 @@ export function NotificationBell({
     }
   };
 
+  // Where tapping an item goes: Tim for caregiver sign-in alerts, the
+  // recipient's Tugas for an overdue task, Akun for a renamed username.
+  const targetOf = (n: Notification): string | null => {
+    switch (n.type) {
+      case "caregiver_pin_locked":
+      case "caregiver_new_device":
+        return `/${locale}/careteam`;
+      case "task_overdue":
+        return n.payload.recipient_id ? `/${locale}/recipients/${n.payload.recipient_id}?tab=tasks` : null;
+      case "username_changed":
+        return `/${locale}/settings`;
+      default:
+        return n.payload.recipient_id ? `/${locale}/recipients/${n.payload.recipient_id}` : null;
+    }
+  };
+
   return (
-    <div className="relative">
+    <>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(true)}
         aria-label={t("openAria", { count: unread })}
         aria-expanded={open}
+        data-testid="notification-bell"
         className="btn-base btn-secondary btn-icon touch-target relative"
       >
         <Bell size={20} aria-hidden="true" />
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-error-ink)] px-1 text-xs font-bold text-[var(--color-text-inverse)]"
+            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-error-ink)] px-1 text-xs font-bold text-[var(--color-text-inverse)]"
           >
             {unread}
           </span>
@@ -136,68 +180,68 @@ export function NotificationBell({
       </button>
 
       {open && (
-        <div
-          role="dialog"
-          aria-label={t("title")}
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] rounded-lg border-2 border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-lg"
+        <BottomSheet
+          open
+          onClose={() => setOpen(false)}
+          title={t("title")}
+          subtitle={unread > 0 ? t("unreadCount", { count: unread }) : undefined}
+          closeLabel={t("close")}
         >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[var(--color-text)]">
-              {t("title")}
-            </h2>
+          <div className="pb-1" data-testid="notification-sheet">
             {unread > 0 && (
               <button
                 type="button"
                 onClick={markAllRead}
-                className="text-sm underline text-[var(--color-text-muted)]"
+                data-testid="notification-mark-all"
+                className="touch-target -mt-1 mb-2 ml-auto flex items-center rounded-md px-2 text-base font-semibold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)]"
               >
                 {t("markAllRead")}
               </button>
             )}
+            {items.length === 0 ? (
+              <p className="py-6 text-center text-base text-[var(--color-text-muted)]">{t("empty")}</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {items.map((n) => {
+                  const body = renderBody(n);
+                  const href = targetOf(n);
+                  const { icon: Icon, tone } = TYPE_STYLE[n.type] ?? FALLBACK_STYLE;
+                  const content = (
+                    <>
+                      <span aria-hidden="true" className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", tone)}>
+                        <Icon size={20} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-base font-semibold text-[var(--color-text)]">{renderTitle(n)}</span>
+                        {body && <span className="block text-base wrap-anywhere text-[var(--color-text-muted)]">{body}</span>}
+                        <span className="block text-base text-[var(--color-text-muted)]">{relativeTime(n.created_at, locale, t("justNow"))}</span>
+                      </span>
+                      {!n.read_at && (
+                        <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
+                      )}
+                    </>
+                  );
+                  const cls = cn(
+                    "flex w-full gap-3 rounded-lg p-3 text-left",
+                    n.read_at ? "bg-[var(--color-surface)]" : "bg-[var(--color-accent-soft)]"
+                  );
+                  return (
+                    <li key={n.id} data-testid={`notification-${n.id}`} data-unread={!n.read_at || undefined}>
+                      {href ? (
+                        <Link href={href} onClick={() => setOpen(false)} className={cn(cls, "hover:bg-[var(--color-surface-hover)]")}>
+                          {content}
+                        </Link>
+                      ) : (
+                        <div className={cls}>{content}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-
-          {items.length === 0 ? (
-            <p className="mt-3 text-sm text-[var(--color-text-muted)]">{t("empty")}</p>
-          ) : (
-            <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto">
-              {items.map((n) => {
-                const body = renderBody(n);
-                const href = n.payload.recipient_id
-                  ? `/${locale}/recipients/${n.payload.recipient_id}`
-                  : null;
-                const content = (
-                  <>
-                    <p className="text-sm font-semibold text-[var(--color-text)]">
-                      {renderTitle(n)}
-                    </p>
-                    {body && (
-                      <p className="mt-1 text-sm text-[var(--color-text-muted)]">{body}</p>
-                    )}
-                  </>
-                );
-                return (
-                  <li
-                    key={n.id}
-                    className={`rounded-lg border-2 p-2 ${
-                      n.read_at
-                        ? "border-[var(--color-border)]"
-                        : "border-[var(--color-border-strong)]"
-                    }`}
-                  >
-                    {href ? (
-                      <Link href={href} onClick={() => setOpen(false)} className="block">
-                        {content}
-                      </Link>
-                    ) : (
-                      content
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        </BottomSheet>
       )}
-    </div>
+    </>
   );
 }

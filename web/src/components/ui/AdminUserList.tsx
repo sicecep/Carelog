@@ -2,9 +2,22 @@
 
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AdminUser, adminApi, APIError } from "@/lib/api-client";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+
+// "r•••@contoh.id", "0812 •••• 7890": enough to recognise an applicant
+// without spelling their contact details out on a shared screen.
+const SHOWN_DIGITS = 4;
+function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  return domain ? `${local.charAt(0)}•••@${domain}` : email;
+}
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length > SHOWN_DIGITS * 2 ? `${digits.slice(0, SHOWN_DIGITS)} •••• ${digits.slice(-SHOWN_DIGITS)}` : phone;
+}
 
 interface AdminUserListProps {
   initialUsers: AdminUser[];
@@ -26,6 +39,12 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
   // once, kept only in memory, and cleared when dismissed.
   const [tempPassword, setTempPassword] = useState<{ name: string; value: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  // The confirm sheets that replace window.confirm / window.prompt.
+  const [rejecting, setRejecting] = useState<AdminUser | null>(null);
+  const [reason, setReason] = useState("");
+  const [resetting, setResetting] = useState<AdminUser | null>(null);
+  // Menunggu ({n}): the pending count, kept while other tabs are open.
+  const [pendingCount, setPendingCount] = useState(initialUsers.length);
 
   const load = useCallback(
     async (status: Tab) => {
@@ -34,6 +53,7 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
       try {
         const res = await adminApi.listUsers(status);
         setUsers(res.data ?? []);
+        if (status === "pending") setPendingCount(res.data?.length ?? 0);
       } catch (err) {
         setError(err instanceof APIError ? err.message : t("errorGeneric"));
       } finally {
@@ -56,6 +76,7 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
       await adminApi.approve(userId);
       // Drop the row: it no longer belongs in the list being viewed.
       setUsers((prev) => prev.filter((u) => u.id !== userId));
+      if (tab === "pending") setPendingCount((n) => Math.max(0, n - 1));
     } catch (err) {
       setError(err instanceof APIError ? err.message : t("errorGeneric"));
     } finally {
@@ -63,16 +84,18 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
     }
   };
 
-  const handleReject = async (userId: string) => {
-    if (!window.confirm(t("confirmReject"))) return;
-    // Reason is optional — an empty prompt is a valid rejection.
-    const reason = window.prompt(t("reasonPrompt")) ?? undefined;
-
+  const handleReject = async () => {
+    if (!rejecting) return;
+    const userId = rejecting.id;
     setBusyId(userId);
     setError(null);
     try {
-      await adminApi.reject(userId, reason || undefined);
+      // Reason is optional: an empty one is a valid rejection.
+      await adminApi.reject(userId, reason.trim() || undefined);
       setUsers((prev) => prev.filter((u) => u.id !== userId));
+      if (tab === "pending") setPendingCount((n) => Math.max(0, n - 1));
+      setRejecting(null);
+      setReason("");
     } catch (err) {
       setError(err instanceof APIError ? err.message : t("errorGeneric"));
     } finally {
@@ -82,8 +105,9 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
 
   const displayName = (u: AdminUser) => u.full_name?.trim() || u.email || u.phone || u.id;
 
-  const handleResetPassword = async (u: AdminUser) => {
-    if (!window.confirm(t("confirmReset", { name: displayName(u) }))) return;
+  const handleResetPassword = async () => {
+    if (!resetting) return;
+    const u = resetting;
     setBusyId(u.id);
     setError(null);
     try {
@@ -92,6 +116,7 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
         setCopied(false);
         setTempPassword({ name: displayName(u), value: res.data.temporary_password });
       }
+      setResetting(null);
     } catch (err) {
       setError(err instanceof APIError ? err.message : t("errorGeneric"));
     } finally {
@@ -126,7 +151,7 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
 
   return (
     <div>
-      <div className="mb-4 flex gap-2" role="tablist">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist">
         {TABS.map((s) => (
           <button
             key={s}
@@ -134,18 +159,16 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
             role="tab"
             aria-selected={tab === s}
             onClick={() => switchTab(s)}
-            className={cn(
-              "btn-base touch-target px-4",
-              tab === s ? "btn-primary" : "btn-secondary"
-            )}
+            data-testid={`admin-tab-${s}`}
+            className={cn("btn-base touch-target px-4 text-base", tab === s ? "btn-primary" : "btn-secondary")}
           >
-            {tabLabel(s)}
+            {s === "pending" ? t("tabPendingCount", { count: pendingCount }) : tabLabel(s)}
           </button>
         ))}
       </div>
 
       {error && (
-        <p role="alert" className="mb-3 text-sm text-[var(--color-error-ink)]">
+        <p role="alert" className="mb-3 rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]">
           {error}
         </p>
       )}
@@ -153,7 +176,7 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
       {tempPassword && (
         <div
           role="status"
-          className="mb-4 space-y-3 rounded-lg border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-4 text-[var(--color-warning-ink)]"
+          className="mb-4 space-y-3 rounded-lg bg-[var(--color-warning-soft)] p-4 text-[var(--color-warning-ink)]"
         >
           <p className="font-semibold">{t("tempPasswordTitle", { name: tempPassword.name })}</p>
           <div className="flex flex-wrap items-center gap-3">
@@ -165,7 +188,7 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
               {copied ? t("copied") : t("copy")}
             </button>
           </div>
-          <p className="text-sm">{t("tempPasswordHelp")}</p>
+          <p className="text-base">{t("tempPasswordHelp")}</p>
           <button
             type="button"
             onClick={() => setTempPassword(null)}
@@ -189,62 +212,63 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
             return (
               <li
                 key={u.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-4"
+                data-testid={`admin-user-${u.id}`}
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
               >
-                {/* Full width on a phone, so the name and email show whole
-                    and the buttons wrap below: an admin must see who they are
-                    approving. Side by side from sm up. */}
-                <div className="w-full min-w-0 sm:w-auto sm:flex-1">
-                  <p className="font-semibold wrap-anywhere text-[var(--color-text)]">
-                    {displayName(u)}
-                    {u.is_super_admin && (
-                      <span className="ml-2 rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-normal text-[var(--color-accent-ink)]">
-                        {t("superAdminBadge")}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-sm wrap-anywhere text-[var(--color-text-muted)]">
-                    {[u.email, u.phone].filter(Boolean).join(" · ")}
-                  </p>
-                  <p className="text-xs text-[var(--color-text-muted)]">
-                    {t("signedUp")} {formatDate(u.created_at)}
-                  </p>
-                  {u.rejection_reason && (
-                    <p className="mt-1 text-xs text-[var(--color-error-ink)]">
-                      {t("reasonLabel")}: {u.rejection_reason}
-                    </p>
+                <p className="text-base font-semibold wrap-anywhere text-[var(--color-text)]">
+                  {displayName(u)}
+                  {u.is_super_admin && (
+                    <span className="ml-2 rounded-sm bg-[var(--color-accent-soft)] px-2 text-base font-medium text-[var(--color-accent-ink)]">
+                      {t("superAdminBadge")}
+                    </span>
                   )}
-                </div>
+                </p>
+                <p className="text-base wrap-anywhere text-[var(--color-text-muted)]">
+                  {[u.email && maskEmail(u.email), u.phone && maskPhone(u.phone)].filter(Boolean).join(" · ")}
+                </p>
+                <p className="text-base text-[var(--color-text-muted)]">{t("signedUpOn", { date: formatDate(u.created_at) })}</p>
+                {u.rejection_reason && (
+                  <p className="mt-1 text-base text-[var(--color-error-ink)]">
+                    {t("reasonLabel")}: {u.rejection_reason}
+                  </p>
+                )}
 
-                <div className="flex w-full items-center gap-2 sm:w-auto">
+                <div className="mt-3 grid grid-cols-2 gap-3">
                   {u.approval_status !== "approved" && (
                     <button
                       type="button"
                       onClick={() => handleApprove(u.id)}
                       disabled={busy}
-                      className="btn-base btn-primary touch-target px-4 disabled:opacity-50"
+                      data-testid={`admin-approve-${u.id}`}
+                      className="btn-base btn-primary touch-target text-base"
                     >
-                      {busy ? t("approving") : t("approve")}
+                      {busy && <Loader2 size={20} aria-hidden="true" className="animate-spin" />}
+                      {t("approve")}
                     </button>
                   )}
                   {u.approval_status === "approved" && !u.is_super_admin && (
                     <button
                       type="button"
-                      onClick={() => handleResetPassword(u)}
+                      onClick={() => setResetting(u)}
                       disabled={busy}
-                      className="btn-base btn-secondary touch-target px-4 disabled:opacity-50"
+                      data-testid={`admin-reset-${u.id}`}
+                      className="btn-base btn-secondary touch-target px-3 text-base leading-tight"
                     >
-                      {busy ? t("resetting") : t("resetPassword")}
+                      {t("resetPassword")}
                     </button>
                   )}
                   {u.approval_status !== "rejected" && (
                     <button
                       type="button"
-                      onClick={() => handleReject(u.id)}
+                      onClick={() => {
+                        setReason("");
+                        setRejecting(u);
+                      }}
                       disabled={busy}
-                      className="btn-base btn-ghost touch-target px-4 text-[var(--color-error-ink)] hover:bg-[var(--color-error-soft)] disabled:opacity-50"
+                      data-testid={`admin-reject-${u.id}`}
+                      className="btn-base btn-secondary touch-target text-base"
                     >
-                      {busy ? t("rejecting") : t("reject")}
+                      {t("reject")}
                     </button>
                   )}
                 </div>
@@ -252,6 +276,74 @@ export function AdminUserList({ initialUsers }: AdminUserListProps) {
             );
           })}
         </ul>
+      )}
+      {rejecting && (
+        <BottomSheet
+          open
+          onClose={() => busyId !== rejecting.id && setRejecting(null)}
+          title={t("rejectTitle", { name: displayName(rejecting) })}
+          closeLabel={t("close")}
+          footer={
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" autoFocus onClick={() => setRejecting(null)} className="btn-base btn-primary touch-target text-base">
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleReject()}
+                disabled={busyId === rejecting.id}
+                data-testid="admin-reject-confirm"
+                className="btn-base btn-danger touch-target text-base"
+              >
+                {busyId === rejecting.id && <Loader2 size={20} aria-hidden="true" className="animate-spin" />}
+                {t("reject")}
+              </button>
+            </div>
+          }
+        >
+          <p className="text-base text-[var(--color-text-muted)]">{t("rejectBody", { name: displayName(rejecting) })}</p>
+          <label htmlFor="admin-reject-reason" className="mt-4 mb-1 block text-base font-semibold text-[var(--color-text)]">
+            {t("reasonOptional")}
+          </label>
+          <textarea
+            id="admin-reject-reason"
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t("reasonPlaceholder")}
+            rows={3}
+            data-testid="admin-reject-reason"
+            className="w-full rounded-md border-[1.5px] border-[var(--color-border-control)] bg-[var(--color-surface)] px-4 py-3 text-base text-[var(--color-text)]"
+          />
+        </BottomSheet>
+      )}
+
+      {resetting && (
+        <BottomSheet
+          open
+          onClose={() => busyId !== resetting.id && setResetting(null)}
+          title={t("resetTitle", { name: displayName(resetting) })}
+          closeLabel={t("close")}
+          footer={
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" autoFocus onClick={() => setResetting(null)} className="btn-base btn-primary touch-target text-base">
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetPassword()}
+                disabled={busyId === resetting.id}
+                data-testid="admin-reset-confirm"
+                className="btn-base btn-danger touch-target text-base"
+              >
+                {busyId === resetting.id && <Loader2 size={20} aria-hidden="true" className="animate-spin" />}
+                {t("resetConfirm")}
+              </button>
+            </div>
+          }
+        >
+          <p className="pb-1 text-base text-[var(--color-text-muted)]">{t("confirmReset", { name: displayName(resetting) })}</p>
+        </BottomSheet>
       )}
     </div>
   );

@@ -69,7 +69,7 @@ export function RegisterForm() {
     return (
       <div
         role="status"
-        className="space-y-4 rounded-md border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-4 text-[var(--color-success-ink)]"
+        className="space-y-4 rounded-md bg-[var(--color-success-soft)] px-4 py-4 text-[var(--color-success-ink)]"
       >
         <p className="text-lg font-semibold">{t("successTitle")}</p>
         <p className="text-base">{t("success")}</p>
@@ -85,7 +85,7 @@ export function RegisterForm() {
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-[var(--color-error)] bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
+          className="rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
         >
           {error}
         </p>
@@ -105,12 +105,12 @@ export function RegisterForm() {
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           placeholder={t("fullNamePlaceholder")}
-          className="input-base mt-1 block w-full"
+          className="input-base mt-1 block w-full text-base!"
         />
       </div>
 
       <fieldset className="space-y-4">
-        <legend className="text-sm text-[var(--color-text-muted)]">{t("identityHint")}</legend>
+        <legend className="text-base text-[var(--color-text-muted)]">{t("identityHint")}</legend>
         <div>
           <label htmlFor="reg-email" className="block text-base font-medium text-[var(--color-text)]">
             {t("emailLabel")}
@@ -125,7 +125,7 @@ export function RegisterForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t("emailPlaceholder")}
-            className="input-base mt-1 block w-full"
+            className="input-base mt-1 block w-full text-base!"
           />
         </div>
         <div>
@@ -141,7 +141,7 @@ export function RegisterForm() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder={t("phonePlaceholder")}
-            className="input-base mt-1 block w-full"
+            className="input-base mt-1 block w-full text-base!"
           />
         </div>
       </fieldset>
@@ -165,7 +165,7 @@ export function RegisterForm() {
       <button
         type="submit"
         disabled={busy || fullName.trim() === ""}
-        className="btn-base btn-primary touch-target w-full disabled:opacity-50"
+        className="btn-base btn-primary touch-target w-full text-base disabled:opacity-50"
       >
         {busy ? t("submitting") : t("submit")}
       </button>

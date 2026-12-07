@@ -42,7 +42,7 @@ async function main() {
     const landingText = await page.innerText("body");
     check("2a. ID landing shows register choice", landingText.includes("Buat akun"));
     check("2b. ID landing shows login choice", landingText.includes("Masuk"));
-    check("2c. landing tagline renders", landingText.includes("Perawatan harian"));
+    check("2c. landing headline renders", landingText.includes("Lebih dekat di setiap momen"));
 
     const regBox = await page.locator("a", { hasText: "Buat akun" }).boundingBox();
     const logBox = await page.locator("a", { hasText: "Masuk" }).first().boundingBox();
@@ -88,7 +88,7 @@ async function main() {
       () => check("4a. register button -> /id/register", false, page.url())
     );
     const regText = await page.innerText("body");
-    check("4b. register page is register framed", regText.includes("Buat akun Anda"));
+    check("4b. register page is register framed", regText.includes("Buat akun pengelola"));
     check("4c. register has sign-in cross-link", regText.includes("Sudah punya akun?"));
 
     // ── 5. Register form creates a pending account (login revamp PR 2) ────
@@ -116,15 +116,15 @@ async function main() {
     // ── 6. English locale ─────────────────────────────────────────────────
     await page.goto(`${WEB}/en`, { waitUntil: "networkidle" });
     const enLanding = await page.innerText("body");
-    check("6a. EN landing shows register choice", enLanding.includes("Create account"));
+    check("6a. EN landing shows register choice", enLanding.includes("Create a free account"));
     check("6b. EN landing shows login choice", enLanding.includes("Sign in"));
-    await page.locator("a", { hasText: "Create account" }).click();
+    await page.locator("a", { hasText: "Create a free account" }).click();
     await page.waitForURL("**/en/register", { timeout: 5000 }).then(
       () => check("6c. EN register button -> /en/register", true, page.url()),
       () => check("6c. EN register button -> /en/register", false, page.url())
     );
     const enReg = await page.innerText("body");
-    check("6d. EN register page is register framed", enReg.includes("Create your account"));
+    check("6d. EN register page is register framed", enReg.includes("Create an owner account"));
     check("6e. no raw key path on EN register", !/register\.[a-zA-Z]/.test(enReg));
 
     check("no console/page errors", errors.length === 0, errors.join(" | ") || "none");

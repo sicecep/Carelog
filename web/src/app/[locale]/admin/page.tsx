@@ -66,8 +66,8 @@ export default async function AdminPage({ params }: AdminPageProps) {
         title={t("title")}
       />
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <h1 className="mb-6 text-2xl font-medium text-[var(--color-text)]">
+      <main className="mx-auto max-w-xl px-4 py-6 sm:px-6">
+        <h1 className="mb-4 font-heading text-[22px] font-bold text-[var(--color-text)]">
           {t("pendingHeading")}
         </h1>
 

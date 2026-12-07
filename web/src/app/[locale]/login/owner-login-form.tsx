@@ -6,6 +6,7 @@ import { authApi, APIError } from "@/lib/api-client";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { SupportWhatsAppLink } from "@/components/ui/SupportWhatsAppLink";
 import { hardNavigate } from "@/lib/hard-navigate";
+import { saveRejectionReason } from "@/lib/rejection-reason";
 
 interface OwnerLoginFormProps {
   // Digits-only WhatsApp number of the platform owner (SUPPORT_WHATSAPP),
@@ -40,6 +41,7 @@ export function OwnerLoginForm({ supportWhatsApp }: OwnerLoginFormProps) {
       // session cookies, and the next page must render on the server with
       // them (same reasoning as the PIN form).
       if (result.status === "pending" || result.status === "rejected") {
+        saveRejectionReason(result.status === "rejected" ? result.rejection_reason : undefined);
         hardNavigate(`/${locale}/pending?status=${result.status}`);
         return;
       }

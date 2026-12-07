@@ -71,6 +71,9 @@ type PasswordLoginResponse struct {
 	Status                 string `json:"status"`
 	Next                   string `json:"next,omitempty"`
 	PasswordChangeRequired bool   `json:"password_change_required"`
+	// RejectionReason is the admin's reason, shown on the "Ditolak" page.
+	// Only ever returned to the account holder (the password was correct).
+	RejectionReason string `json:"rejection_reason,omitempty"`
 }
 
 // handlePasswordLogin handles POST /auth/password/login.
@@ -98,7 +101,11 @@ func (h *AuthHandlers) handlePasswordLogin(w http.ResponseWriter, r *http.Reques
 	// password was correct, so revealing the status here leaks nothing a
 	// stranger could learn.
 	if user.ApprovalStatus == "pending" || user.ApprovalStatus == "rejected" {
-		OK(w, ptr(PasswordLoginResponse{Status: user.ApprovalStatus}))
+		resp := PasswordLoginResponse{Status: user.ApprovalStatus}
+		if user.ApprovalStatus == "rejected" {
+			resp.RejectionReason = user.RejectionReason.String
+		}
+		OK(w, ptr(resp))
 		return nil
 	}
 
