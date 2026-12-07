@@ -14,6 +14,8 @@ interface PasswordInputProps {
   hint?: string;
   required?: boolean;
   name?: string;
+  /** Error state: red border and aria-invalid (wrong credentials). */
+  invalid?: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export function PasswordInput({
   hint,
   required = true,
   name,
+  invalid = false,
 }: PasswordInputProps) {
   const t = useTranslations("auth");
   const id = useId();
@@ -53,7 +56,8 @@ export function PasswordInput({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-describedby={hint ? hintId : undefined}
-          className="input-base block w-full pr-14"
+          aria-invalid={invalid || undefined}
+          className={`input-base block w-full pr-14 ${invalid ? "border-2! border-[color:var(--color-error)]!" : ""}`}
         />
         <button
           type="button"
@@ -66,7 +70,7 @@ export function PasswordInput({
         </button>
       </div>
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-[var(--color-text-muted)]">
+        <p id={hintId} className="mt-1 text-base text-[var(--color-text-muted)]">
           {hint}
         </p>
       )}

@@ -2,11 +2,22 @@
 
 import { useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
+import { Lock, UserRound } from "lucide-react";
 import { authApi, APIError } from "@/lib/api-client";
+import { AuthBare, AuthCompact } from "@/components/ui/AuthShell";
 import { PinPad } from "@/components/ui/PinPad";
 import { hardNavigate } from "@/lib/hard-navigate";
 
 type Step = "identifier" | "pin" | "forgot-sent";
+
+// A phone number is shown as "0812 •••• 7890" on the PIN step; a username as typed.
+const MIN_PHONE_DIGITS = 8;
+const SHOWN_DIGITS = 4;
+function maskIdentifier(identifier: string): string {
+  const digits = identifier.replace(/\D/g, "");
+  if (digits.length < MIN_PHONE_DIGITS || /[a-z]/i.test(identifier)) return identifier;
+  return `${digits.slice(0, SHOWN_DIGITS)} •••• ${digits.slice(-SHOWN_DIGITS)}`;
+}
 
 /**
  * Caregiver sign-in: phone number or username, then PIN (AUTH-005, login
@@ -17,13 +28,15 @@ type Step = "identifier" | "pin" | "forgot-sent";
  * viewport on a small phone, and because the identifier is usually
  * remembered by the browser while the PIN never is.
  */
-export function PinLoginForm() {
+export function PinLoginForm({ title }: { title: string }) {
   const t = useTranslations("pin");
+  const tSignin = useTranslations("signin");
   const locale = useLocale();
 
   const [step, setStep] = useState<Step>("identifier");
   const [identifier, setIdentifier] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
 
   function submitIdentifier(e: React.FormEvent<HTMLFormElement>) {
@@ -40,6 +53,7 @@ export function PinLoginForm() {
   async function submitPin(pin: string) {
     setBusy(true);
     setError(null);
+    setLocked(false);
     try {
       await authApi.pinLogin(identifier.trim(), pin);
       // Full document navigation, NOT router.push. The API just set the
@@ -52,7 +66,8 @@ export function PinLoginForm() {
       // unknown account, so the copy can't either. Only the lock is
       // distinguishable, because it changes what the caregiver should do.
       const code = err instanceof APIError ? err.code : "";
-      setError(code === "pin_locked" ? t("locked") : t("incorrect"));
+      if (code === "pin_locked") setLocked(true);
+      else setError(t("incorrect"));
       setBusy(false);
     }
   }
@@ -73,9 +88,10 @@ export function PinLoginForm() {
   if (step === "forgot-sent") {
     return (
       <div className="space-y-6 text-center">
+        <AuthCompact />
         <p
           role="status"
-          className="rounded-md border border-[var(--color-success)] bg-[var(--color-success-soft)] px-4 py-4 text-base text-[var(--color-success-ink)]"
+          className="rounded-md bg-[var(--color-success-soft)] px-4 py-4 text-base text-[var(--color-success-ink)]"
         >
           {t("resetRequested")}
         </p>
@@ -85,7 +101,7 @@ export function PinLoginForm() {
             setStep("identifier");
             setError(null);
           }}
-          className="btn-base w-full border border-[var(--color-border-control)] bg-[var(--color-surface)] text-[var(--color-text)]"
+          className="btn-base btn-secondary touch-target w-full text-base"
         >
           {t("back")}
         </button>
@@ -94,49 +110,69 @@ export function PinLoginForm() {
   }
 
   if (step === "pin") {
+    const shown = identifier.trim();
+    const backToIdentifier = () => {
+      setStep("identifier");
+      setError(null);
+      setLocked(false);
+    };
     return (
-      // The keypad sits at the bottom of the screen, in thumb reach.
-      <div className="flex flex-1 flex-col gap-6">
-        <div className="text-center">
-          <h2 className="text-2xl font-semibold text-[var(--color-text)]">{t("enterPin")}</h2>
-          <p className="mt-1 text-base wrap-anywhere text-[var(--color-text-muted)]">{identifier.trim()}</p>
-        </div>
-
-        <div className="mt-auto">
-          <PinPad onComplete={submitPin} disabled={busy} error={error} />
-        </div>
-
-        <div className="space-y-1">
+      // The keypad sits low on the screen, in thumb reach.
+      <div className="flex flex-1 flex-col gap-5">
+        <AuthBare />
+        <div className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pr-1 pl-3" data-testid="pin-identity">
+          <span
+            aria-hidden="true"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--color-contrib-c1-soft)] text-[var(--color-contrib-c1-ink)]"
+          >
+            {/* No name before sign-in: a person, not the first digit. */}
+            <UserRound size={24} />
+          </span>
+          <span className="min-w-0 flex-1 text-base font-semibold wrap-anywhere text-[var(--color-text)]">{maskIdentifier(shown)}</span>
           <button
             type="button"
-            onClick={requestReset}
+            onClick={backToIdentifier}
             disabled={busy}
-            className="touch-target w-full text-base text-[var(--color-accent-hover)] underline"
+            aria-label={tSignin("changeIdentityAria")}
+            className="touch-target shrink-0 rounded-md px-3 text-base font-semibold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)]"
           >
-            {t("forgotPin")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setStep("identifier");
-              setError(null);
-            }}
-            disabled={busy}
-            className="touch-target w-full text-base text-[var(--color-text-muted)]"
-          >
-            {t("changeNumber")}
+            {tSignin("changeIdentity")}
           </button>
         </div>
+        <h2 className="text-center font-heading text-[22px] font-bold text-[var(--color-text)]">{t("enterPin")}</h2>
+
+        {locked && (
+          <div role="alert" className="flex gap-2 rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]" data-testid="pin-locked">
+            <Lock size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>
+              <strong className="block font-semibold">{tSignin("lockedTitle")}</strong>
+              {tSignin("lockedBody")}
+            </span>
+          </div>
+        )}
+
+        <PinPad onComplete={submitPin} disabled={busy} error={error} />
+
+        <button
+          type="button"
+          onClick={requestReset}
+          disabled={busy}
+          className="touch-target mt-auto w-full rounded-md text-base font-semibold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)]"
+        >
+          {t("forgotPin")}
+        </button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submitIdentifier} className="flex flex-1 flex-col gap-6">
+    <form onSubmit={submitIdentifier} className="flex flex-1 flex-col gap-5">
+      <AuthCompact />
+      <h2 className="font-heading text-[22px] font-bold text-[var(--color-text)]">{title}</h2>
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-[var(--color-error)] bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
+          className="rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
         >
           {error}
         </p>
@@ -161,13 +197,13 @@ export function PinLoginForm() {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           placeholder={t("identifierPlaceholder")}
-          className="input-base mt-2 w-full"
+          className="input-base mt-2 w-full text-base!"
         />
         <p className="mt-2 text-base text-[var(--color-text-muted)]">{t("identifierHint")}</p>
       </div>
 
       {/* Pinned to the bottom of the sheet: the thumb zone. */}
-      <button type="submit" className="btn-base btn-primary touch-target mt-auto w-full text-lg">
+      <button type="submit" className="btn-base btn-primary touch-target mt-auto w-full text-base">
         {t("continue")}
       </button>
     </form>

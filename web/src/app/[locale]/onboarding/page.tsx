@@ -3,11 +3,9 @@
 import { useState, useCallback, useEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Card, CardContent } from "@/components/ui/Card";
 import { CareTypeChip } from "@/components/ui/Chip";
-import { ArrowLeft, CircleCheck, UserRound } from "lucide-react";
+import { AuthShell } from "@/components/ui/AuthShell";
+import { ChevronLeft, CircleAlert, Loader2 } from "lucide-react";
 import {
   CARE_TYPES,
   DEFAULT_MODULES_FOR_CARE_TYPE,
@@ -29,7 +27,6 @@ type Step = 1 | 2 | 3;
 export default function OnboardingPage() {
   const t = useTranslations("onboarding");
   const tCommon = useTranslations("common");
-  const tNav = useTranslations("nav");
   const locale = useLocale();
   const router = useRouter();
   // ?new=1 arrives from the Add Recipient button on an existing workspace:
@@ -48,6 +45,8 @@ export default function OnboardingPage() {
   // always resolve. Track the load so the submit button can't fire before the
   // ID is known — the API rejects a create without X-Workspace-ID.
   const [workspace, setWorkspace] = useState<AuthWorkspace | null>(null);
+  // "Selamat datang, {first name}": the signed-in owner's own name.
+  const [firstName, setFirstName] = useState("");
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
 
   useEffect(() => {
@@ -57,6 +56,7 @@ export default function OnboardingPage() {
         const list = res.data?.workspaces ?? [];
         const active = list.find((w) => w.active) ?? list[0] ?? null;
         setWorkspace(active);
+        setFirstName(res.data?.user.full_name?.trim().split(/\s+/)[0] ?? "");
         if (!active) {
           console.warn("onboarding: no workspace found for user");
         }
@@ -129,166 +129,162 @@ export default function OnboardingPage() {
     }
   };
 
-  // Where "back" from each step leads. Step 2 normally returns to the welcome
-  // intro; in direct-add mode there is no intro, so it exits to the
-  // recipients list instead.
+  // Where "back" from step 2 leads: the welcome intro, or (direct add) the
+  // recipients list it came from.
   const exitStep2 = useCallback(() => {
     if (directAdd) router.push(`/${locale}/recipients`);
     else setStep(1);
   }, [directAdd, locale, router]);
 
-  const backLabels = {
-    1: "",
-    2: directAdd ? tNav("recipients") : t("welcome"),
-    3: t("createProfile"),
-  };
+  // ── 1. Welcome (signin-akun-onboarding.md §3.1) ──────────────────────
+  if (step === 1) {
+    const steps = [t("welcomeStep1"), t("welcomeStep2"), t("welcomeStep3")];
+    return (
+      <AuthShell appName={tCommon("appName")} illustration="onboarding-02-log.webp">
+        <div className="flex flex-1 flex-col" data-testid="onboarding-welcome">
+          <h1 className="font-heading text-2xl font-bold text-[var(--color-text)]">
+            {firstName ? t("welcomeNamed", { name: firstName }) : t("welcome")}
+          </h1>
+          <p className="mt-1 text-base text-[var(--color-text-muted)]">{t("welcomeBody")}</p>
+          <ol className="mt-4 space-y-3">
+            {steps.map((label, i) => (
+              <li key={label} className="flex items-center gap-3 text-base text-[var(--color-text)]">
+                <span
+                  aria-hidden="true"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-base font-bold text-[var(--color-text-inverse)]"
+                >
+                  {i + 1}
+                </span>
+                {label}
+              </li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            onClick={() => setStep(2)}
+            data-testid="onboarding-start"
+            className="btn-base btn-primary touch-target mt-auto w-full text-base"
+          >
+            {t("getStarted")}
+          </button>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  const careTypeName = careType ? t(`careTypeName.${careType}`) : "";
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md">
-        {/* Progress indicator (hidden on step 1) */}
-        {step > 1 && (
-          <div className="mb-6" role="progressbar" aria-valuenow={step - 1} aria-valuemin={1} aria-valuemax={2} aria-label={t("progressLabel")}>
-            <div className="flex justify-between text-xs font-medium text-[var(--color-text-muted)] mb-1">
-              <span>{t("step")} {step - 1} / 2</span>
-              <span>{backLabels[step]}</span>
-            </div>
-            <div className="h-1.5 bg-[var(--color-border)] rounded-full overflow-hidden">
-              <div
-                className="h-full bg-[var(--color-accent)] transition-all duration-300"
-                style={{ width: `${((step - 1) / 2) * 100}%` }}
-              />
-            </div>
-          </div>
-        )}
+    <div className="min-h-dvh bg-[var(--color-bg)]">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={step === 2 ? exitStep2 : () => setStep(2)}
+            aria-label={t("back")}
+            className="touch-target -ml-2 flex items-center justify-center rounded-full text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
+          >
+            <ChevronLeft size={24} aria-hidden="true" />
+          </button>
+          <p className="text-base text-[var(--color-text-muted)]" data-testid="onboarding-step">
+            {t("stepOf", { n: step - 1 })}
+          </p>
+        </div>
+        <div
+          className="mt-1 mb-4 grid grid-cols-2 gap-1.5"
+          role="progressbar"
+          aria-valuenow={step - 1}
+          aria-valuemin={1}
+          aria-valuemax={2}
+          aria-label={t("progressLabel")}
+        >
+          <span className="h-1.5 rounded-full bg-[var(--color-accent)]" />
+          <span className={`h-1.5 rounded-full ${step === 3 ? "bg-[var(--color-accent)]" : "bg-[var(--color-border)]"}`} />
+        </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-[var(--color-error-soft)] border border-[var(--color-error)] text-[var(--color-error-ink)] text-sm" role="alert">
+          <div role="alert" className="mb-4 flex gap-2 rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]">
+            <CircleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
             {error}
           </div>
         )}
 
-        <Card>
-          <CardContent className="space-y-6">
-            {/* Step 1: Welcome */}
-            {step === 1 && (
-              <div className="text-center space-y-6">
-                <div className="mx-auto w-16 h-16 rounded-2xl bg-[var(--color-accent-soft)] flex items-center justify-center">
-                  <UserRound size={32} className="text-[var(--color-accent)]" />
-                </div>
-                <div>
-                  <h1 className="text-3xl font-semibold text-[var(--color-text)]">{t("welcome")}</h1>
-                  <p className="mt-2 text-base text-[var(--color-text-muted)]">{t("welcomeSubtitle")}</p>
-                </div>
-                <Button className="w-full" size="default" onClick={() => setStep(2)}>
-                  {t("getStarted")}
-                </Button>
+        {/* ── 2. Siapa yang Anda rawat? ─────────────────────────────── */}
+        {step === 2 && (
+          <div className="flex flex-1 flex-col gap-5">
+            <h1 className="font-heading text-[22px] font-bold text-[var(--color-text)]">{t("whoTitle")}</h1>
+            <div>
+              <label htmlFor="onboarding-name" className="mb-1 block text-base font-semibold text-[var(--color-text)]">
+                {t("nameLabel")}
+              </label>
+              <input
+                id="onboarding-name"
+                type="text"
+                autoComplete="off"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t("namePlaceholder")}
+                className="input-base w-full text-base!"
+              />
+            </div>
+
+            <fieldset>
+              <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("careTypeLabel")}</legend>
+              <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={t("careTypeLabel")}>
+                {CARE_TYPES.map((id) => (
+                  <CareTypeChip key={id} type={id} selected={careType === id} onSelect={handleCareTypeSelect} t={t} />
+                ))}
               </div>
-            )}
+              {careType === null && name.trim().length > 0 && (
+                <p className="mt-2 text-base text-[var(--color-text-muted)]">{t("careTypeRequired")}</p>
+              )}
+            </fieldset>
 
-            {/* Step 2: Create Profile */}
-            {step === 2 && (
-              <div className="space-y-6">
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="icon" onClick={exitStep2} aria-label={t("back")}>
-                    <ArrowLeft size={20} strokeWidth={1.75} />
-                  </Button>
-                  <h2 className="text-2xl font-semibold text-[var(--color-text)] flex-1">{t("createProfile")}</h2>
-                </div>
+            <RecipientDetailsFields
+              idPrefix="onboarding-details"
+              value={details}
+              onChange={(next) => {
+                setDetails(next);
+                setDetailErrors({});
+              }}
+              errors={detailErrors}
+            />
 
-                <Input
-                  label={t("nameLabel")}
-                  placeholder={t("namePlaceholder")}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoFocus
-                  required
-                  error={!name.trim() && step > 2 ? t("nameRequired") : undefined}
-                />
+            <button
+              type="button"
+              disabled={!canSubmitStep2}
+              onClick={handleStep2Next}
+              data-testid="onboarding-next"
+              className="btn-base btn-primary touch-target mt-auto w-full text-base"
+            >
+              {t("next")}
+            </button>
+          </div>
+        )}
 
-                <fieldset className="space-y-3">
-                  <legend className="text-base font-medium text-[var(--color-text)]">
-                    {t("careTypeLabel")}
-                  </legend>
-                  <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={t("careTypeLabel")}>
-                    {CARE_TYPES.map((id) => (
-                      <CareTypeChip
-                        key={id}
-                        type={id}
-                        selected={careType === id}
-                        onSelect={handleCareTypeSelect}
-                        t={t}
-                      />
-                    ))}
-                  </div>
-                  {careType === null && name.trim().length > 0 && (
-                    <p className="text-sm text-[var(--color-error)]" role="alert">
-                      {t("careTypeRequired")}
-                    </p>
-                  )}
-                </fieldset>
-
-                <RecipientDetailsFields
-                  idPrefix="onboarding-details"
-                  value={details}
-                  onChange={(next) => {
-                    setDetails(next);
-                    setDetailErrors({});
-                  }}
-                  errors={detailErrors}
-                />
-
-                <div className="flex gap-3">
-                  <Button variant="secondary" className="flex-1" onClick={exitStep2}>
-                    {t("back")}
-                  </Button>
-                  <Button className="flex-1" disabled={!canSubmitStep2} onClick={handleStep2Next}>
-                    {t("next")}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Step 3: Customize Modules */}
-            {step === 3 && (
-              <div className="space-y-6">
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="icon" onClick={() => setStep(2)} aria-label={t("back")}>
-                    <ArrowLeft size={20} strokeWidth={1.75} />
-                  </Button>
-                  <h2 className="text-2xl font-semibold text-[var(--color-text)] flex-1">{t("customizeModules")}</h2>
-                </div>
-
-                <p className="text-sm text-[var(--color-text-muted)]">{t("modulesHint")}</p>
-
-                <fieldset className="space-y-2">
-                  <legend className="text-base font-medium text-[var(--color-text)]">
-                    {t("modulesLabel")}
-                  </legend>
-                  <ModulePicker value={enabledModules} onChange={setEnabledModules} label={t("modulesLabel")} />
-                </fieldset>
-
-                <p className="text-xs text-[var(--color-text-muted)] text-center">{t("modulesCanChangeLater")}</p>
-
-                <div className="flex gap-3">
-                  <Button variant="secondary" className="flex-1" onClick={() => setStep(2)}>
-                    {t("back")}
-                  </Button>
-                  <Button
-                    className="flex-1"
-                    loading={submitting}
-                    disabled={!canSubmitStep3 || submitting || workspaceLoading || !workspace}
-                    onClick={handleSubmit}
-                  >
-                    <CircleCheck size={18} className="mr-2" />
-                    {t("createProfileSubmit")}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+        {/* ── 3. Yang dicatat ────────────────────────────────────────── */}
+        {step === 3 && (
+          <div className="flex flex-1 flex-col gap-4">
+            <h1 className="font-heading text-[22px] font-bold wrap-anywhere text-[var(--color-text)]">
+              {t("whatTitle", { name: name.trim() })}
+            </h1>
+            <p className="text-base text-[var(--color-text-muted)]">{t("modulesHint2", { careType: careTypeName })}</p>
+            <ModulePicker value={enabledModules} onChange={setEnabledModules} label={t("modulesLabel")} />
+            <button
+              type="button"
+              disabled={!canSubmitStep3 || submitting || workspaceLoading || !workspace}
+              aria-busy={submitting}
+              onClick={handleSubmit}
+              data-testid="onboarding-submit"
+              className="btn-base btn-primary touch-target mt-auto w-full text-base"
+            >
+              {submitting && <Loader2 size={20} aria-hidden="true" className="animate-spin" />}
+              {t("createProfileSubmit")}
+            </button>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

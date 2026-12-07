@@ -65,7 +65,7 @@ async function main() {
     );
     // Login revamp §7: the login screen asks "Siapa Anda?" first.
     const loginText = await page.innerText("body");
-    check("3b. login page asks for the role", loginText.includes("Siapa Anda?"));
+    check("3b. login page asks for the role", loginText.includes("Pilih cara masuk."));
     check("3c. no raw key path on login", !/auth\.[a-zA-Z]/.test(loginText));
 
     // Someone arriving straight at /login must still be able to reach the

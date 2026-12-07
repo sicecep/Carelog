@@ -12,9 +12,10 @@ RETURNING *;
 -- name: GetInvitationByHash :one
 -- Public lookup used by the claim page. Returns the row regardless of state so
 -- the handler can distinguish "expired" from "already used" from "revoked".
-SELECT i.*, w.name AS workspace_name
+SELECT i.*, w.name AS workspace_name, COALESCE(u.full_name, '')::text AS inviter_name
 FROM invitations i
 JOIN workspaces w ON w.id = i.workspace_id
+LEFT JOIN users u ON u.id = i.invited_by
 WHERE i.token_hash = $1;
 
 -- name: ConsumeInvitation :one
@@ -78,3 +79,12 @@ WHERE ir.invitation_id = sqlc.arg(invitation_id)
   AND r.is_active
 ON CONFLICT (recipient_id, caregiver_id)
 DO UPDATE SET is_active = true, updated_at = now();
+
+-- name: ListInvitationPreviewRecipients :many
+-- The claim page's "Anda akan merawat {name}": names and photos of the
+-- invite's recipients that are still active, nothing else.
+SELECT COALESCE(NULLIF(TRIM(r.display_name), ''), r.full_name)::text AS name, r.photo_url
+FROM invitation_recipients ir
+JOIN care_recipients r ON r.id = ir.recipient_id
+WHERE ir.invitation_id = $1 AND r.is_active
+ORDER BY r.created_at;

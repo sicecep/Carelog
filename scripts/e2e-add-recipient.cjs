@@ -79,12 +79,12 @@ async function main() {
     );
 
     const formBody = await page.innerText("body");
-    check("1b. form heading present", formBody.includes("Buat profil perawatan"));
+    check("1b. form heading present", formBody.includes("Siapa yang Anda rawat?"));
     check("1c. welcome intro ABSENT", !formBody.includes("Selamat datang di CareLog"));
     check("1d. name field visible", await page.locator("input").first().isVisible());
 
     // ── 2. Back exits to the recipients list ──────────────────────────────
-    await page.locator("button", { hasText: "Kembali" }).first().click();
+    await page.getByRole("button", { name: "Kembali" }).first().click();
     await page.waitForURL("**/id/recipients", { timeout: 5000 }).then(
       () => check("2. back returns to /recipients", true, page.url()),
       () => check("2. back returns to /recipients", false, page.url())

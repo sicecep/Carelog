@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Delete } from "lucide-react";
 
 /**
  * A 6-digit PIN entry pad (AUTH-005).
@@ -99,17 +100,15 @@ export function PinPad({
       {/* Filled-dot display. aria-live announces progress for screen
           readers without ever exposing the digits themselves. */}
       <div
-        className="flex justify-center gap-3"
+        className="flex justify-center gap-3.5"
         role="img"
         aria-label={t("digitsEntered", { count: pin.length, total: PIN_LENGTH })}
       >
         {Array.from({ length: PIN_LENGTH }).map((_, i) => (
           <span
             key={i}
-            className={`h-4 w-4 rounded-full border-2 transition-colors ${
-              i < pin.length
-                ? "border-[var(--color-accent)] bg-[var(--color-accent)]"
-                : "border-[var(--color-border-control)] bg-transparent"
+            className={`h-4 w-4 rounded-full transition-colors ${
+              i < pin.length ? "bg-[var(--color-accent)]" : "bg-[var(--color-border-strong)]"
             }`}
           />
         ))}
@@ -118,7 +117,7 @@ export function PinPad({
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-[var(--color-error)] bg-[var(--color-error-soft)] px-4 py-3 text-center text-base text-[var(--color-error-ink)]"
+          className="rounded-md bg-[var(--color-error-soft)] px-4 py-3 text-center text-base text-[var(--color-error-ink)]"
         >
           {error}
         </p>
@@ -128,7 +127,7 @@ export function PinPad({
         {pin.length === PIN_LENGTH ? t("complete") : ""}
       </p>
 
-      <div className="mx-auto grid max-w-xs grid-cols-3 gap-3">
+      <div className="mx-auto grid max-w-xs grid-cols-3 gap-x-6 gap-y-4">
         {keys.map((k) => (
           <button
             key={k}
@@ -136,7 +135,7 @@ export function PinPad({
             onClick={() => press(k)}
             disabled={disabled}
             aria-label={k}
-            className="touch-target flex items-center justify-center rounded-xl border border-[var(--color-border-control)] bg-[var(--color-surface)] text-2xl font-semibold text-[var(--color-text)] active:bg-[var(--color-surface-hover)] disabled:opacity-50"
+            className="flex h-16 w-16 items-center justify-center justify-self-center rounded-full border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface)] font-heading text-2xl font-semibold text-[var(--color-text)] transition-transform duration-[120ms] active:scale-95 active:bg-[var(--color-surface-hover)] disabled:opacity-50"
           >
             {k}
           </button>
@@ -151,7 +150,7 @@ export function PinPad({
           onClick={() => press("0")}
           disabled={disabled}
           aria-label="0"
-          className="touch-target flex items-center justify-center rounded-xl border border-[var(--color-border-control)] bg-[var(--color-surface)] text-2xl font-semibold text-[var(--color-text)] active:bg-[var(--color-surface-hover)] disabled:opacity-50"
+          className="flex h-16 w-16 items-center justify-center justify-self-center rounded-full border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface)] font-heading text-2xl font-semibold text-[var(--color-text)] transition-transform duration-[120ms] active:scale-95 active:bg-[var(--color-surface-hover)] disabled:opacity-50"
         >
           0
         </button>
@@ -161,9 +160,9 @@ export function PinPad({
           onClick={backspace}
           disabled={disabled || pin.length === 0}
           aria-label={t("backspace")}
-          className="touch-target flex items-center justify-center rounded-xl border border-[var(--color-border-control)] bg-[var(--color-surface)] text-xl text-[var(--color-text)] active:bg-[var(--color-surface-hover)] disabled:opacity-30"
+          className="flex h-16 w-16 items-center justify-center justify-self-center rounded-full text-[var(--color-text)] active:bg-[var(--color-surface-hover)] disabled:opacity-30"
         >
-          &larr;
+          <Delete size={28} aria-hidden="true" />
         </button>
       </div>
 
@@ -172,7 +171,7 @@ export function PinPad({
           type="button"
           onClick={() => submit(pin)}
           disabled={disabled || pin.length !== PIN_LENGTH}
-          className="btn-base w-full bg-[var(--color-accent)] text-[var(--color-text-inverse)] disabled:opacity-50"
+          className="btn-base btn-primary touch-target w-full text-base"
         >
           {t("confirm")}
         </button>

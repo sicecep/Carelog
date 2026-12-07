@@ -14,9 +14,15 @@ import { reminderApi, type ReminderPrefs } from "@/lib/api-client";
 export function ReminderSettings({
   workspaceId,
   initial,
+  bare = false,
+  onChange,
 }: {
   workspaceId: string;
   initial: ReminderPrefs;
+  /** Inside the Akun sheet: no card or heading (the sheet has the title). */
+  bare?: boolean;
+  /** Told after each successful save, so the Akun row can show the state. */
+  onChange?: (prefs: ReminderPrefs) => void;
 }) {
   const t = useTranslations("reminderSettings");
   const [prefs, setPrefs] = useState<ReminderPrefs>(initial);
@@ -40,7 +46,10 @@ export function ReminderSettings({
       });
       try {
         const res = await reminderApi.update(workspaceId, disabled, snoozeDays);
-        if (res.data) setPrefs(res.data);
+        if (res.data) {
+          setPrefs(res.data);
+          onChange?.(res.data);
+        }
       } catch (err) {
         console.error("reminder prefs update failed", err);
         setPrefs(prev); // roll back
@@ -49,7 +58,7 @@ export function ReminderSettings({
         setSaving(false);
       }
     },
-    [prefs, workspaceId, t],
+    [prefs, workspaceId, t, onChange],
   );
 
   const snoozeActive =
@@ -59,23 +68,22 @@ export function ReminderSettings({
   return (
     <section
       data-testid="reminder-settings"
-      className="card mt-6 p-6"
-      aria-labelledby="reminder-settings-title"
+      className={bare ? "" : "card mt-6 p-6"}
+      aria-labelledby={bare ? undefined : "reminder-settings-title"}
     >
-      <h2
-        id="reminder-settings-title"
-        className="text-lg font-medium text-[var(--color-text)]"
-      >
-        {t("title")}
-      </h2>
-      <p className="mt-1 text-sm text-[var(--color-text-muted)]">{t("body")}</p>
+      {!bare && (
+        <h2 id="reminder-settings-title" className="text-lg font-medium text-[var(--color-text)]">
+          {t("title")}
+        </h2>
+      )}
+      <p className="mt-1 text-base text-[var(--color-text-muted)]">{t("body")}</p>
 
       <div className="mt-4 flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-base font-medium text-[var(--color-text)]">
             {t("enabledLabel")}
           </p>
-          <p className="text-sm text-[var(--color-text-muted)]">
+          <p className="text-base text-[var(--color-text-muted)]">
             {prefs.disabled ? t("stateOff") : t("stateOn")}
           </p>
         </div>
@@ -105,7 +113,7 @@ export function ReminderSettings({
         <div className="mt-4 border-t border-[var(--color-border)] pt-4">
           {snoozeActive ? (
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm text-[var(--color-text)]">
+              <p className="text-base text-[var(--color-text)]">
                 {t("snoozedUntil", { date: prefs.snoozed_until ?? "" })}
               </p>
               <button
@@ -113,7 +121,7 @@ export function ReminderSettings({
                 data-testid="reminder-unsnooze"
                 disabled={saving}
                 onClick={() => save(false, 0)}
-                className="touch-target inline-flex items-center rounded-full border-2 border-[var(--color-border-control)] px-4 text-sm font-medium text-[var(--color-text)] hover:border-[var(--color-accent)] disabled:opacity-60"
+                className="touch-target inline-flex items-center rounded-full border-2 border-[var(--color-border-control)] px-4 text-base font-medium text-[var(--color-text)] hover:border-[var(--color-accent)] disabled:opacity-60"
               >
                 {t("unsnooze")}
               </button>
@@ -124,7 +132,7 @@ export function ReminderSettings({
               data-testid="reminder-snooze"
               disabled={saving}
               onClick={() => save(false, 1)}
-              className="touch-target inline-flex items-center rounded-full border-2 border-[var(--color-border-control)] px-4 text-sm font-medium text-[var(--color-text)] hover:border-[var(--color-accent)] disabled:opacity-60"
+              className="touch-target inline-flex items-center rounded-full border-2 border-[var(--color-border-control)] px-4 text-base font-medium text-[var(--color-text)] hover:border-[var(--color-accent)] disabled:opacity-60"
             >
               {t("snoozeTomorrow")}
             </button>
@@ -136,7 +144,7 @@ export function ReminderSettings({
         <p
           role="alert"
           data-testid="reminder-error"
-          className="mt-3 text-sm font-medium text-[var(--color-error-ink)]"
+          className="mt-3 text-base font-medium text-[var(--color-error-ink)]"
         >
           {error}
         </p>

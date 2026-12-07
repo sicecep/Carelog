@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronRight, HeartHandshake, House, type LucideIcon } from "lucide-react";
+import { ChevronLeft, HeartHandshake, House } from "lucide-react";
 import {
   type LoginRole,
   readLoginRole,
@@ -23,8 +23,9 @@ interface LoginRoleChoiceProps {
 }
 
 /**
- * The login screen asks one question first (login revamp §7): are you a
- * caregiver or family? Two large cards, then the matching form. The answer
+ * The login screen asks one question first (login revamp §7; brand v2
+ * signin-akun-onboarding.md §1 variant B): caregiver or owner/family? Two
+ * pill buttons under the illustration, then the matching form. The answer
  * is remembered so a return visit opens the form straight away, with
  * "Bukan Anda? Ganti" back to the choice.
  *
@@ -33,6 +34,7 @@ interface LoginRoleChoiceProps {
  */
 export function LoginRoleChoice({ supportWhatsApp, initialRole }: LoginRoleChoiceProps) {
   const t = useTranslations("auth");
+  const tSignin = useTranslations("signin");
   const locale = useLocale();
   // Server render has no storage, so it shows the choice (or ?role=); the
   // client then switches to the remembered form. useSyncExternalStore makes
@@ -45,23 +47,26 @@ export function LoginRoleChoice({ supportWhatsApp, initialRole }: LoginRoleChoic
   if (!role) {
     return (
       <div className="flex flex-1 flex-col">
-        <h2 className="mb-4 text-2xl font-semibold text-[var(--color-text)]">{t("whoAreYou")}</h2>
-        <div className="space-y-3">
-          <RoleCard
-            icon={HeartHandshake}
-            tone="highlight"
-            label={t("roleCaregiver")}
-            hint={t("roleCaregiverHint")}
-            onSelect={() => writeLoginRole("caregiver")}
-          />
-          <RoleCard
-            icon={House}
-            tone="accent"
-            label={t("roleOwner")}
-            hint={t("roleOwnerHint")}
-            onSelect={() => writeLoginRole("owner")}
-          />
-        </div>
+        <h2 className="font-heading text-2xl font-bold text-[var(--color-text)]">{tSignin("headline")}</h2>
+        <p className="mt-1 mb-5 text-base text-[var(--color-text-muted)]">{tSignin("chooseHint")}</p>
+        <button
+          type="button"
+          onClick={() => writeLoginRole("caregiver")}
+          data-testid="login-role-caregiver"
+          className="btn-base btn-primary touch-target w-full gap-2 text-base"
+        >
+          <HeartHandshake size={22} aria-hidden="true" />
+          {tSignin("caregiverButton")}
+        </button>
+        <button
+          type="button"
+          onClick={() => writeLoginRole("owner")}
+          data-testid="login-role-owner"
+          className="btn-base btn-secondary touch-target mt-3 w-full gap-2 text-base"
+        >
+          <House size={22} aria-hidden="true" />
+          {tSignin("ownerButton")}
+        </button>
         {/* Only families sign up; caregivers join through an invite. */}
         <p className="mt-auto pt-8 text-center text-base text-[var(--color-text-muted)]">
           {t("noAccount")}{" "}
@@ -77,48 +82,36 @@ export function LoginRoleChoice({ supportWhatsApp, initialRole }: LoginRoleChoic
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
-      <AuthCompact />
-      <div className="flex items-center justify-between gap-3">
-        {/* Which door you came in by: a kunyit chip, with the way back. */}
-        <p
-          className={`inline-flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 text-base font-semibold ${
-            role === "caregiver"
-              ? "bg-[var(--color-highlight-soft)] text-[var(--color-highlight-ink)]"
-              : "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
-          }`}
-        >
-          {role === "caregiver" ? (
-            <HeartHandshake size={18} aria-hidden="true" />
-          ) : (
-            <House size={18} aria-hidden="true" />
-          )}
-          {role === "caregiver" ? t("roleCaregiverShort") : t("roleOwnerShort")}
-        </p>
-        <button
-          type="button"
-          // Forget the saved role too: on a shared tablet, "not you" means
-          // the next person should not land on this form either.
-          onClick={() => {
-            setIgnoreInitial(true);
-            writeLoginRole(null);
-          }}
-          className="touch-target shrink-0 text-base font-medium text-[var(--color-accent)] underline-offset-4 hover:underline"
-        >
-          {t("notYou")}
-        </button>
-      </div>
+    <div className="flex flex-1 flex-col gap-4">
+      {/* The PIN form switches the shell itself (compact, then bare for
+          the pad); the owner form keeps the short illustration. */}
+      {role === "owner" && <AuthCompact />}
+      <button
+        type="button"
+        // Forget the saved role too: on a shared tablet, "not you" means
+        // the next person should not land on this form either.
+        onClick={() => {
+          setIgnoreInitial(true);
+          writeLoginRole(null);
+        }}
+        data-testid="login-switch-role"
+        className="touch-target -ml-1 flex items-center gap-1 self-start rounded-md px-1 text-base font-semibold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)]"
+      >
+        <ChevronLeft size={20} aria-hidden="true" />
+        {tSignin("switchRole")}
+      </button>
 
       {role === "caregiver" ? (
-        <PinLoginForm />
+        <PinLoginForm title={tSignin("caregiverTitle")} />
       ) : (
         <>
+          <h2 className="font-heading text-[22px] font-bold text-[var(--color-text)]">{tSignin("ownerTitle")}</h2>
           <OwnerLoginForm supportWhatsApp={supportWhatsApp} />
-          <p className="mt-auto text-center text-base text-[var(--color-text-muted)]">
+          <p className="mt-auto pt-4 text-center text-base text-[var(--color-text-muted)]">
             {t("noAccount")}{" "}
             <Link
               href={`/${locale}/register`}
-              className="font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]"
+              className="font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]"
             >
               {t("createAccount")}
             </Link>
@@ -126,40 +119,5 @@ export function LoginRoleChoice({ supportWhatsApp, initialRole }: LoginRoleChoic
         </>
       )}
     </div>
-  );
-}
-
-interface RoleCardProps {
-  icon: LucideIcon;
-  /** Caregiver = kunyit, owner = teal: the two doors read differently. */
-  tone: "highlight" | "accent";
-  label: string;
-  hint: string;
-  onSelect: () => void;
-}
-
-/** One of the two role cards: ≥ 96px tall, icon + label (spec §7). */
-function RoleCard({ icon: IconComponent, tone, label, hint, onSelect }: RoleCardProps) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className="flex min-h-24 w-full items-center gap-4 rounded-xl border-[1.5px] border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 py-4 text-left transition-[transform,colors] duration-[120ms] hover:border-[var(--color-accent)] active:scale-[0.98]"
-    >
-      <span
-        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${
-          tone === "highlight"
-            ? "bg-[var(--color-highlight-soft)] text-[var(--color-highlight-ink)]"
-            : "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
-        }`}
-      >
-        <IconComponent size={28} aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg font-semibold text-[var(--color-text)]">{label}</span>
-        <span className="mt-0.5 block text-base text-[var(--color-text-muted)]">{hint}</span>
-      </span>
-      <ChevronRight size={22} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
-    </button>
   );
 }

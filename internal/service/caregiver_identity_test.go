@@ -243,6 +243,15 @@ func TestInvitationRecipients_AssignedOnClaim(t *testing.T) {
 	require.Len(t, pending, 1)
 	require.ElementsMatch(t, []uuid.UUID{budi, siti}, pending[0].RecipientIds)
 
+	// The claim page names the inviter (first name) and the recipients.
+	_, err = pool.Exec(ctx, `UPDATE users SET full_name='Rina Pemilik' WHERE id=$1`, ownerID)
+	require.NoError(t, err)
+	preview, err := service.PeekInvitation(ctx, q, inv.RawToken)
+	require.NoError(t, err)
+	require.Equal(t, "Rina", preview.InviterFirstName)
+	require.Len(t, preview.Recipients, 2)
+	require.Equal(t, "Budi", preview.Recipients[0].Name)
+
 	res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, "", "284917", "Phone", "id")
 	require.NoError(t, err)
 	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, res.UserID) }()
