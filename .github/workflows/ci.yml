@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [development]
+  # deploy.yml runs this first, so main is covered there.
+  workflow_call:
+
+concurrency:
+  # The caller's workflow name keeps a deploy's CI call from cancelling a CI run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GOOSE_VERSION: v3.30.1
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: carelog
+          POSTGRES_PASSWORD: carelog
+          POSTGRES_DB: carelog
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U carelog -d carelog"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      # Integration tests read these names; all point at the service DB.
+      DATABASE_URL: postgres://carelog:carelog@localhost:5432/carelog?sslmode=disable
+      TEST_DATABASE_URL: postgres://carelog:carelog@localhost:5432/carelog?sslmode=disable
+      INTEGRATION_DATABASE_URL: postgres://carelog:carelog@localhost:5432/carelog?sslmode=disable
+      INTEGRATION_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Migrate
+        run: |
+          go install github.com/pressly/goose/v3/cmd/goose@${GOOSE_VERSION}
+          goose -dir ./migrations postgres "$DATABASE_URL" up
+      - name: Test
+        run: go test ./...
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build

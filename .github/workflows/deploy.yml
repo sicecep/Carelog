@@ -1,0 +1,100 @@
+name: Deploy
+
+# Production deploys run on every push to main, or by hand from the Actions tab.
+# Setup (VPS, secrets, env files) is in docs/deploy.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  GOOSE_VERSION: v3.30.1
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build API and goose (static linux/amd64)
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p release/bin
+          go build -trimpath -ldflags "-s -w" -o release/bin/server ./cmd/server
+          GOBIN="$PWD/release/bin" go install -trimpath github.com/pressly/goose/v3/cmd/goose@${GOOSE_VERSION}
+
+      - name: Build web (standalone)
+        working-directory: web
+        env:
+          # Serialized into the build; Caddy normally serves /api/* itself.
+          API_PROXY_TARGET: http://127.0.0.1:8080
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Assemble release
+        run: |
+          # -a keeps pnpm's relative symlinks inside standalone/node_modules.
+          cp -a migrations release/migrations
+          cp -a web/.next/standalone release/web
+          cp -a web/public release/web/public
+          cp -a web/.next/static release/web/.next/static
+          tar -czf carelog-${GITHUB_SHA}.tar.gz -C release .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: carelog-${{ github.sha }}.tar.gz
+          retention-days: 14
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload and activate release
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh_opts="-i $HOME/.ssh/id_deploy -o StrictHostKeyChecking=yes"
+          scp $ssh_opts carelog-${GITHUB_SHA}.tar.gz deploy/release.sh "$TARGET:/tmp/"
+          ssh $ssh_opts "$TARGET" "bash /tmp/release.sh /tmp/carelog-${GITHUB_SHA}.tar.gz ${GITHUB_SHA}"
