@@ -35,10 +35,10 @@ export default async function RegisterPage({ params }: RegisterPageProps) {
   return (
     <AuthShell appName="CareLog">
       <AuthCompact />
-      <div className="space-y-8">
+      <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--color-text)]">{t("title")}</h1>
-          <p className="mt-2 text-base text-[var(--color-text-muted)]">{t("intro")}</p>
+          <h1 className="font-heading text-[22px] font-bold text-[var(--color-text)]">{t("title")}</h1>
+          <p className="mt-1 text-base text-[var(--color-text-muted)]">{t("intro")}</p>
         </div>
 
         <RegisterForm />
@@ -47,7 +47,7 @@ export default async function RegisterPage({ params }: RegisterPageProps) {
           {t("haveAccount")}{" "}
           <Link
             href={`/${locale}/login?role=owner`}
-            className="font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]"
+            className="font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]"
           >
             {t("signIn")}
           </Link>

@@ -41,11 +41,11 @@ export default async function ChangePasswordPage({ params }: ChangePasswordPageP
       <AuthCompact />
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--color-text)]">{title}</h1>
+          <h1 className="font-heading text-[22px] font-bold text-[var(--color-text)]">{title}</h1>
           <p
             className={
               required
-                ? "mt-3 rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-4 py-3 text-base text-[var(--color-warning-ink)]"
+                ? "mt-3 rounded-md bg-[var(--color-warning-soft)] px-4 py-3 text-base text-[var(--color-warning-ink)]"
                 : "mt-2 text-base text-[var(--color-text-muted)]"
             }
           >
@@ -61,7 +61,7 @@ export default async function ChangePasswordPage({ params }: ChangePasswordPageP
           <p className="text-center">
             <Link
               href={`/${locale}/settings`}
-              className="text-base font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]"
+              className="touch-target inline-flex items-center rounded-md px-2 text-base font-semibold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)]"
             >
               {t("back")}
             </Link>

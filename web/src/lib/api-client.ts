@@ -122,6 +122,8 @@ export interface PasswordLoginResult {
   status: "ok" | "pending" | "rejected";
   next?: string;
   password_change_required: boolean;
+  /** The admin's reason, when status is "rejected". */
+  rejection_reason?: string;
 }
 
 // Auth endpoints.

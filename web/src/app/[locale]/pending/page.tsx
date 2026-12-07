@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SupportWhatsAppLink } from "@/components/ui/SupportWhatsAppLink";
-import { AuthShell } from "@/components/ui/AuthShell";
+import { Clock, X } from "lucide-react";
+import { AuthCompact, AuthShell } from "@/components/ui/AuthShell";
+import { RejectionReason } from "./rejection-reason";
 
 interface PendingPageProps {
   params: Promise<{ locale: string }>;
@@ -29,42 +31,50 @@ export default async function PendingPage({ params, searchParams }: PendingPageP
 
   return (
     <AuthShell appName={common("appName")}>
-      <div className="flex flex-1 flex-col text-center">
-        <div>
-          <h1 className="mb-3 text-2xl font-medium text-[var(--color-text)]">
-            {rejected ? t("titleRejected") : t("titlePending")}
-          </h1>
-
-          <p className="mb-4 text-base leading-relaxed text-[var(--color-text-muted)]">
-            {rejected ? t("bodyRejected") : t("bodyPending")}
-          </p>
-
-          <p className="mb-6 text-base text-[var(--color-text-muted)]">
-            {supportWhatsApp
-              ? rejected
-                ? t("nextRejected")
-                : t("nextPending")
-              : t("nextNoContact")}
-          </p>
-
-          {supportWhatsApp && (
-            <div className="mb-4">
-              <SupportWhatsAppLink
-                phone={supportWhatsApp}
-                message={rejected ? t("whatsAppMessageRejected") : t("whatsAppMessagePending")}
-                label={t("whatsAppButton")}
-              />
-            </div>
-          )}
-
-        </div>
-
-        <Link
-          href={`/${locale}/login?role=owner`}
-          className="btn-base btn-secondary touch-target mt-auto inline-flex w-full items-center justify-center"
+      <AuthCompact />
+      <div className="flex flex-1 flex-col items-center gap-3 text-center" data-testid={rejected ? "pending-rejected" : "pending-waiting"}>
+        <span
+          aria-hidden="true"
+          className={`flex h-18 w-18 items-center justify-center rounded-full ${
+            rejected
+              ? "bg-[var(--color-error-soft)] text-[var(--color-error-ink)]"
+              : "bg-[var(--color-lavender-soft)] text-[var(--color-lavender-ink)]"
+          }`}
         >
-          {t("backToLogin")}
-        </Link>
+          {rejected ? <X size={34} /> : <Clock size={34} />}
+        </span>
+        <h1 className="font-heading text-[22px] font-bold text-[var(--color-text)]">
+          {rejected ? t("titleRejected") : t("titlePending")}
+        </h1>
+        <p className="text-base text-[var(--color-text-muted)]">{rejected ? t("bodyRejected") : t("bodyPending")}</p>
+        {rejected && <RejectionReason label={t("reasonLabel")} />}
+        <p
+          className={
+            rejected
+              ? "text-base text-[var(--color-text-muted)]"
+              : "w-full rounded-lg bg-[var(--color-surface-hover)] px-4 py-3 text-left text-base text-[var(--color-text)]"
+          }
+        >
+          {supportWhatsApp
+            ? rejected
+              ? t("nextRejected")
+              : t("nextPending")
+            : rejected
+              ? t("nextRejectedNoContact")
+              : t("nextNoContact")}
+        </p>
+        <div className="mt-auto w-full space-y-3 pt-2">
+          {supportWhatsApp && (
+            <SupportWhatsAppLink
+              phone={supportWhatsApp}
+              message={rejected ? t("whatsAppMessageRejected") : t("whatsAppMessagePending")}
+              label={t("whatsAppButton")}
+            />
+          )}
+          <Link href={`/${locale}/login?role=owner`} className="btn-base btn-secondary touch-target w-full text-base">
+            {t("backToLogin")}
+          </Link>
+        </div>
       </div>
     </AuthShell>
   );

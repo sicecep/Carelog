@@ -69,11 +69,25 @@
   "landing": {
     "tagline": "Perawatan harian untuk keluarga Anda, tercatat dan terbagikan dengan jelas.",
     "registerButton": "Buat akun",
-    "loginButton": "Masuk"
+    "loginButton": "Masuk",
+    "headline": "Lebih dekat di setiap momen",
+    "lead": "Catatan harian perawatan anak dan lansia, dari pengasuh langsung ke keluarga.",
+    "ctaRegister": "Buat akun gratis",
+    "ctaLogin": "Masuk",
+    "feature1Title": "Catat dalam 3 ketukan",
+    "feature1Body": "Makan, tidur, obat: pilih, lalu simpan.",
+    "feature2Title": "Satu tim, satu catatan",
+    "feature2Body": "Keluarga dan pengasuh melihat hari yang sama.",
+    "feature3Title": "Insiden tercatat lengkap",
+    "feature3Body": "Waktu, tingkat, foto, dan siapa yang sudah tahu.",
+    "freeTitle": "Gratis untuk mulai",
+    "freeRecipients": "{count} penerima",
+    "freeCaregivers": "{count} pengasuh",
+    "freeHistory": "Riwayat {count} hari"
   },
   "register": {
-    "title": "Buat akun Anda",
-    "intro": "Isi data Anda. Akun aktif setelah disetujui admin CareLog.",
+    "title": "Buat akun pengelola",
+    "intro": "Akun aktif setelah disetujui admin CareLog.",
     "error": "Gagal mendaftar. Periksa data Anda lalu coba lagi.",
     "haveAccount": "Sudah punya akun?",
     "signIn": "Masuk",
@@ -675,7 +689,7 @@
   },
   "pending": {
     "titlePending": "Akun menunggu persetujuan",
-    "bodyPending": "Terima kasih telah mendaftar. Administrator perlu menyetujui akun Anda sebelum Anda dapat menggunakan CareLog. Anda dapat masuk segera setelah disetujui.",
+    "bodyPending": "Terima kasih. Admin CareLog perlu menyetujui akun Anda dulu.",
     "titleRejected": "Akun tidak disetujui",
     "bodyRejected": "Administrator tidak menyetujui akun ini.",
     "reasonLabel": "Alasan",
@@ -685,7 +699,8 @@
     "nextNoContact": "Kami tidak mengirim email atau SMS saat akun disetujui. Coba masuk lagi nanti, atau hubungi admin CareLog.",
     "whatsAppButton": "WhatsApp admin",
     "whatsAppMessagePending": "Halo admin CareLog, saya baru mendaftar dan akun saya menunggu persetujuan.",
-    "whatsAppMessageRejected": "Halo admin CareLog, pendaftaran akun saya tidak disetujui. Boleh saya tahu alasannya?"
+    "whatsAppMessageRejected": "Halo admin CareLog, pendaftaran akun saya tidak disetujui. Boleh saya tahu alasannya?",
+    "nextRejectedNoContact": "Jika menurut Anda ini keliru, hubungi admin CareLog."
   },
   "admin": {
     "title": "Administrasi",
@@ -717,7 +732,17 @@
     "copy": "Salin",
     "copied": "Tersalin",
     "done": "Selesai",
-    "backToAccount": "Kembali ke Akun"
+    "backToAccount": "Kembali ke Akun",
+    "tabPendingCount": "Menunggu ({count})",
+    "rejectTitle": "Tolak {name}?",
+    "rejectBody": "{name} tidak bisa masuk. Alasan ditampilkan di halaman masuknya.",
+    "reasonOptional": "Alasan (opsional)",
+    "reasonPlaceholder": "mis. Data pendaftaran tidak lengkap",
+    "resetTitle": "Atur ulang kata sandi {name}?",
+    "resetConfirm": "Atur ulang",
+    "cancel": "Batal",
+    "close": "Tutup",
+    "signedUpOn": "Mendaftar {date}"
   },
   "workspaceSettings": {
     "title": "Pengaturan Workspace",
@@ -814,10 +839,12 @@
     "newDeviceTitle": "Masuk dari perangkat baru",
     "newDeviceBody": "{name} masuk dari perangkat baru ({device}) pukul {time}.",
     "pinLockedTitle": "Akun pengasuh terkunci",
-    "pinLockedBody": "Ada percobaan masuk gagal ke akun {name}. Buka kunci dari Kelola Tim Perawat jika itu dia.",
+    "pinLockedBody": "Ada percobaan masuk gagal ke akun {name}. Buka kunci dari halaman Tim jika itu dia.",
     "usernameChangedTitle": "Nama pengguna diganti",
     "usernameChangedBody": "Nama pengguna Anda diganti menjadi {username} oleh {owner}.",
-    "someone": "pengelola"
+    "someone": "pengelola",
+    "close": "Tutup",
+    "justNow": "baru saja"
   },
   "pin": {
     "phoneLabel": "Nomor HP",
