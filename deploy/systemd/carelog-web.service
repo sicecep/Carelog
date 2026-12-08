@@ -1,0 +1,32 @@
+# Next.js standalone server. Installed to /etc/systemd/system/carelog-web.service.
+[Unit]
+Description=CareLog Web
+After=network-online.target carelog-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=carelog
+Group=carelog
+WorkingDirectory=/opt/carelog/current/web
+EnvironmentFile=/etc/carelog/web.env
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/carelog
+# Next.js writes its image-optimization cache to .next/cache; release.sh
+# symlinks that to this writable directory.
+ReadWritePaths=/var/cache/carelog-web
+
+[Install]
+WantedBy=multi-user.target

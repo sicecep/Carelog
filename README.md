@@ -79,8 +79,8 @@ make dev-web
 │   ├── proxy.ts            # Next.js 16 proxy (was middleware.ts)
 │   └── next.config.ts
 ├── docker-compose.yml
-├── Dockerfile.api
-├── Dockerfile.web
+├── deploy/                 # Production Caddyfile, systemd units, env examples, release.sh
+├── .github/workflows/      # CI + production deploy
 ├── .air.toml
 ├── Makefile
 ├── sqlc.yaml
@@ -189,6 +189,12 @@ node scripts/run-e2e.cjs login pin  # only scripts whose names match
 
 ---
 
+## Deployment
+
+Single VPS (Caddy + systemd) with managed Postgres and Redis — see [docs/deploy.md](docs/deploy.md).
+
+---
+
 ## Environment Variables
 
 See [.env.example](.env.example). Copy to `.env` and fill in values.
@@ -196,7 +202,7 @@ See [.env.example](.env.example). Copy to `.env` and fill in values.
 Key variables:
 - `DATABASE_URL` — required, absolute Postgres URL
 - `REDIS_URL` — defaults to `redis://localhost:6379`
-- `JWT_SIGNING_KEY` — required in non-development
+- `JWT_ED25519_SEED` — required in non-development
 - `APP_BASE_URL` — absolute URL for email links
 - `IMAGEKIT_*` — optional group, all required together
 - `RESEND_API_KEY` — optional in dev

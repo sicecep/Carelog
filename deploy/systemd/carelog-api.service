@@ -1,0 +1,29 @@
+# Go API + in-process asynq job workers (digest, reminders, overdue sweep).
+# Installed to /etc/systemd/system/carelog-api.service.
+[Unit]
+Description=CareLog API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=carelog
+Group=carelog
+WorkingDirectory=/opt/carelog/current
+EnvironmentFile=/etc/carelog/api.env
+ExecStart=/opt/carelog/current/bin/server
+Restart=on-failure
+RestartSec=3
+# The server drains in-flight requests on SIGTERM.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/carelog
+
+[Install]
+WantedBy=multi-user.target
