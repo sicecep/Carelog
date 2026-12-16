@@ -51,7 +51,8 @@ type Config struct {
 	// Refresh token TTL (default 30d)
 	RefreshTokenTTL time.Duration
 
-	// Cookie domain (e.g. ".carelog.app" for cross-subdomain, empty for localhost)
+	// Cookie domain. Empty (recommended) keeps cookies on the exact host;
+	// ".carelog.app" would share them with every subdomain.
 	CookieDomain string
 
 	// Google OAuth
