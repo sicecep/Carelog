@@ -103,15 +103,21 @@ func TestMagicLink_GenerateAndConsume(t *testing.T) {
 	})
 
 	t.Run("expired link is rejected", func(t *testing.T) {
-		// Create an expired link manually
-		expiredHash := sha256.Sum256([]byte("expired-token-1234567890123456"))
-		_, err := pool.Exec(ctx,
-			`INSERT INTO auth_magic_links (user_id, token_hash, expires_at) VALUES ($1, $2, NOW() - INTERVAL '1 hour')`,
-			userID, expiredHash[:])
+		raw, _, err := svc.GenerateMagicLink(ctx, userID)
 		require.NoError(t, err)
 
-		// Try to consume via the service (it will hash and not find it)
-		_, err = svc.ConsumeMagicLink(ctx, base64.RawURLEncoding.EncodeToString([]byte("expired-token-1234567890123456")))
+		// Backdate the link so only its expiry makes it invalid.
+		decoded, err := base64.RawURLEncoding.DecodeString(raw)
+		require.NoError(t, err)
+		hash := sha256.Sum256(decoded)
+		tag, err := pool.Exec(ctx,
+			`UPDATE auth_magic_links SET expires_at = NOW() - INTERVAL '1 hour' WHERE token_hash = $1`,
+			hash[:])
+		require.NoError(t, err)
+		require.EqualValues(t, 1, tag.RowsAffected())
+
+		// Expired and consumed links deliberately return the same error.
+		_, err = svc.ConsumeMagicLink(ctx, raw)
 		require.ErrorIs(t, err, ErrTokenAlreadyUsed)
 	})
 }
@@ -196,9 +202,10 @@ func TestRefreshToken_RotationAndReuseDetection(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, revokedAt, "reuse detection must revoke the whole family")
 
-		// Even the NEW token (raw2) should now be revoked
+		// Even the NEW token (raw2) is now revoked. It was never rotated, so it
+		// is rejected as invalid rather than reported as reuse.
 		_, _, err = svc.RotateRefreshToken(ctx, raw2, "test-agent", "127.0.0.1")
-		require.ErrorIs(t, err, ErrTokenReused)
+		require.ErrorIs(t, err, ErrInvalidToken)
 	})
 
 	t.Run("revoked family cannot be rotated", func(t *testing.T) {
@@ -210,9 +217,10 @@ func TestRefreshToken_RotationAndReuseDetection(t *testing.T) {
 		err = svc.RevokeRefreshTokenFamily(ctx, familyID)
 		require.NoError(t, err)
 
-		// Trying to rotate should fail
+		// Trying to rotate should fail. Revoked without rotation (e.g. logout)
+		// is an invalid token, not reuse.
 		_, _, err = svc.RotateRefreshToken(ctx, raw, "test-agent", "127.0.0.1")
-		require.ErrorIs(t, err, ErrTokenReused)
+		require.ErrorIs(t, err, ErrInvalidToken)
 	})
 }
 
