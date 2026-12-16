@@ -530,7 +530,7 @@ func (h *AuthHandlers) handleRefresh(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		if err == auth.ErrTokenExpired || err == auth.ErrInvalidToken || err == auth.ErrTokenReused {
 			// Clear cookies on auth failure
-			clearAuthCookies(w, r)
+			clearAuthCookies(w, r, h.CookieDomain)
 			response.Err(w, "unauthorized", "refresh token invalid or expired", http.StatusUnauthorized)
 			return nil
 		}
@@ -591,7 +591,7 @@ func (h *AuthHandlers) handleLogout(w http.ResponseWriter, r *http.Request) erro
 	}
 
 	// Clear cookies
-	clearAuthCookies(w, r)
+	clearAuthCookies(w, r, h.CookieDomain)
 
 	response.OK(w, ptr(LogoutResponse{Message: "logged out"}))
 	return nil
@@ -772,15 +772,16 @@ func isRequestSecure(r *http.Request) bool {
 	return strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
-// clearAuthCookies clears the auth cookies. The Secure flag must match the one
-// used when setting them, or the browser treats these as different cookies and
-// the originals survive logout.
-func clearAuthCookies(w http.ResponseWriter, r *http.Request) {
+// clearAuthCookies clears the auth cookies. Domain and Secure must match
+// the values used when setting them, or the browser treats these as different
+// cookies and the originals survive logout.
+func clearAuthCookies(w http.ResponseWriter, r *http.Request, cookieDomain string) {
 	secure := isRequestSecure(r)
 	http.SetCookie(w, &http.Cookie{
 		Name:     "cl_access",
 		Value:    "",
 		Path:     "/",
+		Domain:   cookieDomain,
 		HttpOnly: true,
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
@@ -790,6 +791,7 @@ func clearAuthCookies(w http.ResponseWriter, r *http.Request) {
 		Name:     "cl_refresh",
 		Value:    "",
 		Path:     "/",
+		Domain:   cookieDomain,
 		HttpOnly: true,
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
