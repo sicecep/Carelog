@@ -1,0 +1,27 @@
+name: Deploy staging
+
+# Staging deploys run on every push to development, or by hand from the Actions
+# tab (pick any branch). Setup is in docs/deploy.md, "Staging".
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    # Repository variable: stays off until the staging VPS exists, so pushes to
+    # development don't fail on missing secrets.
+    if: vars.STAGING_ENABLED == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      environment: staging
+    # Needed for the DEPLOY_* environment secrets to reach the called workflow.
+    secrets: inherit

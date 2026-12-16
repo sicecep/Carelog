@@ -2,9 +2,8 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [development]
-  # deploy.yml runs this first, so main is covered there.
+  # deploy.yml (main) and deploy-staging.yml (development) run this first, so
+  # pushes to those branches are covered there.
   workflow_call:
 
 concurrency:
