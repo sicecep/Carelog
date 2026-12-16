@@ -79,8 +79,8 @@ make dev-web
 │   ├── proxy.ts            # Next.js 16 proxy (was middleware.ts)
 │   └── next.config.ts
 ├── docker-compose.yml
-├── deploy/                 # Production Caddyfile, systemd units, env examples, release.sh
-├── .github/workflows/      # CI + production deploy
+├── deploy/                 # Caddyfiles, systemd units, env examples, release.sh
+├── .github/workflows/      # CI + staging and production deploys
 ├── .air.toml
 ├── Makefile
 ├── sqlc.yaml
@@ -192,6 +192,7 @@ node scripts/run-e2e.cjs login pin  # only scripts whose names match
 ## Deployment
 
 Single VPS (Caddy + systemd) with managed Postgres and Redis — see [docs/deploy.md](docs/deploy.md).
+Staging runs on one VPS with Postgres on the same machine, and deploys on every push to `development`.
 
 ---
 
