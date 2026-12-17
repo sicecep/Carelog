@@ -32,5 +32,6 @@ shared components; these files say how each page uses them.
 | 9 | InviteCaregiver, EditRecipientSheet | sheet | Approved 2026-11-27 (invite B, edit A); built 2026-12-06 | [invite-and-edit.md](invite-and-edit.md) |
 | 10 | Login, invite claim, Akun, onboarding | various | Approved 2026-11-27 (sign-in variant B); built 2026-12-07 | [signin-akun-onboarding.md](signin-akun-onboarding.md) |
 | 11 | Register, pending, change password, landing, admin, notifications | various | Approved 2026-11-27 (landing variant B); built 2026-12-07 | [landing-and-account-flows.md](landing-and-account-flows.md) |
+| 12 | Kesehatan tab: health card, medication, vaccines, visits, charts, summary (PRD §6.12) | `/recipients/[id]` + Hari Ini | Approved 2026-12-17; not built | [mockups](health-mockups/index.html); spec comes with step 1 |
 
 Order agreed 2026-11-24: caregiver screens first, then owner screens, then sign-in and settings.

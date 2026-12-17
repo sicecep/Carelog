@@ -6,7 +6,7 @@
 | **Document Status** | Draft — v1.0 |
 | **Product Manager** | Sepry (Product Manager) |
 | **Platform** | Web App (MVP); PWA + Native Mobile (Phase 2) |
-| **Last Updated** | November 23, 2026 (login revamp: AUTH-001, AUTH-002, AUTH-005, §17.1) |
+| **Last Updated** | December 17, 2026 (health records: §5.1, §5.2, §6.6, §6.12, §9, §14, §17.4, §18.3, §19.7, §21.3) |
 | **Relevant Docs** | [Original PRD](./PRD%20-%20CareLog%20Daily%20Report%20App.md), [RFC Technical Architecture](./RFC%20-%20CareLog%20Technical%20Architecture.md) |
 
 ---
@@ -219,6 +219,17 @@ Caregiving in Indonesian households sits at the intersection of intimate trust a
 | OWN-012 | As an owner, I want to be immediately notified of any incident report so that I can respond quickly. | P0 |
 | OWN-013 | As an owner, I want to log care entries for my dependent directly (e.g., the evening bath I give myself) so that the record is complete even for care I personally provide. | P0 |
 
+#### Health Records
+
+| ID | User Story | Priority |
+|---|---|---|
+| OWN-014 | As an owner, I want to keep allergies, conditions, doctor, emergency contacts and insurance details in one place so that whoever is with my dependent has them in an emergency. | P1 |
+| OWN-015 | As an owner, I want to set a medication schedule and see which doses were given, refused or not recorded so that I can follow up the same day. | P1 |
+| OWN-016 | As an owner, I want to note the vaccines my dependent has had, including old ones, so that I can look up the history when someone asks. | P1 |
+| OWN-017 | As an owner, I want to keep notes, prescriptions and lab photos from each doctor visit so that they are not lost in a chat or a drawer. | P1 |
+| OWN-018 | As an owner, I want to see weight, height and vitals over time so that I can show a doctor the trend. | P1 |
+| OWN-019 | As an owner, I want a printable health summary so that I can bring one document to the doctor. | P1 |
+
 ### 5.2 Caregiver Stories
 
 #### Onboarding & Shift Management
@@ -249,6 +260,13 @@ Caregiving in Indonesian households sits at the intersection of intimate trust a
 | CGR-014 | As a caregiver, I want to classify an incident by severity so that the parent knows how urgently to respond. | P0 |
 | CGR-015 | As a caregiver, I want to attach photos to an incident report so that the parent can see visual evidence. | P0 |
 | CGR-016 | As a caregiver, I want the incident form accessible from the home screen in one tap so that I can reach it during an emergency. | P0 |
+
+#### Health
+
+| ID | User Story | Priority |
+|---|---|---|
+| CGR-017 | As a caregiver, I want to see today's doses and mark each one with a tap so that nobody gives the same dose twice. | P1 |
+| CGR-018 | As a caregiver, I want to open the health card quickly and call an emergency contact from it so that I can act when the owner is unreachable. | P1 |
 
 ### 5.3 Viewer / Family Member Stories
 
@@ -336,6 +354,8 @@ Caregiving in Indonesian households sits at the intersection of intimate trust a
 | HLT-001 | **Structured vital sign logging** | Caregiver | **Acceptance Criteria:** (1) Log: Temperature (°C, 34.0–42.0), Blood Pressure (systolic/diastolic mmHg), SpO2 (%, 70–100), Weight (kg, 1–300). (2) Each vital has its own log entry with timestamp. (3) Invalid ranges blocked with inline error. | P1 |
 | HLT-002 | **Vital history chart for owner** | Owner | **Acceptance Criteria:** (1) Line chart per vital: 7-day / 30-day / 90-day views. (2) Interactive (tap point to see value + timestamp). (3) Empty state with illustration if no data. | P1 |
 | HLT-003 | **Alert thresholds** | Owner | **Acceptance Criteria:** (1) Owner configures alert thresholds per vital (e.g., temperature > 38.5°C). (2) Threshold breach triggers push + email within 60 seconds. (3) Alert contains: vital type, value, threshold, time, caregiver who logged it. | P1 |
+
+*HLT-001 is built. HLT-002 is delivered together with growth as HRC-005 (§6.12). HLT-003 is unchanged and not part of the health records work.*
 
 ---
 
@@ -495,6 +515,69 @@ Indonesian credit card penetration is approximately 6-7%. CareLog must support t
 
 ---
 
+### 6.12 Health Records (P1)
+
+*Added 2026-12-17. Mockups approved 2026-12-17; not built yet. Step 1 plan: `docs/superpowers/plans/2026-12-17-health-records-step-1.md`. Technical design: RFC §21. Mockups: `docs/design/health-mockups/`.*
+
+**Problem.** CareLog records what happened today. It has no place for health facts that last: allergies, past vaccines, doctor visits, or which doses are due. Daily entries only accept today's date, and the profile keeps only the current weight and height.
+
+**What this is.** The family's own notes, kept in one "Kesehatan" tab on the recipient page. It is not an official medical record, so the UI says **"Riwayat kesehatan"**, never "Rekam medis".
+
+**Non-goals**
+
+- No vaccine schedule, due dates, reminders or "incomplete" status. Vaccines are a plain history.
+- No medical advice: no dose checks, drug interaction checks, growth percentiles or diagnosis hints.
+- No connection to SATUSEHAT, BPJS, clinics or pharmacies.
+- No alarm at dose time. CareLog has no push notifications yet, so the dose list is a checklist, not an alarm clock.
+- "As needed" medicine (e.g. paracetamol for fever) stays a normal medication log entry.
+
+#### Who can see and do what
+
+| Data | Owner | Assigned caregiver | Viewer |
+|---|---|---|---|
+| Health card | View, edit | View | No access |
+| Medication schedule | View, edit, record doses | View, record doses | No access (recorded doses still appear on the timeline) |
+| Vaccine history | View, edit | View | No access |
+| Doctor visits | View, edit | No access | No access |
+| Growth and vitals charts | View, add measurements | View | View |
+| Health summary | Create | No access | No access |
+
+The server enforces this table. Hiding a section in the UI is not enough.
+
+#### Requirements
+
+| No. | Feature | Actor | Requirement | Note |
+|---|---|---|---|---|
+| HRC-000 | **Privacy groundwork** | System | **Acceptance Criteria:** (1) A viewer never receives `medical_notes` from any endpoint. (2) Health photos are stored privately and open only through links that expire. (3) Health card details and doctor visit notes are encrypted in the database. (4) Before the first health data is saved for a recipient, the owner accepts a short health-data consent; the version and time are stored. (5) Health content never appears in logs, analytics, emails or notification text. | P1. Blocks HRC-001 to HRC-006; photo storage (2) blocks only features with photos |
+| HRC-001 | **Health card (Kartu kesehatan)** | Owner, Caregiver | **Acceptance Criteria:** (1) Fields, all optional: allergies (what + reaction), conditions, blood type and rhesus, regular doctor or clinic with phone, up to 3 emergency contacts (name, relation, phone), insurance (BPJS number, other insurer and number), other notes. (2) Allergies show first. An empty list reads "Belum diisi", never "Tidak ada alergi", unless the owner explicitly ticks "Tidak ada alergi yang diketahui". (3) Phone numbers are tap-to-call. (4) Insurance numbers are masked until tapped. (5) A caregiver reaches the card in at most 2 taps from the recipient page, and from the incident sheet when severity is High or Emergency. (6) The card shows when it was last updated. (7) If the card cannot be loaded, the screen says so and never looks like an empty card. (8) If two people edit at once, the later save is refused instead of erasing the first. | P1. Replaces the unused `medical_notes` field in WRK-002 |
+| HRC-002 | **Medication schedule (Jadwal obat)** | Owner, Caregiver | **Acceptance Criteria:** (1) Owner sets: medicine name, dose as free text ("1 tablet", "5 ml"), 1–6 times a day, every day or chosen weekdays, start date, optional end date, optional meal instruction and note. (2) Today's doses appear on the caregiver's Hari Ini and in the Kesehatan tab, in time order. (3) Each dose is recorded as **Diberikan**, **Ditolak** or **Dilewati**, with an optional note; "Diberikan" takes at most 2 taps. (4) A dose can be recorded from 2 hours before to 12 hours after its time. (5) A dose can be recorded only once. A second person sees who recorded it and when. (6) A recorded dose appears on the timeline, digest and WhatsApp summary like any medication entry, without logging it twice. (7) A dose still not recorded 60 minutes after its time shows **"Belum dicatat"** (not "Terlewat": the app cannot know whether it was given) and sends the owner one in-app notification within the next 15 minutes. (8) Refused or skipped doses notify the owner once. (9) Changing dose, times or days applies from that moment; past doses keep what was scheduled then. (10) Owner can stop a medicine; its history stays. | P1 |
+| HRC-003 | **Vaccine history (Riwayat vaksin)** | Owner | **Acceptance Criteria:** (1) Owner adds a record with vaccine name (required) and date (required); dose label, place and note are optional. (2) The name is free text with suggestion chips; any name is accepted. (3) Any past date is allowed, back to the birth date. (4) If the exact day is forgotten, the owner can save only month and year, or only the year, and it is displayed that way. (5) List is newest first, and records can be edited and deleted. (6) Optional photos of the KIA book or certificate (up to 5). (7) No due dates, reminders or completeness judgement anywhere. | P1. Photos follow once private storage is ready |
+| HRC-004 | **Doctor visits (Kunjungan dokter)** | Owner | **Acceptance Criteria:** (1) Fields: date (required), reason (required), doctor or clinic, what the doctor said, advice, next check-up date. (2) Any past date is allowed. (3) Up to 10 photos per visit (prescription, lab result). (4) If a next check-up is set, the owner gets one in-app notification at 09:00 the day before. (5) Caregivers and viewers cannot open visits; the owner passes on care advice through the existing instructions (WRK-003). | P1 |
+| HRC-005 | **Growth and vitals charts (Grafik)** | Owner, Caregiver, Viewer | **Acceptance Criteria:** (1) One chart each for weight, height, blood pressure, temperature and SpO2, shown only when there is data. (2) Owner can add a past weight or height with its date. Weight logged by caregivers appears in the same chart. (3) Ranges 7, 30 and 90 days, plus "Semua" for weight and height. (4) Tapping a point shows the value, date and who logged it. (5) Every chart also has a readable list of the same values. (6) No normal ranges, percentiles or colour judgement. (7) Fewer than 2 points shows the value and a short hint instead of a line. | P1. Delivers HLT-002 |
+| HRC-006 | **Health summary for the doctor (Ringkasan untuk dokter)** | Owner | **Acceptance Criteria:** (1) Owner picks a period (30 days, 90 days, custom) and which sections to include. (2) Output is an A4 page that prints or saves as PDF from the phone. (3) Includes recipient name and age, the chosen sections, the period and the creation date, and the line "Catatan keluarga, bukan rekam medis resmi." (4) Insurance numbers are excluded unless ticked. (5) Sections with no data say so instead of disappearing. (6) CareLog does not keep a copy of the file. | P1. Starter and Pro |
+
+#### Plans
+
+| | Free | Starter | Pro |
+|---|---|---|---|
+| Health card, medication, vaccines, visits | Yes | Yes | Yes |
+| Charts | Last 7 days | Last 90 days | All |
+| Health summary | — | Yes | Yes |
+
+Safety information is never behind a paywall. Vaccines, visits and owner-added weight and height are **not** cut by the plan's history limit, because their value is in being old.
+
+#### Success measures (90 days after release)
+
+Baselines do not exist yet, so targets are set after the first 30 days of data.
+
+| Question | Measure |
+|---|---|
+| Do families fill it in? | % of active recipients with a health card that has allergies answered and 1 emergency contact |
+| Does the schedule work in daily life? | % of scheduled doses recorded within 60 minutes |
+| Is the history useful later? | % of owners who reopen vaccines or visits 30+ days after adding one |
+
+---
+
 ## 7. Non-Functional Requirements
 
 ### 7.1 Performance
@@ -586,7 +669,8 @@ The MVP must answer: **"Will a caregiver in Indonesia log care data daily if we 
 | Multi-viewer access | P1 |
 | Smart / custom reminders | P1 |
 | Incident acknowledgment & comments | P1 |
-| PDF export | P2 |
+| PDF export of care history (the health summary is P1, HRC-006) | P2 |
+| Health records (§6.12) | P1 |
 | AI daily summary | P2 |
 | AI risk detection | P2 |
 | Caregiver performance dashboard | P2 |
@@ -623,6 +707,7 @@ The MVP must answer: **"Will a caregiver in Indonesia log care data daily if we 
 | Photo gallery | Per-recipient chronological photo timeline | P1 |
 | Smart reminders | Owner configures up to 5 custom push reminders per day per profile | P1 |
 | Incident acknowledgment | Owner acknowledges and comments on incidents; status tracking | P1 |
+| Health records | Health card, medication schedule, vaccine history, doctor visits, growth and vitals charts, health summary for the doctor (§6.12) | P1 |
 
 ### 9.2 Phase 2 — Intelligence & Scale (Month 7–18)
 
@@ -632,7 +717,7 @@ The MVP must answer: **"Will a caregiver in Indonesia log care data daily if we 
 | AI risk detection | Pattern detection: missed meds, reduced food intake, irregular sleep, vital trends | P2 |
 | Caregiver performance dashboard | Log completeness, shift punctuality, task completion rate (framed as coaching, not surveillance) | P2 |
 | Native mobile apps | React Native iOS + Android; background push, biometric auth, offline-first with WatermelonDB | P2 |
-| PDF export | Care history export formatted for medical sharing; paid feature | P2 |
+| PDF export | Full daily care history export; paid feature. The health summary for doctors moved to P1 (HRC-006) | P2 |
 | Organization accounts | Daycare centers, home care agencies — multi-caregiver, multi-family, admin dashboard | P2 |
 | Customizable templates | Owner configures which log categories appear; custom activity types | P2 |
 | Offline mode (PWA) | Service Worker + IndexedDB offline log capture; sync on reconnect with conflict resolution | P2 |
@@ -926,6 +1011,10 @@ CREATE TABLE audit_logs (
 CREATE INDEX idx_audit_logs_workspace_created ON audit_logs(workspace_id, created_at DESC);
 ```
 
+#### Health records tables
+
+`health_cards`, `medication_plans`, `medication_doses`, `vaccinations`, `health_visits`, `body_measurements`, `health_files` and `health_consents` are defined once, in RFC §21.3.
+
 ### 10.2 Row Level Security (RLS) Policies
 
 All tables have RLS enabled and forced. Core pattern:
@@ -1112,6 +1201,10 @@ All requests carry the Supabase JWT: `Authorization: Bearer <token>`
 | GET | `/notifications` | List caller's notifications (paginated) |
 | POST | `/notifications/:id/read` | Mark as read |
 | POST | `/notifications/read-all` | Mark all as read |
+
+#### Health Records
+
+See RFC §21.5 for the endpoints (§6.12 features).
 
 ### 11.3 Standard Response Envelope
 
@@ -1321,6 +1414,16 @@ Every shareable link has Open Graph meta tags for rich WhatsApp previews.
 | EOD summary: no content | No reports submitted today | Skip for workspace |
 | Daily rate cap | > 10 emails to any user in 24 hours | Queue for next day |
 
+### 14.3a Health Notifications (HRC-002, HRC-004)
+
+In-app only, sent to owners, at most once per dose or visit. The text names the recipient but never the medicine, diagnosis or doctor.
+
+| Type | Trigger | Text (id) |
+|---|---|---|
+| `medication_unrecorded` | Dose not recorded 60 minutes after its time | "Ada obat {nama} yang belum dicatat (jadwal {jam})." |
+| `medication_not_given` | Dose recorded as refused or skipped | "Obat {nama} jadwal {jam} tidak diberikan. Lihat catatannya." |
+| `health_visit_upcoming` | 09:00 the day before the next check-up | "Besok ada jadwal kontrol untuk {nama}." |
+
 ### 14.4 Push Notifications (Phase 2)
 
 Uses Expo Notifications → APNs (iOS) / FCM (Android):
@@ -1467,9 +1570,9 @@ Access: All photos in private buckets. Signed URLs with 1-hour TTL, generated pe
 
 | UU PDP Requirement | CareLog Implementation |
 |---|---|
-| Explicit consent | TOS + Privacy Policy accepted at signup; medical data has separate acknowledgment |
+| Explicit consent | TOS + Privacy Policy accepted at signup; medical data has a separate consent per recipient, stored with version and time (HRC-000) |
 | Right to access | Data export within 24h of request |
-| Right to erasure | Workspace deletion → 30-day grace → hard delete of all PII |
+| Right to erasure | Workspace deletion → 30-day grace → hard delete of all PII, including health photos at the storage provider |
 | Right to correction | Self-serve profile editing; report corrections via owner notes |
 | Data minimization | `medical_notes` optional; minimal collection principle |
 | Data localization | Supabase Singapore region (disclose in Privacy Policy) |
@@ -1536,6 +1639,17 @@ All events carry base properties: `user_id`, `workspace_id`, `plan_tier`, `platf
 | `incident_filed` | `severity`, `incident_type` |
 | `photo_uploaded` | `file_size_kb`, `upload_duration_ms` |
 | `photo_upload_failed` | `error_type` |
+
+**Health Record Events** (never include names, values, medicines or diagnoses):
+
+| Event | Properties |
+|---|---|
+| `health_card_saved` | `filled_fields_count`, `has_allergy_answer`, `has_emergency_contact` |
+| `medication_plan_created` | `times_per_day`, `has_end_date` |
+| `medication_dose_recorded` | `status`, `minutes_from_due`, `contributor_role` |
+| `vaccination_added` | `date_precision`, `photo_count` |
+| `health_visit_added` | `photo_count`, `has_next_visit` |
+| `health_summary_opened` | `period_days`, `sections_count` |
 
 **Monetization Events:**
 
@@ -1645,6 +1759,19 @@ Parallel tracks (independent after Week 2):
 | UI/UX Designer | 1 | All |
 | QA Engineer | 1 | Phase 3+ |
 | Product Manager | 1 | All |
+
+---
+
+### 19.7 Health Records Release Order
+
+Each step ships on its own. Mockups are approved before any UI code.
+
+| Step | Scope | Why here |
+|---|---|---|
+| 1 | Privacy groundwork (HRC-000 except photos), health card (HRC-001), vaccine history without photos (HRC-003) | Small, useful on day one, and closes the `medical_notes` gap first |
+| 2 | Medication schedule (HRC-002), after the local-day fix in RFC §21.2 | Highest daily value, and the most logic |
+| 3 | Private photo storage, doctor visits (HRC-004), vaccine photos | Both need private photos |
+| 4 | Charts (HRC-005), health summary (HRC-006) | Both read what the earlier steps collect |
 
 ---
 
@@ -1840,6 +1967,23 @@ WHERE report_date = (NOW() AT TIME ZONE workspace.timezone)::DATE
 - Server compares against `care_reports.updated_at`.
 - If conflict detected: `HTTP 409` with server version in response.
 - UI presents conflict resolution: "Local version vs. Server version" with diff and [Use Local] / [Use Server] / [Merge] options.
+
+---
+
+#### Health Records (§6.12)
+
+| Case | Behaviour |
+|---|---|
+| Two caregivers mark the same dose at once | The first wins. The second sees "Sudah dicatat {nama}, {jam}" and nothing is duplicated |
+| Caregiver marks the wrong dose | The person who recorded it can undo it the same day; the dose becomes open again |
+| Owner changes the dose at noon | Morning doses keep the old plan; later doses use the new one |
+| Dose at 23.30 given at 00.10 | Recorded against the 23.30 dose; the timeline shows it at 00.10 on the new day |
+| Caregiver records a dose 3 hours late | Allowed. "Belum dicatat" changes to "Diberikan" with the real time |
+| Caregiver's assignment is revoked | Health card, doses and vaccines close together with the rest of the recipient page |
+| Vaccine date unknown | Save month and year, or year only. No date at all is not allowed; "perkiraan" goes in the note |
+| Recipient archived | Schedules stop producing doses and notifications; history stays. Restoring resumes future doses only |
+| Plan drops to Free | Nothing is deleted; charts show 7 days and the summary shows the upgrade message |
+| Health card empty in an emergency | Caregiver sees "Belum diisi" and the owner's phone number if there is one |
 
 ---
 
