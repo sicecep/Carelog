@@ -304,7 +304,7 @@ Caregiving in Indonesian households sits at the intersection of intimate trust a
 | No. | Feature | Actor | Requirement | Note |
 |---|---|---|---|---|
 | WRK-001 | **Workspace creation** | Owner | **Acceptance Criteria:** (1) Owner provides workspace name. (2) Workspace created with unique slug. (3) Owner auto-assigned Owner role. (4) Workspace has isolated data scope. | P0 |
-| WRK-002 | **Care profile creation** | Owner | **Acceptance Criteria:** (1) Fields: full name (required), date of birth (required), care type [child / infant / elderly / patient] (required), photo (optional), medical notes / allergies (optional). (2) Care type determines which log categories appear for the caregiver. (3) Free tier: second profile creation blocked with upgrade modal. (4) Profile editable and deletable by owner only. | P0 |
+| WRK-002 | **Care profile creation** | Owner | **Acceptance Criteria:** (1) Fields: full name (required), date of birth (required), care type [child / infant / elderly / patient] (required), photo (optional). Allergies and medical notes moved to the health card (HRC-001). (2) Care type determines which log categories appear for the caregiver. (3) Free tier: second profile creation blocked with upgrade modal. (4) Profile editable and deletable by owner only. | P0 |
 | WRK-003 | **Standing + daily instructions** | Owner | **Acceptance Criteria:** (1) Standing instructions: persistent, shown every day, support up to 1,000 characters. (2) Daily notes: visible only on the specified calendar date, max 500 characters. (3) Both displayed in a pinned banner on caregiver home screen, above quick-action buttons. (4) Standing notes are visually distinct (pinned icon, different color) from daily notes. (5) Notes cached locally for offline access. | P0 |
 | WRK-004 | **Caregiver management** | Owner | **Acceptance Criteria:** (1) Owner can view all caregivers in workspace. (2) Owner can revoke access — revocation takes effect within 5 seconds across all sessions. (3) Revoked caregiver's historical logs are retained and visible to owner. (4) Revoked caregiver sees a clear "access removed" message if they try to open the app — no silent failure. (5) Owner receives a confirmation before revoking ("Cabut akses [nama] dari [nama anak]?"). | P0 |
 | WRK-005 | **Multi-caregiver assignment** | Owner | **Acceptance Criteria:** (1) Owner can assign multiple caregivers to the same care recipient (e.g., morning ART + night babysitter for the same child). (2) Owner can assign one caregiver to multiple care recipients (e.g., one ART caring for two children). (3) Assignment is done from the care profile screen via an "Assign Caregiver" button — owner picks from existing workspace caregivers or sends a new invite. (4) Each care recipient shows a list of currently assigned caregivers with their status (active/revoked). (5) Owner can remove a caregiver from a specific child without removing them from the workspace entirely. (6) When a caregiver is assigned to a new child, they receive a notification and the child's profile appears on their home screen. (7) Free tier: maximum 3 caregivers per workspace (per plan_configs). Paid tiers: up to 10 (starter) or unlimited (pro). | P0 |
@@ -548,7 +548,7 @@ The server enforces this table. Hiding a section in the UI is not enough.
 
 | No. | Feature | Actor | Requirement | Note |
 |---|---|---|---|---|
-| HRC-000 | **Privacy groundwork** | System | **Acceptance Criteria:** (1) A viewer never receives `medical_notes` from any endpoint. (2) Health photos are stored privately and open only through links that expire. (3) Health card details and doctor visit notes are encrypted in the database. (4) Before the first health data is saved for a recipient, the owner accepts a short health-data consent; the version and time are stored. (5) Health content never appears in logs, analytics, emails or notification text. | P1. Blocks HRC-001 to HRC-006; photo storage (2) blocks only features with photos |
+| HRC-000 | **Privacy groundwork** | System | **Acceptance Criteria:** (1) No endpoint sends or accepts `medical_notes`, for any role. (2) Health photos are stored privately and open only through links that expire. (3) Health card details and doctor visit notes are encrypted in the database. (4) Before the first health data is saved for a recipient, the owner accepts a short health-data consent; the version and time are stored. (5) Health content never appears in logs, analytics, emails or notification text. | P1. Blocks HRC-001 to HRC-006; photo storage (2) blocks only features with photos |
 | HRC-001 | **Health card (Kartu kesehatan)** | Owner, Caregiver | **Acceptance Criteria:** (1) Fields, all optional: allergies (what + reaction), conditions, blood type and rhesus, regular doctor or clinic with phone, up to 3 emergency contacts (name, relation, phone), insurance (BPJS number, other insurer and number), other notes. (2) Allergies show first. An empty list reads "Belum diisi", never "Tidak ada alergi", unless the owner explicitly ticks "Tidak ada alergi yang diketahui". (3) Phone numbers are tap-to-call. (4) Insurance numbers are masked until tapped. (5) A caregiver reaches the card in at most 2 taps from the recipient page, and from the incident sheet when severity is High or Emergency. (6) The card shows when it was last updated. (7) If the card cannot be loaded, the screen says so and never looks like an empty card. (8) If two people edit at once, the later save is refused instead of erasing the first. | P1. Replaces the unused `medical_notes` field in WRK-002 |
 | HRC-002 | **Medication schedule (Jadwal obat)** | Owner, Caregiver | **Acceptance Criteria:** (1) Owner sets: medicine name, dose as free text ("1 tablet", "5 ml"), 1–6 times a day, every day or chosen weekdays, start date, optional end date, optional meal instruction and note. (2) Today's doses appear on the caregiver's Hari Ini and in the Kesehatan tab, in time order. (3) Each dose is recorded as **Diberikan**, **Ditolak** or **Dilewati**, with an optional note; "Diberikan" takes at most 2 taps. (4) A dose can be recorded from 2 hours before to 12 hours after its time. (5) A dose can be recorded only once. A second person sees who recorded it and when. (6) A recorded dose appears on the timeline, digest and WhatsApp summary like any medication entry, without logging it twice. (7) A dose still not recorded 60 minutes after its time shows **"Belum dicatat"** (not "Terlewat": the app cannot know whether it was given) and sends the owner one in-app notification within the next 15 minutes. (8) Refused or skipped doses notify the owner once. (9) Changing dose, times or days applies from that moment; past doses keep what was scheduled then. (10) Owner can stop a medicine; its history stays. | P1 |
 | HRC-003 | **Vaccine history (Riwayat vaksin)** | Owner | **Acceptance Criteria:** (1) Owner adds a record with vaccine name (required) and date (required); dose label, place and note are optional. (2) The name is free text with suggestion chips; any name is accepted. (3) Any past date is allowed, back to the birth date. (4) If the exact day is forgotten, the owner can save only month and year, or only the year, and it is displayed that way. (5) List is newest first, and records can be edited and deleted. (6) Optional photos of the KIA book or certificate (up to 5). (7) No due dates, reminders or completeness judgement anywhere. | P1. Photos follow once private storage is ready |
@@ -806,7 +806,7 @@ CREATE TABLE care_recipients (
   gender        TEXT CHECK (gender IN ('male', 'female', 'other')),
   photo_url     TEXT,
   notes         TEXT,            -- standing/permanent notes from guardian
-  medical_notes TEXT,            -- allergies, conditions (sensitive — not shown to viewers)
+  medical_notes TEXT,            -- unused: replaced by the health card (HRC-001)
   is_active     BOOLEAN NOT NULL DEFAULT true,
   created_by    UUID NOT NULL REFERENCES auth.users(id),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -1079,7 +1079,7 @@ CREATE POLICY "contributor_can_update_own_draft"
   );
 ```
 
-**Viewers cannot access `medical_notes` field:**
+**Viewers cannot access the `medical_notes` field** (superseded 2026-12-17: the API no longer sends it to anyone, HRC-000)**:**
 
 ```sql
 CREATE VIEW care_recipients_viewer AS
@@ -1416,7 +1416,7 @@ Every shareable link has Open Graph meta tags for rich WhatsApp previews.
 
 ### 14.3a Health Notifications (HRC-002, HRC-004)
 
-In-app only, sent to owners, at most once per dose or visit. The text names the recipient but never the medicine, diagnosis or doctor.
+In-app only, sent to owners, at most once per type for each dose or visit. The text names the recipient but never the medicine, diagnosis or doctor.
 
 | Type | Trigger | Text (id) |
 |---|---|---|
@@ -1574,7 +1574,7 @@ Access: All photos in private buckets. Signed URLs with 1-hour TTL, generated pe
 | Right to access | Data export within 24h of request |
 | Right to erasure | Workspace deletion → 30-day grace → hard delete of all PII, including health photos at the storage provider |
 | Right to correction | Self-serve profile editing; report corrections via owner notes |
-| Data minimization | `medical_notes` optional; minimal collection principle |
+| Data minimization | Every health card field is optional; minimal collection principle |
 | Data localization | Supabase Singapore region (disclose in Privacy Policy) |
 | Breach notification | 72-hour SLA; security@carelog.id monitored |
 | Purpose limitation | No sale, no ad targeting; PostHog events are anonymized |
@@ -1640,7 +1640,7 @@ All events carry base properties: `user_id`, `workspace_id`, `plan_tier`, `platf
 | `photo_uploaded` | `file_size_kb`, `upload_duration_ms` |
 | `photo_upload_failed` | `error_type` |
 
-**Health Record Events** (never include names, values, medicines or diagnoses):
+**Health Record Events** (never include names, values, medicines or diagnoses). *Deferred: analytics is not connected in the app yet, so the §6.12 success measures come from database counts until then:*
 
 | Event | Properties |
 |---|---|
@@ -1976,7 +1976,7 @@ WHERE report_date = (NOW() AT TIME ZONE workspace.timezone)::DATE
 |---|---|
 | Two caregivers mark the same dose at once | The first wins. The second sees "Sudah dicatat {nama}, {jam}" and nothing is duplicated |
 | Caregiver marks the wrong dose | The person who recorded it can undo it the same day; the dose becomes open again |
-| Owner changes the dose at noon | Morning doses keep the old plan; later doses use the new one |
+| Owner changes the dose at noon | Morning doses keep the old plan; later doses use the new one. A dose already recorded early is never offered again |
 | Dose at 23.30 given at 00.10 | Recorded against the 23.30 dose; the timeline shows it at 00.10 on the new day |
 | Caregiver records a dose 3 hours late | Allowed. "Belum dicatat" changes to "Diberikan" with the real time |
 | Caregiver's assignment is revoked | Health card, doses and vaccines close together with the rest of the recipient page |
@@ -1996,7 +1996,7 @@ WHERE report_date = (NOW() AT TIME ZONE workspace.timezone)::DATE
 | **User Registration** | (1) Owner: sign-up with name, email and/or phone, and password creates an account pending super-admin approval; no email is sent. (2) Caregiver: invite link sets a 6-digit PIN, with phone or the owner-picked username; no email required. (3) A duplicate identifier gets the same response as a new one (no account enumeration). (4) Credential rules — see §17.1. |
 | **User Login** | (1) Valid credentials return session and redirect to dashboard. (2) Invalid credentials show generic error (no field enumeration). (3) Session persists across refresh. (4) Logout clears session. (5) Caregiver PIN is accepted only on an enrolled device. |
 | **Workspace Creation** | (1) Owner creates workspace with name. (2) Owner auto-assigned Owner role. (3) Free tier: `plan = 'free'`. |
-| **Care Recipient Profile** | (1) Fields: name (required), DOB (required), care type (required), photo (optional), medical notes (optional). (2) Free tier: second profile blocked with upgrade modal. (3) Profile photo served from CDN. |
+| **Care Recipient Profile** | (1) Fields: name (required), DOB (required), care type (required), photo (optional). (2) Free tier: second profile blocked with upgrade modal. (3) Profile photo served from CDN. |
 | **Caregiver Invite** | (1) Owner generates invite link. (2) Expires 72h, single-use. (3) Accepting creates `workspace_members` record. (4) Owner email notification on acceptance. |
 | **Multi-Caregiver Assignment** | (1) Owner can assign multiple caregivers to one care recipient. (2) Owner can assign one caregiver to multiple recipients. (3) Assignment done from care profile screen. (4) Each recipient shows list of assigned caregivers. (5) Free tier: max 3 caregivers per workspace. |
 | **Caregiver Revocation** | (1) Owner can revoke caregiver access to specific child or entire workspace. (2) Revocation takes effect within 5 seconds across all sessions. (3) Revoked caregiver sees "access removed" message. (4) Historical logs by revoked caregiver are retained. (5) Confirmation dialog before revoking. |

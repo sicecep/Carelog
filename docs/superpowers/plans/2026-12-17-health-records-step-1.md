@@ -127,8 +127,9 @@ func TestRecipientNotFound_Is404(t *testing.T) {
 - [ ] **Step 1: Write the migration** with the three "Step 1" tables and index exactly as in RFC §21.3, and a Down that drops them. Copy the same tables into `schema.sql`.
 - [ ] **Step 2: Write the queries.** Every query filters on `workspace_id` **and** `recipient_id`.
   - `UpsertHealthConsent`: `ON CONFLICT (recipient_id, version) DO NOTHING`.
-  - `InsertHealthCard :execrows`: `ON CONFLICT (recipient_id) DO NOTHING`. 0 rows means someone created it first.
-  - `UpdateHealthCard :execrows`: adds `AND updated_at = @expected_updated_at`. 0 rows means it changed.
+  - `InsertHealthCard :one`: `ON CONFLICT (recipient_id) DO NOTHING RETURNING updated_at`. No row means someone created it first.
+  - `UpdateHealthCard :one`: adds `AND updated_at = @expected_updated_at`, sets `updated_at = clock_timestamp()`, `RETURNING updated_at`. No row means it changed.
+  - `GetWorkspaceOwnerContact :one`: name and phone of the first active owner, for `HealthOverview.owner`.
   - `ListVaccinations`: `ORDER BY given_on DESC, created_at DESC`.
   - `UpdateVaccination :one` and `DeleteVaccination :execrows`: also filter on `id`.
 - [ ] **Step 3: Write a failing test** that each `IsValid…` accepts its values and rejects `""` and `"x"`, then add `health.go` and register the four enums in `tsgen.Render`.
@@ -223,25 +224,27 @@ func (s *HealthService) SaveCard(ctx context.Context, a HealthActor, card Health
 func (s *HealthService) Overview(ctx context.Context, a HealthActor) (HealthOverview, error)
 ```
 
-`HealthOverview` JSON: `consent_required`, `card_updated_at` (null if none), `allergy_status`, `allergies`, `vaccination_count`.
+`HealthOverview` JSON: `consent_required`, `card_updated_at` (null if none), `allergy_status`, `allergies`, `vaccination_count`, and `owner` (`name`, `phone`; caregivers only, null when the owner has no phone).
 
 Typed errors (code, status): `ErrHealthForbidden` (`forbidden`, 403), `ErrHealthConsentRequired` (`health_consent_required`, 409), `ErrHealthCardChanged` (`health_card_changed`, 409), `ErrHealthCardUnreadable` (`health_card_unreadable`, 500), `ErrHealthUnavailable` (`health_unavailable`, 503, nil cipher).
 
-Every service method checks in this order: role, recipient in workspace (404), consent (writes only), input. Reads work for archived recipients; writes need an active one.
+Every service method checks in this order: role, cipher (503; card and overview only, vaccinations do not need it), recipient in workspace (404), consent (writes only), input. Reads work for archived recipients; writes need an active one.
 
 - [ ] **Step 1: Write failing unit tests**
   - `CanAccessHealth`: all combinations of owner, caregiver, viewer and `""` × three sections × read/write. Only owner writes; owner and caregiver read; everything else is false.
-  - `ValidateHealthCard(card *HealthCard) []RecipientError` trims text, drops fully empty rows, then: `listed` needs at least one allergy; `none` and `unknown` need zero; limits from Task 2 are counted in characters, not bytes; contact needs name and phone; rhesus without blood type is refused; phones match `^\+?[0-9][0-9 ().-]{1,19}$`. Accept `112`, `(031) 123-4567`, `0812 0000 0001`; refuse `abc` and `""` for a contact.
+  - `ValidateHealthCard(card *HealthCard) []RecipientError` trims text, drops fully empty rows, then: `listed` needs at least one allergy; `none` and `unknown` need zero; limits from Task 2 are counted in characters, not bytes; contact needs name and phone; rhesus without blood type is refused; phones match `^\+?[0-9(][0-9 ().-]{1,19}$` and have at least 3 digits. Accept `112`, `(031) 123-4567`, `0812 0000 0001`; refuse `abc`, `((` and, for a contact, `""`.
 - [ ] **Step 2: Write failing database tests** (reuse `pinTestDeps`, `makeTeam`)
   - `TestHealthCard_RequiresConsent`: save gives `ErrHealthConsentRequired`; after `AcceptConsent` (called twice, no error) it succeeds.
   - `TestHealthCard_StoredEncrypted`: after saving allergy `Penisilin`, raw `details_enc` does not contain `Penisilin`; `Card` returns it.
   - `TestHealthCard_WrongKeyIsAnError`: reading with another key gives `ErrHealthCardUnreadable`, for both `Card` and `Overview`.
   - `TestHealthCard_SwappedRowIsAnError`: copy `details_enc` from recipient A to B; reading B fails.
   - `TestHealthCard_ConflictingSave`: two saves with the same `expected`; the second gives `ErrHealthCardChanged` and the first value stays. Same for two first saves with `expected == nil`.
+  - `TestHealthCard_SaveReturnsItsOwnVersion`: the `UpdatedAt` from a save equals the row's value and works as `expected` for the next save; after another save in between, it gives `ErrHealthCardChanged`.
+  - `TestHealthOverview_OwnerContact`: a caregiver gets the owner's name and phone; an owner gets null; an owner without a phone gives null.
   - `TestHealthCard_OtherWorkspace`: an owner of workspace 1 gets `ErrRecipientNotFound` for a recipient of workspace 2 on read, save and consent.
   - `TestHealthCard_Archived`: reads work, save gives `ErrRecipientNotFound`.
 - [ ] **Step 3: Run** `go test ./internal/service -run Health -v`. Expected: FAIL, with no SKIP.
-- [ ] **Step 4: Implement the service.** AAD is `"health_cards:" + recipientID`. Return `updated_at` from the database at microsecond precision so it can be compared on the next save. On a decrypt or JSON failure log `recipient_id` only and return `ErrHealthCardUnreadable`; do not wrap the JSON error, which can quote values.
+- [ ] **Step 4: Implement the service.** AAD is `"health_cards:" + recipientID`. `SaveCard` returns the `updated_at` from its own `RETURNING`, never from a second read: a second read could pick up another device's newer timestamp, and the next save would then erase that device's change. `pgx.ErrNoRows` from either write is `ErrHealthCardChanged`. Keep microsecond precision so it can be compared on the next save. On a decrypt or JSON failure log `recipient_id` only and return `ErrHealthCardUnreadable`; do not wrap the JSON error, which can quote values.
 - [ ] **Step 5: Add routes** in the existing group: `GET /health`, `POST /health/consent` (204), `GET /health/card` (`data: null` if none), `PUT /health/card`. The PUT body is the card plus `expected_updated_at` (RFC3339Nano or null). All health responses set `Cache-Control: no-store`. Add all four to `wantRoutes`.
 - [ ] **Step 6: Write handler tests** like `write_role_guards_test.go`, with nil `Queries`: caregiver and viewer are refused on PUT and consent, viewer on both GETs, all before any database call. Also check `no-store`, and that a nil cipher gives 503.
 - [ ] **Step 7: Run** `go test ./... && go vet ./...`. Expected: PASS, including `TestRouter_AllRoutesRegistered`.
@@ -338,7 +341,7 @@ Expected: all pass.
 - Consumes: `healthApi`, `BottomSheet`, `telHref`.
 - Produces: `<HealthCardView card updatedAt compact? />` (`compact` shows allergies, conditions, blood type and contacts only); `<HealthConsent onAccept busy error />`, the body of a sheet step, reused in Task 8.
 
-- [ ] **Step 1: Build the page** from mockup 2: allergies, emergency contacts and doctor with "Telepon" links, conditions, blood type, insurance, other notes, "Diperbarui {date}". Empty fields read "Belum diisi". Insurance numbers show the last 4 digits until "Tampilkan" is tapped (fully hidden if 4 digits or fewer). The owner has "Ubah kartu". The caregiver sees "Ada yang keliru? Beri tahu pengelola."
+- [ ] **Step 1: Build the page** from mockup 2: allergies, emergency contacts and doctor with "Telepon" links, conditions, blood type, insurance, other notes, "Diperbarui {date}". Empty fields read "Belum diisi". When there is no emergency contact, a caregiver also sees "Telepon pengelola ({name})" if `overview.owner` is set, in the full and the compact view. Insurance numbers show the last 4 digits until "Tampilkan" is tapped (fully hidden if 4 digits or fewer). The owner has "Ubah kartu". The caregiver sees "Ada yang keliru? Beri tahu pengelola."
 - [ ] **Step 2: Build the edit sheet.** Allergy choice comes first, as three chips: "Belum diisi", "Tidak ada yang diketahui", "Ada alergi". Add and remove rows for allergies, conditions and contacts. `preventDismiss` while there are changes. Errors sit at their field. On `health_card_changed` keep the typed input and show: "Kartu ini baru saja diubah dari perangkat lain. Muat ulang sebelum menyimpan."
 - [ ] **Step 3: Add the consent step**, shown in the sheet before the form when `consent_required`:
 
@@ -381,8 +384,9 @@ Expected: all pass.
   3. Database: `details_enc` does not contain `Penisilin`.
   4. Caregiver: reads both pages, has no edit controls, opens the card from an Emergency incident, returns, and the typed description is still there.
   5. Viewer: no tab; direct API calls to card and vaccinations give 403.
-  6. A corrupted `details_enc` shows the load error, not "Belum diisi".
-  7. 56px targets, no horizontal scroll at 360px, no page errors.
+  6. With an empty card, the caregiver sees the owner's phone link.
+  7. A corrupted `details_enc` shows the load error, not "Belum diisi".
+  8. 56px targets, no horizontal scroll at 360px, no page errors.
 - [ ] **Step 2: Run** `node scripts/run-e2e.cjs health-records recipient incident touch-targets` against a local API and web app. Expected: every script passes.
 - [ ] **Step 3: Final gate.** `go test ./...`, `go vet ./...`, `cd web && pnpm lint && pnpm build`. Run `golangci-lint run` if it is installed; otherwise say in the PR that it was not run.
 - [ ] **Step 4: Commit** `test: cover health records end to end`.

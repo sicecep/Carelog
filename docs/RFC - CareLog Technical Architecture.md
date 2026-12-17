@@ -346,7 +346,7 @@ CREATE TABLE care_recipients (
   gender        TEXT CHECK (gender IN ('male', 'female', 'other')),
   photo_url     TEXT,
   notes         TEXT,         -- visible to all workspace members
-  medical_notes TEXT,         -- sensitive: omitted from viewer-role responses (§9.3)
+  medical_notes TEXT,         -- unused since §21: never sent or accepted by the API
   is_active     BOOLEAN NOT NULL DEFAULT true,
   created_by    UUID NOT NULL REFERENCES users(id),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -1396,6 +1396,8 @@ Wrong: `workspaceID` from a JSON body — never trust the client for tenancy.
 
 ### 9.3 Sensitive Field Masking
 
+*Superseded for `medical_notes` (2026-12-17): the API no longer sends or accepts the field for any role. Health data follows the role rules in §21.4. The pattern below stays as an example for other fields.*
+
 Role-specific sqlc queries make viewer masking explicit:
 
 ```sql
@@ -2260,7 +2262,7 @@ Checked on 2026-12-17. The earlier sections of this RFC describe the target; the
 |---|---|---|
 | ⚠️ `GET /recipients` and `GET /recipients/{id}` return `medical_notes` to every role, viewers included (`toRecipientResponse`, `internal/http/recipients.go`). §9.3 and the PRD forbid it. The web app does not display it, but the API sends it | Privacy gap | Fixed in step 1 (2026-12-17): the field is gone from every request and response |
 | ⚠️ Photo uploads do not set ImageKit's `isPrivateFile`, and the permanent URL is stored (`internal/media/uploader.go`). §14 describes private files with signed URLs | Anyone with the link can open a photo | Health photos use a new private path (§21.6). Existing photos: OQ-015 |
-| "Today" for entries is the **UTC** day (`validateAddEntryInput`, `internal/service/report.go`). In Jakarta the day flips at 07.00, so at 08.00 a caregiver cannot log something from 06.30 | Morning doses would be rejected | Use `workspaces.timezone`, as `ListOverdueTasks` already does. Fix before step 2 |
+| "Today" for entries is the **UTC** day: adding (`validateAddEntryInput`) and choosing the report (`GetOrCreateTodayReport`) in `internal/service/report.go`, editing and undo (`checkEntryChange`, `internal/service/entry_edit.go`), and the default timeline date (`internal/http/reports.go`). In Jakarta the day flips at 07.00, so at 08.00 a caregiver cannot log something from 06.30 | Morning doses would be rejected, and a dose from 06.50 could not be undone at 07.05 | Use `workspaces.timezone` in all of these places together, as `ListOverdueTasks` already does. Fix before step 2 |
 | Background jobs run on **asynq**, not River (§13) | No transactional enqueue | Sweeps read state from Postgres, so a lost job is caught by the next run |
 | There is no RLS and no `audit_logs` table (§5, §4.2) | Go checks are the only barrier | Role and workspace checks in every service method, each with tests. Health changes go to the structured log with IDs only |
 | Routes are `/api/v1/recipients/{recipientID}/…` with an `X-Workspace-ID` header, not `/workspaces/{wsID}/…` (§6.2) | — | New routes follow the code |
@@ -2327,6 +2329,9 @@ CREATE TABLE medication_plans (
     effective_from   TIMESTAMPTZ NOT NULL,
     effective_until  TIMESTAMPTZ,
     replaces_id      UUID REFERENCES medication_plans(id) ON DELETE SET NULL,
+    -- Set when archiving the recipient closed the plan, so restoring can
+    -- continue it from that moment.
+    paused_by_archive BOOLEAN NOT NULL DEFAULT false,
     created_by       UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (effective_until IS NULL OR effective_until >= effective_from)
@@ -2400,7 +2405,7 @@ UPDATE plan_configs SET health_summary = true WHERE plan IN ('starter', 'pro');
 
 **Existing columns**
 
-- `care_recipients.medical_notes`: removed from the API response and request in step 1. The web app never wrote this field, so count the rows before release. Only if some exist, a one-off Go command encrypts the text into `health_cards` ("other notes") and clears the column. The column itself stays.
+- `care_recipients.medical_notes`: removed from the API response and request in step 1. The web app never wrote this field, so count the rows before release. Only if some exist, a one-off Go command encrypts the text into `health_cards` ("other notes") and clears the column. That command would also need a rule for text over 1,000 characters and for owners who have not given consent. The column itself stays.
 - `care_recipients.weight_kg` / `height_cm`: stay as the latest known value for the profile. Saving a newer measurement updates them; changing them on the profile also adds a measurement dated today. Old values are not copied in, because their measurement date is unknown.
 
 ### 21.4 Protecting Health Data
@@ -2461,6 +2466,10 @@ Reads return an ImageKit signed URL (`ik-t` expiry, `ik-s` signature) valid for 
 ### 21.7 Medication Logic
 
 **Which doses are due.** For a local date, take each plan whose weekday matches, combine each time with the date in `workspaces.timezone`, and keep those inside the plan's effective window. This is a pure function with table tests, including plan changes at midday and end dates.
+
+**Changing a plan** closes the old one and starts its replacement at the same moment: now, or just after the last dose already recorded, whichever is later. Doses can be recorded up to 2 hours early, so without this a 20.00 dose given at 18.30 would be offered again after an edit at 19.00. Both writes share one transaction that locks the old plan; recording a dose takes the same lock. Required tests: edit after an early dose, and an edit racing a recording.
+
+**Archiving** a recipient closes the open plans and sets `paused_by_archive`. **Restoring** creates replacements that start at the restore time, so doses from the archived period are never marked "Belum dicatat".
 
 **Recording a dose** (one transaction):
 
