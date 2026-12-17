@@ -21,11 +21,20 @@ import (
 
 var (
 	// ErrRecipientNotFound is returned when a recipient cannot be located.
-	ErrRecipientNotFound = errors.New("recipient not found")
+	ErrRecipientNotFound error = recipientNotFoundError{}
 
 	// ErrProfileLimitExceeded is returned when the free-tier profile limit is hit.
 	ErrProfileLimitExceeded = errors.New("profile limit exceeded")
 )
+
+// recipientNotFoundError carries its own HTTP mapping so a missing recipient
+// reaches the client as a 404. It is comparable, so errors.Is keeps working.
+type recipientNotFoundError struct{}
+
+func (recipientNotFoundError) Error() string   { return "recipient not found" }
+func (recipientNotFoundError) Code() string    { return "not_found" }
+func (recipientNotFoundError) Message() string { return "Care recipient not found." }
+func (recipientNotFoundError) Status() int     { return 404 }
 
 // RecipientError is a validation error with field-level detail.
 type RecipientError struct {
@@ -101,7 +110,6 @@ type CreateRecipientInput struct {
 	Gender         *string
 	PhotoURL       *string
 	Notes          *string
-	MedicalNotes   *string
 	EnabledModules []domain.Module
 	WeightKg       *float64
 	HeightCm       *float64
@@ -246,7 +254,7 @@ func CreateRecipient(
 		return uuid.Nil, fmt.Errorf("marshal enabled_modules: %w", err)
 	}
 
-	var displayName, gender, photoURL, notes, medicalNotes pgtype.Text
+	var displayName, gender, photoURL, notes pgtype.Text
 	if input.DisplayName != nil {
 		displayName = pgtype.Text{String: *input.DisplayName, Valid: true}
 	}
@@ -258,9 +266,6 @@ func CreateRecipient(
 	}
 	if input.Notes != nil {
 		notes = pgtype.Text{String: *input.Notes, Valid: true}
-	}
-	if input.MedicalNotes != nil {
-		medicalNotes = pgtype.Text{String: *input.MedicalNotes, Valid: true}
 	}
 
 	var dateOfBirth pgtype.Date
@@ -297,7 +302,6 @@ func CreateRecipient(
 			Gender:         gender,
 			PhotoUrl:       photoURL,
 			Notes:          notes,
-			MedicalNotes:   medicalNotes,
 			EnabledModules: enabledModulesJSON,
 			CreatedBy:      pgtype.UUID{Bytes: userID, Valid: true},
 			WeightKg:       weightKg,
