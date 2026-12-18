@@ -63,7 +63,7 @@ Mockups 1, 3, 4 and 5 in `docs/design/health-mockups/index.html` (approved 2026-
 | Which owners are notified | Every owner of the workspace, one row each | Same as `NotifyOverdueTasks` |
 | Notification subject | `uuid.NewSHA1(doseNamespace, plan_id ‖ due_at RFC3339)`, the same ID for both types | `idx_notifications_once_per_subject` keeps it to one alert of each type, even after undo and re-recording |
 
-**Open for the user (default applied):** HRC-000 (5) says notification text never carries health content. The PRD notification table writes "Ada obat {nama} yang belum dicatat". These are in-app notifications, seen only by owners, so the plan follows the table and shows the medicine name. If not, the payload drops `name` and the text becomes "Ada obat yang belum dicatat (jadwal {jam})."
+**Notification text (decided 2026-12-18):** the user chose to keep medicine names, as in the PRD notification table ("Ada obat {nama} yang belum dicatat"). These are in-app notifications that only owners see. HRC-000 (5) still holds for logs, analytics, email and any future push.
 
 ## Pull Requests
 
