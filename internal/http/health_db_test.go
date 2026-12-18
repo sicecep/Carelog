@@ -134,4 +134,3 @@ func TestHealthHTTP_UnassignedCaregiver(t *testing.T) {
 		require.Contains(t, w.Body.String(), "no_assignment", path)
 	}
 }
-
