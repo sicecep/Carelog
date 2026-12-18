@@ -93,6 +93,8 @@ type HealthOverview struct {
 	Allergies        []Allergy            `json:"allergies"`
 	VaccinationCount int64                `json:"vaccination_count"`
 	Medication       MedicationSummary    `json:"medication"`
+	// Visits is set for owners only (HRC-004 (5)).
+	Visits *VisitSummary `json:"visits"`
 	// Owner is set for caregivers only, and only when the owner has a phone.
 	Owner *OwnerContact `json:"owner"`
 }
@@ -386,6 +388,12 @@ func (s *HealthService) Overview(ctx context.Context, a HealthActor) (HealthOver
 	ov.Medication, err = s.medicationSummary(ctx, a)
 	if err != nil {
 		return HealthOverview{}, err
+	}
+	if CanAccessHealth(a.Role, HealthSectionVisits, false) {
+		ov.Visits, err = s.visitSummary(ctx, a)
+		if err != nil {
+			return HealthOverview{}, err
+		}
 	}
 	if a.Role == domain.RoleCaregiver {
 		ov.Owner, err = s.ownerContact(ctx, a)

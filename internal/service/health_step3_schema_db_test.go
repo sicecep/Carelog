@@ -36,6 +36,10 @@ func insertFile(f healthFixture, visitID, vaccinationID any, fileID string) erro
 func TestHealthStep3Schema(t *testing.T) {
 	f := newHealthFixture(t)
 	ctx := context.Background()
+	// Outbox rows outlive their workspace by design; remove this run's.
+	t.Cleanup(func() {
+		_, _ = f.pool.Exec(context.Background(), `DELETE FROM health_file_deletions WHERE workspace_id = $1`, f.workspace)
+	})
 
 	t.Run("next check-up must come after the visit", func(t *testing.T) {
 		_, err := insertVisit(t, f, "2026-12-01", "2026-12-01")
@@ -65,7 +69,7 @@ func TestHealthStep3Schema(t *testing.T) {
 		var files, queued int
 		require.NoError(t, f.pool.QueryRow(ctx, `SELECT count(*) FROM health_files WHERE visit_id = $1`, visitID).Scan(&files))
 		require.NoError(t, f.pool.QueryRow(ctx,
-			`SELECT count(*) FROM health_file_deletions WHERE provider_file_id = 'visit-1'`).Scan(&queued))
+			`SELECT count(*) FROM health_file_deletions WHERE workspace_id = $1 AND provider_file_id = 'visit-1'`, f.workspace).Scan(&queued))
 		require.Zero(t, files)
 		require.Equal(t, 1, queued)
 	})
