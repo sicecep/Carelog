@@ -70,18 +70,18 @@ type HealthActor struct {
 // requireRecipient checks the recipient belongs to the actor's workspace.
 // RequireAssignmentAccess lets owners through without this check, so every
 // health method must make it. Writes also need an active recipient.
-func requireRecipient(ctx context.Context, q *store.Queries, a HealthActor, write bool) error {
+func requireRecipient(ctx context.Context, q *store.Queries, a HealthActor, write bool) (store.CareRecipient, error) {
 	r, err := q.GetCareRecipient(ctx, store.GetCareRecipientParams{ID: a.RecipientID, WorkspaceID: a.WorkspaceID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrRecipientNotFound
+		return store.CareRecipient{}, ErrRecipientNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("get recipient: %w", err)
+		return store.CareRecipient{}, fmt.Errorf("get recipient: %w", err)
 	}
 	if write && !r.IsActive {
-		return ErrRecipientNotFound
+		return store.CareRecipient{}, ErrRecipientNotFound
 	}
-	return nil
+	return r, nil
 }
 
 // requireConsent refuses writes until the owner has accepted the current

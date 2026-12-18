@@ -32,6 +32,10 @@ func registerHealthRoutes(r chi.Router, h *HealthHandlers) {
 		r.Post("/consent", HandlerFunc(h.handleConsent).Wrap())
 		r.Get("/card", HandlerFunc(h.handleGetCard).Wrap())
 		r.Put("/card", HandlerFunc(h.handlePutCard).Wrap())
+		r.Get("/vaccinations", HandlerFunc(h.handleListVaccinations).Wrap())
+		r.Post("/vaccinations", HandlerFunc(h.handleAddVaccination).Wrap())
+		r.Patch("/vaccinations/{vaccinationID}", HandlerFunc(h.handleUpdateVaccination).Wrap())
+		r.Delete("/vaccinations/{vaccinationID}", HandlerFunc(h.handleDeleteVaccination).Wrap())
 	})
 }
 
@@ -119,19 +123,103 @@ func (h *HealthHandlers) handlePutCard(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	var req putHealthCardRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxHealthBodyBytes)).Decode(&req); err != nil {
-		var tooBig *http.MaxBytesError
-		msg := "invalid JSON"
-		if errors.As(err, &tooBig) {
-			msg = "request body too large"
-		}
-		// The decode error is not returned: it can quote the submitted values.
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: msg}}}
+	if err := decodeHealthBody(w, r, &req); err != nil {
+		return err
 	}
 	card, err := h.Service.SaveCard(r.Context(), a, req.HealthCard, req.ExpectedUpdatedAt)
 	if err != nil {
 		return err
 	}
 	OK(w, card)
+	return nil
+}
+
+// decodeHealthBody reads a bounded JSON body. The decode error is never
+// returned: it can quote the submitted health values.
+func decodeHealthBody(w http.ResponseWriter, r *http.Request, dst any) error {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxHealthBodyBytes)).Decode(dst); err != nil {
+		var tooBig *http.MaxBytesError
+		msg := "invalid JSON"
+		if errors.As(err, &tooBig) {
+			msg = "request body too large"
+		}
+		return service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: msg}}}
+	}
+	return nil
+}
+
+func vaccinationID(r *http.Request) (uuid.UUID, error) {
+	id, err := uuid.Parse(chi.URLParam(r, "vaccinationID"))
+	if err != nil {
+		return uuid.Nil, service.ErrValidation{Errors: []service.RecipientError{{Field: "vaccination_id", Message: "invalid UUID"}}}
+	}
+	return id, nil
+}
+
+func (h *HealthHandlers) handleListVaccinations(w http.ResponseWriter, r *http.Request) error {
+	a, err := healthActor(r)
+	if err != nil {
+		return err
+	}
+	list, err := h.Service.Vaccinations(r.Context(), a)
+	if err != nil {
+		return err
+	}
+	OK(w, &list)
+	return nil
+}
+
+func (h *HealthHandlers) handleAddVaccination(w http.ResponseWriter, r *http.Request) error {
+	a, err := healthActor(r)
+	if err != nil {
+		return err
+	}
+	var in service.VaccinationInput
+	if err := decodeHealthBody(w, r, &in); err != nil {
+		return err
+	}
+	v, err := h.Service.AddVaccination(r.Context(), a, in)
+	if err != nil {
+		return err
+	}
+	Created(w, &v)
+	return nil
+}
+
+// handleUpdateVaccination takes the full record, not a partial patch.
+func (h *HealthHandlers) handleUpdateVaccination(w http.ResponseWriter, r *http.Request) error {
+	a, err := healthActor(r)
+	if err != nil {
+		return err
+	}
+	id, err := vaccinationID(r)
+	if err != nil {
+		return err
+	}
+	var in service.VaccinationInput
+	if err := decodeHealthBody(w, r, &in); err != nil {
+		return err
+	}
+	v, err := h.Service.UpdateVaccination(r.Context(), a, id, in)
+	if err != nil {
+		return err
+	}
+	OK(w, &v)
+	return nil
+}
+
+func (h *HealthHandlers) handleDeleteVaccination(w http.ResponseWriter, r *http.Request) error {
+	a, err := healthActor(r)
+	if err != nil {
+		return err
+	}
+	id, err := vaccinationID(r)
+	if err != nil {
+		return err
+	}
+	if err := h.Service.DeleteVaccination(r.Context(), a, id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

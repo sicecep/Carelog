@@ -44,6 +44,8 @@ func serveHealth(t *testing.T, role, method, path, body string) *httptest.Respon
 	return w
 }
 
+const vaccineBody = `{"vaccine_name":"BCG","given_on":"2024"}`
+
 const cardBody = `{"allergy_status":"none","expected_updated_at":null}`
 
 // PRD §6.12: only the owner writes; viewers read nothing. Every refusal
@@ -59,6 +61,11 @@ func TestHealthRoutes_RoleGuards(t *testing.T) {
 		{"viewer", http.MethodGet, "/health", ""},
 		{"viewer", http.MethodGet, "/health/card", ""},
 		{"", http.MethodGet, "/health/card", ""},
+		{"viewer", http.MethodGet, "/health/vaccinations", ""},
+		{"caregiver", http.MethodPost, "/health/vaccinations", vaccineBody},
+		{"caregiver", http.MethodPatch, "/health/vaccinations/" + uuid.NewString(), vaccineBody},
+		{"caregiver", http.MethodDelete, "/health/vaccinations/" + uuid.NewString(), ""},
+		{"viewer", http.MethodPost, "/health/vaccinations", vaccineBody},
 	}
 	for _, tc := range tests {
 		t.Run(tc.role+" "+tc.method+" "+tc.path, func(t *testing.T) {

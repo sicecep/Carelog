@@ -240,7 +240,8 @@ func (s *HealthService) checkAccess(ctx context.Context, a HealthActor, section 
 	if s.Cipher == nil {
 		return ErrHealthUnavailable
 	}
-	return requireRecipient(ctx, s.Queries, a, write)
+	_, err := requireRecipient(ctx, s.Queries, a, write)
+	return err
 }
 
 // AcceptConsent records the owner's agreement to the current consent
@@ -249,7 +250,7 @@ func (s *HealthService) AcceptConsent(ctx context.Context, a HealthActor) error 
 	if !CanAccessHealth(a.Role, HealthSectionCard, true) {
 		return ErrHealthForbidden
 	}
-	if err := requireRecipient(ctx, s.Queries, a, true); err != nil {
+	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
 		return err
 	}
 	err := s.Queries.UpsertHealthConsent(ctx, store.UpsertHealthConsentParams{
