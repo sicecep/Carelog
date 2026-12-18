@@ -84,7 +84,6 @@ type CreateRecipientRequest struct {
 	Gender          string   `json:"gender,omitempty"`
 	PhotoURL        string   `json:"photo_url,omitempty"`
 	Notes           string   `json:"notes,omitempty"`
-	MedicalNotes    string   `json:"medical_notes,omitempty"`
 	EnabledModules  []string `json:"enabled_modules,omitempty"`
 	// Optional body measurements; absent or null means not provided.
 	WeightKg        *float64 `json:"weight_kg,omitempty"`
@@ -105,7 +104,6 @@ type UpdateRecipientRequest struct {
 	// anything else must be a URL from POST /uploads.
 	PhotoURL        *string  `json:"photo_url,omitempty"`
 	Notes           string   `json:"notes,omitempty"`
-	MedicalNotes    string   `json:"medical_notes,omitempty"`
 	EnabledModules  []string `json:"enabled_modules,omitempty"`
 	// WeightKg and HeightCm are numbers, so null (not "") clears them;
 	// absent keeps the current value.
@@ -145,7 +143,6 @@ type RecipientResponse struct {
 	Gender          string    `json:"gender,omitempty"`
 	PhotoURL        string    `json:"photo_url,omitempty"`
 	Notes           string    `json:"notes,omitempty"`
-	MedicalNotes    string    `json:"medical_notes,omitempty"`
 	EnabledModules  []string  `json:"enabled_modules"`
 	WeightKg        *float64  `json:"weight_kg,omitempty"`
 	HeightCm        *float64  `json:"height_cm,omitempty"`
@@ -299,7 +296,6 @@ func toRecipientResponse(r store.CareRecipient) RecipientResponse {
 		Gender:          pgTextFrom(r.Gender),
 		PhotoURL:        pgTextFrom(r.PhotoUrl),
 		Notes:           pgTextFrom(r.Notes),
-		MedicalNotes:    pgTextFrom(r.MedicalNotes),
 		EnabledModules:  modules,
 		WeightKg:        floatFromNumeric(r.WeightKg),
 		HeightCm:        floatFromNumeric(r.HeightCm),
@@ -380,9 +376,6 @@ func (h *RecipientHandlers) handleCreateRecipient(w http.ResponseWriter, r *http
 	}
 	if req.Notes != "" {
 		input.Notes = &req.Notes
-	}
-	if req.MedicalNotes != "" {
-		input.MedicalNotes = &req.MedicalNotes
 	}
 	if dob.Valid {
 		input.DateOfBirth = &dob
@@ -510,9 +503,8 @@ func (h *RecipientHandlers) handleUpdateRecipient(w http.ResponseWriter, r *http
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "auth", Message: "missing workspace context"}}}
 	}
 	// Owner-only (PRD AUTH-004), like archive and restore. The writer
-	// middleware lets caregivers through, and this endpoint also writes
-	// medical_notes, so without this check a caregiver could rewrite the
-	// profile.
+	// middleware lets caregivers through, so without this check a caregiver
+	// could rewrite the profile.
 	if middleware.GetWorkspaceRole(r.Context()) != "owner" {
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "auth", Message: "only owners can edit recipients"}}}
 	}
@@ -567,10 +559,6 @@ func (h *RecipientHandlers) handleUpdateRecipient(w http.ResponseWriter, r *http
 	if notes == "" {
 		notes = pgTextFrom(existing.Notes)
 	}
-	medicalNotes := req.MedicalNotes
-	if medicalNotes == "" {
-		medicalNotes = pgTextFrom(existing.MedicalNotes)
-	}
 	enabledModules := req.EnabledModules
 	if enabledModules == nil {
 		var m []string
@@ -597,7 +585,8 @@ func (h *RecipientHandlers) handleUpdateRecipient(w http.ResponseWriter, r *http
 		Gender:          profile.Gender,
 		PhotoUrl:        pgText(photoURL),
 		Notes:           pgText(notes),
-		MedicalNotes:    pgText(medicalNotes),
+		// Not editable here (HRC-000); carried over so an edit never erases it.
+		MedicalNotes:    existing.MedicalNotes,
 		EnabledModules:  modsJSON,
 		WorkspaceID:     workspaceID,
 		WeightKg:        profile.WeightKg,

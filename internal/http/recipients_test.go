@@ -119,9 +119,9 @@ func TestMergeDisplayName(t *testing.T) {
 	}
 }
 
-// TestUpdateRecipient_Guards: editing a profile (including medical_notes)
-// is owner-only. Caregivers pass the writer middleware, so the handler
-// itself must refuse them before any DB call.
+// TestUpdateRecipient_Guards: editing a profile is owner-only.
+// Caregivers pass the writer middleware, so the handler itself must refuse
+// them before any DB call.
 func TestUpdateRecipient_Guards(t *testing.T) {
 	h := &RecipientHandlers{Queries: nil}
 

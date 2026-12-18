@@ -3,15 +3,16 @@
 | **Field**        | **Value**                                                                                          |
 |------------------|----------------------------------------------------------------------------------------------------|
 | **Status**       | Draft                                                                                              |
-| **Version**      | 3.3                                                                                                |
+| **Version**      | 3.4                                                                                                |
 | **Author**       | Sepry                                                                                              |
-| **Last Updated** | November 23, 2026                                                                                  |
+| **Last Updated** | December 17, 2026                                                                                  |
 | **Relevant Docs**| [PRD — CareLog MVP to Production](./PRD%20-%20CareLog%20MVP%20to%20Production.md)                |
 
 ### Changelog
 
 | Version | Change |
 |---|---|
+| 3.4 | **Health records (design approved, not built).** New §21 designs PRD §6.12: health card, medication schedule, vaccine history, doctor visits, charts and the health summary. It also lists where the code differs from this RFC in ways that affect health data (§21.2). |
 | 3.3 | **Login revamp** ([spec](./superpowers/specs/2026-11-22-login-revamp-design.md)). Owners sign in with **email or phone + password** (argon2id, doubling lockout, admin-assisted reset with a forced change); Google stays planned until the OAuth client exists. The magic link is retired from the UI and gated behind `AUTH_MAGIC_LINK_ENABLED`. Caregivers sign in with **phone or username + PIN from any device**: the device binding is replaced by per-account doubling lockout, a per-IP daily cap, owner unlock, and owner alerts on lock and on new devices. §6.6 and §8 rewritten to match what is built. |
 | 3.2 | **Phone is a first-class identity; caregivers authenticate with phone + device-bound PIN (AUTH-005).** `users.email` is now optional (`CHECK (email IS NOT NULL OR phone IS NOT NULL)`), phones are stored canonically as E.164, and the invite link doubles as PIN enrolment. WhatsApp Business API OTP was evaluated and rejected on per-message cost — the owner's own WhatsApp already carries the invite for free. Rate limiting (§6.6) is implemented as fixed-window Redis counters, not the token bucket originally specced. |
 | 3.1 | **ImageKit replaces R2/MinIO as MVP media storage (owner decision).** Photos upload browser-direct to ImageKit with auth params signed by the Go API; reads go through ImageKit's CDN with signed URLs. Tenant isolation (workspace folder prefix + membership-checked signing) is unchanged. |
@@ -43,6 +44,7 @@
 18. [Frontend Architecture (Next.js)](#18-frontend-architecture-nextjs)
 19. [CI/CD & Deployment](#19-cicd--deployment)
 20. [Open Questions](#20-open-questions)
+21. [Health Records](#21-health-records)
 
 ---
 
@@ -229,7 +231,9 @@ users (owned by Go API)
   │                               │        ├── daily_reports (contributor_id → users)
   │                               │        │        └── report_entries
   │                               │        ├── incidents
-  │                               │        └── parent_notes
+  │                               │        ├── parent_notes
+  │                               │        └── health_cards, medication_plans, vaccinations,
+  │                               │            health_visits, body_measurements  (proposed, §21)
   │                               │
   │                               └── notifications (recipient_user_id → users)
   │
@@ -342,7 +346,7 @@ CREATE TABLE care_recipients (
   gender        TEXT CHECK (gender IN ('male', 'female', 'other')),
   photo_url     TEXT,
   notes         TEXT,         -- visible to all workspace members
-  medical_notes TEXT,         -- sensitive: omitted from viewer-role responses (§9.3)
+  medical_notes TEXT,         -- unused since §21: never sent or accepted by the API
   is_active     BOOLEAN NOT NULL DEFAULT true,
   created_by    UUID NOT NULL REFERENCES users(id),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -1392,6 +1396,8 @@ Wrong: `workspaceID` from a JSON body — never trust the client for tenancy.
 
 ### 9.3 Sensitive Field Masking
 
+*Superseded for `medical_notes` (2026-12-17): the API no longer sends or accepts the field for any role. Health data follows the role rules in §21.4. The pattern below stays as an example for other fields.*
+
 Role-specific sqlc queries make viewer masking explicit:
 
 ```sql
@@ -2201,6 +2207,7 @@ Parsed and validated at boot by `internal/config` (fail fast on missing values):
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Go API | OAuth code exchange |
 | `RESEND_API_KEY` | Go API | Email |
 | `IMAGEKIT_PUBLIC_KEY` / `IMAGEKIT_PRIVATE_KEY` / `IMAGEKIT_URL_ENDPOINT` | Go API | Upload auth params + signed read URLs (§14); private key never leaves the server |
+| `HEALTH_DATA_KEYS` | Go API | *Proposed (§21.4).* AES-256 keys for health details, `id:base64` list, first is active. Back up separately from the database |
 | `MIDTRANS_SERVER_KEY` | Go API | Payments + webhook signature verification |
 | `POSTHOG_KEY` / `POSTHOG_HOST` | Go API + web | Analytics |
 | `SENTRY_DSN` | Go API + web | Error tracking |
@@ -2228,7 +2235,277 @@ There is no service-role key and no anon key: the only credentials with database
 | OQ-011 | Should viewer-role members receive the daily EOD email digest? Currently excluded. | PM | Low |
 | OQ-012 | `audit_logs` cold storage after 3 years — any S3-compatible archive tier (R2, S3 Glacier, etc.) works; this is decoupled from image storage (ImageKit, §14) and can be decided independently. Which one? | Engineering Lead | Low |
 | OQ-013 | Should owners be allowed to edit another contributor's entries (e.g., correct a typo)? Currently denied in the service layer and by RLS. Requires an explicit authorization rule + audit trail. | PM | Medium |
+| OQ-014 | Should viewers (family) see the health card? The design says no, matching the existing `medical_notes` rule. | PM | Medium |
+| OQ-015 | Existing entry, incident and recipient photos are uploaded as public URLs (§21.2). Migrate them to private storage, and when? Health photos are private from the start either way. | PM + Engineering Lead | High |
 
 ---
 
-*RFC v3.1 — Aligned with PRD: CareLog MVP to Production. Architecture change only; product requirements unchanged from v2.*
+## 21. Health Records
+
+**Status:** design approved 2026-12-17, not built. Implements PRD §6.12 (HRC-000 to HRC-006). No new dependency is needed.
+
+### 21.1 Approaches Considered
+
+| Decision | Options | Choice and why |
+|---|---|---|
+| Where the data lives | **A.** New `report_entries` categories. **B.** One generic `health_records` table with JSON. **C.** One table per kind of record | **C.** Entries belong to one day and one contributor's report, so a 2023 vaccine does not fit A. B loses constraints such as "one record per dose". C costs more tables, but each is small and checked by the database |
+| Recording a dose | **A.** Separate from the timeline. **B.** A dose row plus a normal medication entry, written together | **B.** Timeline, digest and WhatsApp summary keep working unchanged, and nothing is logged twice |
+| Doses not recorded | **A.** Calculate on read. **B.** A sweep stores `unrecorded` | **B.** Past days stay correct after the schedule changes, and the notification and the status come from one row |
+| Health summary file | **A.** Print-styled page. **B.** PDF generated in Go. **C.** Headless browser on the server | **A.** No dependency, and no health file stored on our side. Cost: the user taps Print → Save as PDF. Revisit B if users ask for a direct WhatsApp share |
+| Charts | **A.** Server-rendered SVG. **B.** Chart library | **A.** Five simple line charts do not justify the JS on a 3G phone |
+
+### 21.2 Current Code That Affects This Work
+
+Checked on 2026-12-17. The earlier sections of this RFC describe the target; these are the differences that matter here.
+
+| Finding | Effect | Action |
+|---|---|---|
+| ⚠️ `GET /recipients` and `GET /recipients/{id}` return `medical_notes` to every role, viewers included (`toRecipientResponse`, `internal/http/recipients.go`). §9.3 and the PRD forbid it. The web app does not display it, but the API sends it | Privacy gap | Fixed in step 1 (2026-12-17): the field is gone from every request and response |
+| ⚠️ Photo uploads do not set ImageKit's `isPrivateFile`, and the permanent URL is stored (`internal/media/uploader.go`). §14 describes private files with signed URLs | Anyone with the link can open a photo | Health photos use a new private path (§21.6). Existing photos: OQ-015 |
+| "Today" for entries is the **UTC** day: adding (`validateAddEntryInput`) and choosing the report (`GetOrCreateTodayReport`) in `internal/service/report.go`, editing and undo (`checkEntryChange`, `internal/service/entry_edit.go`), and the default timeline date (`internal/http/reports.go`). In Jakarta the day flips at 07.00, so at 08.00 a caregiver cannot log something from 06.30 | Morning doses would be rejected, and a dose from 06.50 could not be undone at 07.05 | Use `workspaces.timezone` in all of these places together, as `ListOverdueTasks` already does. Fix before step 2 |
+| Background jobs run on **asynq**, not River (§13) | No transactional enqueue | Sweeps read state from Postgres, so a lost job is caught by the next run |
+| There is no RLS and no `audit_logs` table (§5, §4.2) | Go checks are the only barrier | Role and workspace checks in every service method, each with tests. Health changes go to the structured log with IDs only |
+| Routes are `/api/v1/recipients/{recipientID}/…` with an `X-Workspace-ID` header, not `/workspaces/{wsID}/…` (§6.2) | — | New routes follow the code |
+
+### 21.3 Schema
+
+New goose migrations, one per release step. All tables cascade from `workspaces` and `care_recipients`. `TEXT` + `CHECK` instead of enums, as in `tasks`.
+
+```sql
+-- Step 1
+CREATE TABLE health_consents (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    user_id      UUID REFERENCES users(id) ON DELETE SET NULL,
+    version      TEXT NOT NULL,
+    accepted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (recipient_id, version)
+);
+
+CREATE TABLE health_cards (
+    recipient_id       UUID PRIMARY KEY REFERENCES care_recipients(id) ON DELETE CASCADE,
+    workspace_id       UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    -- Encrypted JSON: allergies, conditions, blood type, doctor, contacts,
+    -- insurance, other notes (§21.4). Never filtered on in SQL.
+    details_enc        BYTEA NOT NULL,
+    updated_by         UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE vaccinations (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id    UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id    UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    vaccine_name    TEXT NOT NULL CHECK (char_length(vaccine_name) BETWEEN 1 AND 100),
+    -- For 'month' and 'year' the date is the first day of that period and
+    -- the UI shows only the known part.
+    given_on        DATE NOT NULL,
+    given_precision TEXT NOT NULL DEFAULT 'day'
+        CHECK (given_precision IN ('day', 'month', 'year')),
+    dose_label      TEXT CHECK (char_length(dose_label) <= 50),
+    place           TEXT CHECK (char_length(place) <= 100),
+    note            TEXT CHECK (char_length(note) <= 500),
+    created_by      UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_vaccinations_recipient ON vaccinations(recipient_id, given_on DESC);
+
+-- Step 2
+CREATE TABLE medication_plans (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id     UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id     UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    name             TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+    dose_text        TEXT NOT NULL CHECK (char_length(dose_text) BETWEEN 1 AND 60),
+    meal_instruction TEXT CHECK (meal_instruction IN ('before_meal', 'with_meal', 'after_meal')),
+    note             TEXT CHECK (char_length(note) <= 300),
+    times            TIME[] NOT NULL CHECK (cardinality(times) BETWEEN 1 AND 6),
+    weekdays         SMALLINT[] NOT NULL DEFAULT '{1,2,3,4,5,6,7}' -- ISO, Monday = 1
+        CHECK (cardinality(weekdays) BETWEEN 1 AND 7 AND weekdays <@ '{1,2,3,4,5,6,7}'),
+    -- A dose belongs to the plan when effective_from <= due_at < effective_until.
+    effective_from   TIMESTAMPTZ NOT NULL,
+    effective_until  TIMESTAMPTZ,
+    replaces_id      UUID REFERENCES medication_plans(id) ON DELETE SET NULL,
+    -- Set when archiving the recipient closed the plan, so restoring can
+    -- continue it from that moment.
+    paused_by_archive BOOLEAN NOT NULL DEFAULT false,
+    created_by       UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (effective_until IS NULL OR effective_until >= effective_from)
+);
+CREATE INDEX idx_medication_plans_recipient ON medication_plans(recipient_id, effective_from);
+
+CREATE TABLE medication_doses (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    plan_id      UUID NOT NULL REFERENCES medication_plans(id) ON DELETE CASCADE,
+    due_at       TIMESTAMPTZ NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('given', 'refused', 'skipped', 'unrecorded')),
+    -- Undo deletes the entry, and the dose goes with it.
+    entry_id     UUID UNIQUE REFERENCES report_entries(id) ON DELETE CASCADE,
+    recorded_by  UUID REFERENCES users(id) ON DELETE SET NULL,
+    recorded_at  TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (plan_id, due_at),   -- one record per dose, whoever taps first
+    CHECK ((status = 'unrecorded') = (entry_id IS NULL))
+);
+CREATE INDEX idx_medication_doses_recipient ON medication_doses(recipient_id, due_at);
+
+-- Step 3
+CREATE TABLE health_visits (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id  UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id  UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    visited_on    DATE NOT NULL,
+    next_visit_on DATE,
+    details_enc   BYTEA NOT NULL,  -- reason, doctor or clinic, result, advice
+    created_by    UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (next_visit_on IS NULL OR next_visit_on > visited_on)
+);
+CREATE INDEX idx_health_visits_recipient ON health_visits(recipient_id, visited_on DESC);
+
+CREATE TABLE health_files (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id     UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id     UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    visit_id         UUID REFERENCES health_visits(id) ON DELETE CASCADE,
+    vaccination_id   UUID REFERENCES vaccinations(id) ON DELETE CASCADE,
+    file_path        TEXT NOT NULL,   -- a path, never a URL
+    provider_file_id TEXT NOT NULL,   -- needed to delete the file at ImageKit
+    uploaded_by      UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(visit_id, vaccination_id) = 1)
+);
+CREATE INDEX idx_health_files_visit ON health_files(visit_id);
+CREATE INDEX idx_health_files_vaccination ON health_files(vaccination_id);
+
+-- Step 4
+CREATE TABLE body_measurements (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    measured_on  DATE NOT NULL,
+    weight_kg    NUMERIC(5, 2) CHECK (weight_kg BETWEEN 0.5 AND 300),
+    height_cm    NUMERIC(4, 1) CHECK (height_cm BETWEEN 20 AND 250),
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(weight_kg, height_cm) >= 1)
+);
+CREATE INDEX idx_body_measurements_recipient ON body_measurements(recipient_id, measured_on);
+
+ALTER TABLE plan_configs ADD COLUMN health_summary BOOLEAN NOT NULL DEFAULT false;
+UPDATE plan_configs SET health_summary = true WHERE plan IN ('starter', 'pro');
+```
+
+**Existing columns**
+
+- `care_recipients.medical_notes`: removed from the API response and request in step 1. The web app never wrote this field, so count the rows before release. Only if some exist, a one-off Go command encrypts the text into `health_cards` ("other notes") and clears the column. That command would also need a rule for text over 1,000 characters and for owners who have not given consent. The column itself stays.
+- `care_recipients.weight_kg` / `height_cm`: stay as the latest known value for the profile. Saving a newer measurement updates them; changing them on the profile also adds a measurement dated today. Old values are not copied in, because their measurement date is unknown.
+
+### 21.4 Protecting Health Data
+
+- **Roles.** The PRD §6.12 table is enforced in the service layer through one function, `canAccessHealth(role, section, action)`, table-tested for every combination. Caregivers also pass `RequireAssignmentAccess`. No access returns 403.
+- **Encryption.** `details_enc` holds JSON encrypted with AES-256-GCM (Go standard library): key ID, random nonce, ciphertext. The table name and row ID are authenticated, so a value cannot be moved to another recipient. Keys come from `HEALTH_DATA_KEYS`; new writes use the first, old ones still decrypt. **Losing the keys loses the data**, so they are backed up apart from the database.
+- **Not encrypted per column:** medicine names, doses, vaccines and measurements. Medicine names already appear in timeline entries. These rely on disk and backup encryption, which must be confirmed on the VPS before launch.
+- **Logs and errors** carry IDs only. A failed decryption is logged as an error and returned as a generic message; it never shows an empty card, because "no allergies" would be dangerous.
+- **Concurrent edits.** Saving the card sends the `updated_at` it was loaded with. If the row changed since, the API returns 409 `health_card_changed`.
+- **Caching.** Health responses send `Cache-Control: no-store` and are not put in Redis.
+
+### 21.5 API
+
+All under `/api/v1/recipients/{recipientID}/health`, registered inside the existing `/recipients/{recipientID}` group (a second mount replaces it in chi).
+
+```
+GET    /                          # section overview for the tab, filtered by role
+POST   /consent                   # owner
+
+GET    /card                      # owner, caregiver
+PUT    /card                      # owner
+
+GET    /vaccinations              # owner, caregiver
+POST   /vaccinations              # owner
+PATCH  /vaccinations/{id}         # owner
+DELETE /vaccinations/{id}         # owner
+
+GET    /medications               # owner, caregiver: active and stopped plans
+POST   /medications               # owner
+PUT    /medications/{id}          # owner: closes the plan, creates its replacement
+POST   /medications/{id}/stop     # owner
+GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records
+POST   /doses                     # owner, caregiver: {plan_id, due_at, status, note}
+
+GET    /visits                    # owner
+POST   /visits                    # owner
+PATCH  /visits/{id}               # owner
+DELETE /visits/{id}               # owner
+
+POST   /visits/{id}/files         # owner, multipart "photo"
+POST   /vaccinations/{id}/files   # owner, multipart "photo"
+DELETE /files/{id}                # owner
+
+GET    /charts?metric=&range=     # all roles; range capped by plan
+POST   /measurements              # owner
+DELETE /measurements/{id}         # owner
+GET    /summary?from=&to=&sections=   # owner; Starter and Pro
+```
+
+`POST`/`PUT` that store health data return 409 `health_consent_required` until consent is recorded. Dose recording does not need it again, since a plan cannot exist without it.
+
+### 21.6 Private Photos
+
+`media.PhotoUploader` gets a second implementation path for private files: upload with `isPrivateFile=true` into `/workspaces/{workspace_id}/health/{recipient_id}/` and store the returned path and file ID. Uploads go straight to a visit or vaccination, so the client never sends a path and there are no orphans to clean up.
+
+Reads return an ImageKit signed URL (`ik-t` expiry, `ik-s` signature) valid for 15 minutes, created only after the role check. Files are also deleted at ImageKit. The database cascade would remove `provider_file_id` first, so the service reads the IDs before deleting a record and passes them to a retrying job. Deleting a recipient or workspace removes its whole `health/` folder instead.
+
+### 21.7 Medication Logic
+
+**Which doses are due.** For a local date, take each plan whose weekday matches, combine each time with the date in `workspaces.timezone`, and keep those inside the plan's effective window. This is a pure function with table tests, including plan changes at midday and end dates.
+
+**Changing a plan** closes the old one and starts its replacement at the same moment: now, or just after the last dose already recorded, whichever is later. Doses can be recorded up to 2 hours early, so without this a 20.00 dose given at 18.30 would be offered again after an edit at 19.00. Both writes share one transaction that locks the old plan; recording a dose takes the same lock. Required tests: edit after an early dose, and an edit racing a recording.
+
+**Archiving** a recipient closes the open plans and sets `paused_by_archive`. **Restoring** creates replacements that start at the restore time, so doses from the archived period are never marked "Belum dicatat".
+
+**Recording a dose** (one transaction):
+
+1. Check role, assignment, and that `due_at` is a real dose of the plan within −2 h / +12 h.
+2. Get or create the contributor's report for today, and insert a `medication` entry: subcategory `custom`, `occurred_at` = now, `value_json` = `{plan_id, name, dose, due_at, status}`.
+3. Insert the dose:
+
+```sql
+INSERT INTO medication_doses (workspace_id, recipient_id, plan_id, due_at, status, entry_id, recorded_by, recorded_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+ON CONFLICT (plan_id, due_at) DO UPDATE
+SET status = EXCLUDED.status, entry_id = EXCLUDED.entry_id,
+    recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at
+WHERE medication_doses.status = 'unrecorded'
+RETURNING *;
+```
+
+No row returned means someone was first: roll back (which removes the entry) and return 409 with their name and time.
+
+Entries linked to a dose cannot be edited, only undone by their author on the same day through the existing entry delete. Digest and summary code must treat `refused` and `skipped` as **not given**; this needs an explicit test.
+
+**Sweep.** A new asynq task every 15 minutes, built like the overdue-task sweep. For active recipients it finds doses due more than 60 minutes and less than 24 hours ago with no row, inserts `unrecorded`, and creates the owner notification in the same transaction. `idx_notifications_once_per_subject` with the dose ID derived from `(plan_id, due_at)` (UUIDv5) keeps it to one alert even after an undo. The same task sends next-visit reminders from 09:00 local time the day before.
+
+### 21.8 Charts and Summary
+
+- Weight merges `body_measurements` with `report_entries` (health / weight); other vitals come from `report_entries`. Entry-based points follow the plan's history limit; `body_measurements` do not.
+- Charts are Server Component SVG with a small client part for tapping a point, plus a list of values. Systolic and diastolic differ by line style and label, not only colour.
+- The summary is a page at `/recipients/[id]/health/summary` with print styles (A4). Nothing is saved on the server.
+
+### 21.9 Testing and Rollout
+
+- Table tests: role matrix, due-dose calculation, date precision, encryption round trip, wrong key and swapped row.
+- Database tests: two caregivers recording one dose at once, undo, plan replacement, sweep run twice.
+- E2E: owner adds a plan → caregiver records it → it appears once on the timeline; a viewer gets 403 on card, doses, vaccines and visits.
+- Release in the four steps of PRD §19.7. Every migration only adds, so an older binary keeps working during deploy.
+
+---
+
+*RFC v3.4 — §21 is a proposal for PRD §6.12. Sections 1–20 describe the target architecture; §21.2 lists known differences from the code.*
