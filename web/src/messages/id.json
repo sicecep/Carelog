@@ -1130,7 +1130,8 @@
     "errorBody": "Periksa internet Anda, lalu coba lagi.",
     "retry": "Coba lagi",
     "loading": "Memuat daftar penerima",
-    "subtitleCaregiver": "{count} penerima yang Anda rawat"
+    "subtitleCaregiver": "{count} penerima yang Anda rawat",
+    "errorGeneric": "Terjadi kesalahan. Silakan coba lagi."
   },
   "tim": {
     "title": "Tim",

@@ -1130,7 +1130,8 @@
     "errorBody": "Check your internet, then try again.",
     "retry": "Try again",
     "loading": "Loading the list",
-    "subtitleCaregiver": "{count, plural, one {1 person} other {# people}} in your care"
+    "subtitleCaregiver": "{count, plural, one {1 person} other {# people}} in your care",
+    "errorGeneric": "Something went wrong. Please try again."
   },
   "tim": {
     "title": "Team",
