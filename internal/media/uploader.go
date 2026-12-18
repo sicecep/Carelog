@@ -51,6 +51,10 @@ type ImageKitUploader struct {
 	PrivateKey string
 	Endpoint   string // e.g. https://ik.imagekit.io/acme
 	Client     *http.Client
+	// UploadURL and APIURL override ImageKit's hosts in tests; empty uses
+	// the real ones.
+	UploadURL string
+	APIURL    string
 }
 
 type imageKitResponse struct {
@@ -78,7 +82,7 @@ func (u *ImageKitUploader) Upload(ctx context.Context, workspaceID uuid.UUID, da
 		return "", fmt.Errorf("media: close multipart: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://upload.imagekit.io/api/v1/files/upload", &buf)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.uploadURL(), &buf)
 	if err != nil {
 		return "", fmt.Errorf("media: build request: %w", err)
 	}
