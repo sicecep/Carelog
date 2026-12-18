@@ -12,6 +12,7 @@
 //   7. The owner stops the plan; it moves to "Sudah berhenti", history stays
 //   8. Viewer: 403 on medications and doses, no tab, sees the dose on the timeline
 //   9. 56px targets, no horizontal scroll at 360px, no page errors
+//  10. A failed doses load shows an error on Hari Ini, never an empty day
 //
 // Times are computed from Date.now() in Asia/Jakarta. A plan starts when it is
 // saved, so the script backdates effective_from by a day to stand in for a
@@ -287,6 +288,18 @@ async function main() {
     }
     check("9b. no horizontal scroll at 360px", widths.every((w) => w <= VIEWPORT.width), widths.join(","));
     check("9c. no page errors", pageErrors.length === 0, pageErrors.join(" | "));
+
+    // ── 10. Doses fail to load on Hari Ini ──────────────────────────────
+    // A missing card could read as "no medicine today"; it must say it failed.
+    sql("ALTER TABLE medication_doses RENAME TO medication_doses_e2e_off");
+    try {
+      await cgPage.goto(`${WEB}/id/dashboard`, { waitUntil: "networkidle" });
+      const err = cgPage.locator("[data-testid='today-doses'] [data-testid='health-load-error']");
+      check("10a. Hari Ini shows the doses load error", (await err.count()) === 1 &&
+        (await err.innerText()).includes("Obat hari ini belum bisa dimuat."));
+    } finally {
+      sql("ALTER TABLE medication_doses_e2e_off RENAME TO medication_doses");
+    }
   } catch (e) {
     check("FATAL: run completed without throwing", false, String(e).slice(0, 400));
   } finally {
