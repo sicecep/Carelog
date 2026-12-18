@@ -35,6 +35,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { LoggingSheet } from "@/components/ui/LoggingSheet";
 import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { buildWhatsAppShareUrl } from "@/components/ui/IncidentSheet";
+import { doseEntryInfo } from "@/lib/medication";
 
 // Severity on the rail (DESIGN.md §2.3): soft circle with a 2px ring, the
 // card border in the level's colour; emergency is solid.
@@ -110,8 +111,12 @@ export function TimelineRail(props: TimelineRailProps) {
     userId === viewerId ? t("you") : `${firstName(name) || t("someone")} · ${roleLabel(role)}`;
   const inkOf = (userId: string, role?: string) =>
     CONTRIBUTOR_INK[tones[userId] ?? (role === "owner" ? "owner" : "c5")];
-  const entryTitle = (e: ReportEntry) =>
-    e.subcategory ? tSubcategories(`${e.category}.${e.subcategory}` as Parameters<typeof tSubcategories>[0]) : tCategories(e.category);
+  const entryTitle = (e: ReportEntry) => {
+    // A recorded dose is titled by its medicine (PRD §6.12).
+    const dose = doseEntryInfo(e);
+    if (dose?.name) return dose.name;
+    return e.subcategory ? tSubcategories(`${e.category}.${e.subcategory}` as Parameters<typeof tSubcategories>[0]) : tCategories(e.category);
+  };
   const lastGroup = groups[groups.length - 1];
   const lastKey = lastGroup ? itemKey(lastGroup.items[lastGroup.items.length - 1]) : "";
 
@@ -346,7 +351,7 @@ export function TimelineRail(props: TimelineRailProps) {
           time={clock(openEntry.occurred_at)}
           loggedBy={who(openEntry.contributor_id, openEntry.contributor_name, openEntry.contributor_role)}
           loggedByClass={inkOf(openEntry.contributor_id, openEntry.contributor_role)}
-          canEdit={canChange(openEntry) && !openEntry.is_summary}
+          canEdit={canChange(openEntry) && !openEntry.is_summary && !doseEntryInfo(openEntry)}
           canDelete={canChange(openEntry)}
           workspaceId={props.workspaceId}
           recipientId={props.recipientId}
@@ -381,12 +386,19 @@ export function TimelineRail(props: TimelineRailProps) {
 
 /** The entry's note, measurement or summary count, under its title. */
 function EntryDetail({ entry }: { entry: ReportEntry }) {
+  const tHealth = useTranslations("health");
+  const dose = doseEntryInfo(entry);
   const measurement =
     entry.value_json && entry.subcategory && VITAL_SPECS[entry.subcategory]
       ? formatVitalMeasurement(entry.subcategory, entry.value_json)
       : "";
   return (
     <>
+      {dose && (
+        <span className="block text-base text-[var(--color-text)]" data-testid="timeline-dose-detail">
+          {[dose.dose, tHealth(`doseStatus.${dose.status}`)].filter(Boolean).join(" · ")}
+        </span>
+      )}
       {measurement && (
         <span className="block text-base font-semibold tabular-nums text-[var(--color-text)]">{measurement}</span>
       )}

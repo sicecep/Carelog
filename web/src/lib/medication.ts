@@ -155,3 +155,51 @@ export function formatDay(day: string, locale: string): string {
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** What a medication timeline entry written by recording a dose carries. */
+export interface DoseEntryInfo {
+  planId: string;
+  name: string;
+  dose: string;
+  dueAt: string;
+  status: RecordableStatus;
+}
+
+/**
+ * The dose behind a medication entry, or null for a medication logged by
+ * hand. Recording writes value_json {plan_id, name, dose, due_at, status}.
+ */
+export function doseEntryInfo(entry: { category: string; value_json?: unknown }): DoseEntryInfo | null {
+  if (entry.category !== "medication" || !entry.value_json || typeof entry.value_json !== "object") return null;
+  const v = entry.value_json as Record<string, unknown>;
+  if (typeof v.plan_id !== "string" || typeof v.status !== "string") return null;
+  if (v.status !== "given" && v.status !== "refused" && v.status !== "skipped") return null;
+  return {
+    planId: v.plan_id,
+    name: typeof v.name === "string" ? v.name : "",
+    dose: typeof v.dose === "string" ? v.dose : "",
+    dueAt: typeof v.due_at === "string" ? v.due_at : "",
+    status: v.status,
+  };
+}
+
+/** A dose recorded as refused or skipped: a record, not a medicine given. */
+export function isNotGivenDose(entry: { category: string; value_json?: unknown }): boolean {
+  const info = doseEntryInfo(entry);
+  return info !== null && info.status !== "given";
+}
+
+/** Recorded with a status a person chose (not the sweep's "unrecorded"). */
+export function isRecorded(d: DoseView): d is DoseView & { status: RecordableStatus } {
+  return d.status === "given" || d.status === "refused" || d.status === "skipped";
+}
+
+/**
+ * The dose the Hari Ini card leads with: the earliest one that can be
+ * recorded now, else the next one still to come. null when every dose is
+ * done or past its window.
+ */
+export function nextDose(doses: DoseView[], now: Date): DoseView | null {
+  const open = doses.filter((d) => !isRecorded(d));
+  return open.find((d) => d.recordable) ?? open.find((d) => Date.parse(d.due_at) > now.getTime()) ?? null;
+}

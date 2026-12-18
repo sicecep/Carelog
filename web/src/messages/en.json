@@ -845,7 +845,11 @@
     "usernameChangedBody": "Your username was changed to {username} by {owner}.",
     "someone": "the care manager",
     "close": "Close",
-    "justNow": "just now"
+    "justNow": "just now",
+    "medicationUnrecordedTitle": "Medicine not recorded",
+    "medicationUnrecordedBody": "{medicine} for {recipient}, due {time}, has not been recorded.",
+    "medicationNotGivenTitle": "Medicine not given",
+    "medicationNotGivenBody": "{medicine} for {recipient}, due {time}, was not given. See the note."
   },
   "pin": {
     "phoneLabel": "Phone number",

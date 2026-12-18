@@ -2,7 +2,9 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ChevronRight, CircleAlert, HeartPulse, Pill, Syringe } from "lucide-react";
 import { HealthAllergyBanner } from "@/components/ui/HealthAllergyBanner";
+import { DoseList } from "@/components/ui/DoseList";
 import type { HealthOverview } from "@/lib/health";
+import type { DoseView } from "@/lib/medication";
 import { RetryButton } from "./retry-button";
 
 interface HealthSectionProps {
@@ -10,6 +12,11 @@ interface HealthSectionProps {
   recipientId: string;
   /** null when the overview failed to load. */
   overview: HealthOverview | null;
+  /** Today's doses; null when they failed to load. */
+  doses: DoseView[] | null;
+  workspaceId: string;
+  viewerId: string;
+  timezone: string;
 }
 
 /**
@@ -17,7 +24,7 @@ interface HealthSectionProps {
  * one row per health page: the card, the medication schedule and the vaccine
  * history.
  */
-export async function HealthSection({ locale, recipientId, overview }: HealthSectionProps) {
+export async function HealthSection({ locale, recipientId, overview, doses, workspaceId, viewerId, timezone }: HealthSectionProps) {
   const t = await getTranslations({ locale, namespace: "health" });
   const base = `/${locale}/recipients/${recipientId}/health`;
 
@@ -65,6 +72,26 @@ export async function HealthSection({ locale, recipientId, overview }: HealthSec
           testId="health-row-vaccines"
         />
       </ul>
+
+      {(doses === null || doses.length > 0) && (
+        <section aria-labelledby="health-doses-heading" className="space-y-3" data-testid="health-doses">
+          <h3 id="health-doses-heading" className="text-base font-semibold text-[var(--color-text)]">
+            {t("todayDoses")}
+          </h3>
+          {doses === null ? (
+            <HealthLoadError label={t("dosesLoadError")} retry={t("retry")} />
+          ) : (
+            <DoseList
+              doses={doses}
+              workspaceId={workspaceId}
+              recipientId={recipientId}
+              viewerId={viewerId}
+              timezone={timezone}
+              canRecord
+            />
+          )}
+        </section>
+      )}
     </section>
   );
 }

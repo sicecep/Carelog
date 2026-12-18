@@ -1,6 +1,7 @@
 import type { ReportEntry } from "@/lib/api-client";
 import type { LogCategory } from "@/lib/constants.generated";
 import { formatClock } from "@/lib/format-time";
+import { isNotGivenDose } from "@/lib/medication";
 import { firstName } from "@/lib/today";
 
 /** Someone else's entry in a category today, for the "Sudah dicatat" banner. */
@@ -34,6 +35,8 @@ export function alreadyLoggedByOthers(
     let latest: ReportEntry | undefined;
     for (const e of entries) {
       if (e.category !== category || e.contributor_id === viewerId) continue;
+      // A refused or skipped dose is not a medicine given (RFC §21.7).
+      if (isNotGivenDose(e)) continue;
       if (!latest || e.occurred_at > latest.occurred_at) latest = e;
     }
     if (!latest) continue;

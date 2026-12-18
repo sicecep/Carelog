@@ -27,7 +27,8 @@ import {
 } from "@/lib/api-client";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { EmptyRecipients } from "@/components/ui/EmptyRecipients";
-import { QuickLog, type LastLogged } from "./today-client";
+import { QuickLog, TodayDoses, type LastLogged } from "./today-client";
+import { medicationApi, type DoseView } from "@/lib/medication";
 import { OwnerToday, type OwnerTodayProps } from "./owner-today";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { ShiftRow } from "@/components/ui/ShiftRow";
@@ -240,12 +241,13 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   let selectedEntriesFailed = false;
   let selectedIncidents: Incident[] = [];
   let standingNote = "";
+  let todayDoses: DoseView[] = [];
   let assigned: AssignedCaregiver[] = [];
   let openIncidents: Incident[] = [];
   const pickerStats: OwnerTodayProps["pickerStats"] = {};
 
   if (workspace && selected) {
-    const [entriesRes, incidentsRes, notesRes, assignedRes] = await Promise.allSettled([
+    const [entriesRes, incidentsRes, notesRes, assignedRes, dosesRes] = await Promise.allSettled([
       recipientApi.getTimeline(workspace.id, selected.id, today, forwarded),
       incidentApi.listForRecipient(workspace.id, selected.id, today, forwarded),
       api.get<ParentNote[]>(`/api/v1/recipients/${selected.id}/notes`, {
@@ -253,7 +255,14 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
         ...forwarded,
       }),
       assignmentApi.list(workspace.id, selected.id, forwarded),
+      // The caregiver's "Obat hari ini" card (PRD §6.12). A failure only
+      // hides the card; the rest of Hari Ini still works.
+      workspace.role === "caregiver"
+        ? medicationApi.doses(workspace.id, selected.id, "", forwarded)
+        : Promise.resolve({ data: [] as DoseView[] }),
     ]);
+    if (dosesRes.status === "fulfilled") todayDoses = dosesRes.value.data ?? [];
+    else console.error("today: doses load failed", dosesRes.reason instanceof APIError ? dosesRes.reason.code : dosesRes.reason);
     if (assignedRes.status === "fulfilled") assigned = assignedRes.value.data ?? [];
     if (entriesRes.status === "fulfilled") selectedEntries = entriesRes.value.data ?? [];
     else selectedEntriesFailed = true;
@@ -481,6 +490,17 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
               )}
 
               {standingNote && <StandingInstruction text={standingNote} />}
+
+              {workspace.role === "caregiver" && todayDoses.length > 0 && (
+                <TodayDoses
+                  doses={todayDoses}
+                  recipientName={recipientName}
+                  workspaceId={workspace.id}
+                  recipientId={selected.id}
+                  viewerId={viewerId}
+                  timezone={workspaceTimezone}
+                />
+              )}
 
               {writer && (
                 <QuickLog

@@ -845,7 +845,11 @@
     "usernameChangedBody": "Nama pengguna Anda diganti menjadi {username} oleh {owner}.",
     "someone": "pengelola",
     "close": "Tutup",
-    "justNow": "baru saja"
+    "justNow": "baru saja",
+    "medicationUnrecordedTitle": "Obat belum dicatat",
+    "medicationUnrecordedBody": "{medicine} untuk {recipient} jadwal {time} belum dicatat.",
+    "medicationNotGivenTitle": "Obat tidak diberikan",
+    "medicationNotGivenBody": "{medicine} untuk {recipient} jadwal {time} tidak diberikan. Lihat catatannya."
   },
   "pin": {
     "phoneLabel": "Nomor HP",

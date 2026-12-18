@@ -5,13 +5,15 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { OctagonAlert, ChevronRight, NotebookPen, CircleCheck } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { OctagonAlert, ChevronRight, NotebookPen, CircleCheck, Pill } from "lucide-react";
 import type { LogCategory, Module } from "@/lib/constants.generated";
 import { CATEGORY_ORDER, categoryStyle } from "@/components/ui/CategoryIcon";
 import { LogFlow } from "@/components/ui/LogFlow";
 import type { AlreadyLogged } from "@/lib/already-logged";
 import { SummarySheet } from "@/components/ui/SummarySheet";
+import { DoseList } from "@/components/ui/DoseList";
+import { formatDoseTime, nextDose, type DoseView } from "@/lib/medication";
 
 /** Today's latest entry in a category: its time, and the logger's first
  *  name when it wasn't the signed-in user. */
@@ -220,5 +222,63 @@ function DaySummaryCard({
         />
       )}
     </>
+  );
+}
+
+interface TodayDosesProps {
+  doses: DoseView[];
+  recipientName: string;
+  workspaceId: string;
+  recipientId: string;
+  viewerId: string;
+  timezone: string;
+}
+
+/**
+ * "Obat hari ini · {name}" (health mockup 3): the next dose to give, with
+ * one button straight into the dose sheet, then the whole list for today.
+ */
+export function TodayDoses({ doses, recipientName, ...list }: TodayDosesProps) {
+  const t = useTranslations("health");
+  const locale = useLocale();
+  const [selected, setSelected] = useState<DoseView | null>(null);
+  const next = nextDose(doses, new Date());
+
+  return (
+    <section aria-labelledby="today-doses-heading" className="space-y-3" data-testid="today-doses">
+      <h2 id="today-doses-heading" className="text-xl font-semibold wrap-anywhere text-[var(--color-text)]">
+        {t("todayCardTitle", { name: recipientName })}
+      </h2>
+      {next && (
+        <div className="card space-y-3" data-testid="today-next-dose">
+          <div className="flex gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
+            >
+              <Pill size={22} />
+            </span>
+            <div className="min-w-0 flex-1 wrap-anywhere">
+              <p className="text-base text-[var(--color-text-muted)]">
+                {t("nextDose", { time: formatDoseTime(next.due_at, locale, list.timezone) })}
+              </p>
+              <p className="text-lg font-semibold text-[var(--color-text)]">{[next.name, next.dose_text].join(", ")}</p>
+              {next.meal_instruction && <p className="text-base text-[var(--color-text-muted)]">{t(`meal.${next.meal_instruction}`)}</p>}
+            </div>
+          </div>
+          {next.recordable && (
+            <button
+              type="button"
+              onClick={() => setSelected(next)}
+              data-testid="today-record-dose"
+              className="btn-base btn-primary touch-target w-full text-base"
+            >
+              {t("recordThis")}
+            </button>
+          )}
+        </div>
+      )}
+      <DoseList doses={doses} {...list} canRecord selected={selected} onSelectedChange={setSelected} />
+    </section>
   );
 }
