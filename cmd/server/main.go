@@ -17,6 +17,7 @@ import (
 	"github.com/sicecep/carelog/internal/auth"
 	"github.com/sicecep/carelog/internal/cache"
 	"github.com/sicecep/carelog/internal/config"
+	"github.com/sicecep/carelog/internal/healthcrypto"
 	"github.com/sicecep/carelog/internal/jobs"
 	"github.com/sicecep/carelog/internal/mail"
 	"github.com/sicecep/carelog/internal/media"
@@ -106,6 +107,22 @@ func main() {
 		logger.Info("using DEV photo uploader (no IMAGEKIT_* set) — photos are fake URLs")
 	}
 
+	// Health details are encrypted at rest (RFC §21.4). config.Load already
+	// refused to start without keys outside development.
+	var healthCipher *healthcrypto.Cipher
+	if cfg.HealthDataKeys != "" {
+		keys, err := healthcrypto.ParseKeys(cfg.HealthDataKeys)
+		if err == nil {
+			healthCipher, err = healthcrypto.New(keys)
+		}
+		if err != nil {
+			logger.Error("health data keys unusable", "error", err)
+			os.Exit(1)
+		}
+	} else {
+		logger.Warn("HEALTH_DATA_KEYS not set: health record endpoints answer 503")
+	}
+
 	// Background jobs: the daily 17:00 WIB digest (OWN-011) and the
 	// 15-minute overdue-task sweep (TSK-003). The fire-loops and processor
 	// run inside this process — no external cron needed; task IDs in Redis
@@ -150,6 +167,7 @@ func main() {
 		Signer:       signer,
 		Mailer:       mailer,
 		Uploader:     uploader,
+		HealthCipher: healthCipher,
 		Limiter:      redisClient,
 		WebBaseURL:   cfg.WebBaseURL,
 		APIBaseURL:   cfg.AppBaseURL,

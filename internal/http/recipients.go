@@ -36,6 +36,8 @@ type RecipientHandlers struct {
 	// Uploader's base URL is the only host a recipient photo may point at
 	// (same rule as entry photos). nil: photos are refused.
 	Uploader media.PhotoUploader
+	// Health serves the health records routes (RFC §21.5).
+	Health *HealthHandlers
 }
 
 // RegisterRecipientRoutes mounts routes behind Auth+Workspace middleware.
@@ -72,6 +74,10 @@ func RegisterRecipientRoutes(r chi.Router, h *RecipientHandlers) {
 				// read-side GET, different method).
 				r.Post("/summary", HandlerFunc(h.Reports.handleSubmitDaySummary).Wrap())
 			}
+			// Health records (PRD §6.12). Always mounted, like uploads: a
+			// missing key answers 503 at request time instead of hiding the
+			// routes.
+			registerHealthRoutes(r, h.Health)
 		})
 	})
 }

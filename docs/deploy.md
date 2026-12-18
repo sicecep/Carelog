@@ -161,6 +161,25 @@ sudo systemctl restart carelog-web
 
 **Rotating `JWT_ED25519_SEED`** signs every user out.
 
+**`HEALTH_DATA_KEYS`** encrypts health details (allergies, conditions,
+emergency contacts). The API refuses to start without it outside development,
+so set it before deploying a release that includes health records.
+
+- Generate one: `printf 'k1:%s\n' "$(head -c 32 /dev/urandom | base64)"`.
+- Store a copy somewhere other than the database backups (a password
+  manager). A stolen backup alone must not reveal health data.
+- ⚠️ Losing every copy of the key means losing the health data. There is no
+  recovery.
+- To rotate, put the new key first and keep the old one:
+  `k2:<new>,k1:<old>`. New saves use `k2`; old rows still open with `k1`.
+  Remove `k1` only when no row still uses it. A row is re-sealed with the
+  first key whenever its card is saved; to count rows still on `k1`:
+
+  ```sql
+  SELECT count(*) FROM health_cards
+  WHERE convert_from(substring(details_enc FROM 2 FOR get_byte(details_enc, 0)), 'UTF8') = 'k1';
+  ```
+
 ## Staging
 
 Staging runs everything on **one VPS**: the same Caddy, API, web and Redis
@@ -220,6 +239,7 @@ Start from the same examples as production. These values differ in
 | `COOKIE_DOMAIN` | empty, so cookies stay on the staging host |
 | `DATABASE_URL` | `postgres://carelog_app:<password>@127.0.0.1:5432/carelog?sslmode=disable` (traffic never leaves the server) |
 | `JWT_ED25519_SEED` | a new seed, never production's |
+| `HEALTH_DATA_KEYS` | a new key, never production's |
 | `IMAGEKIT_*` | the dev account, or empty for placeholder photo URLs |
 | `RESEND_API_KEY` | empty to send no email, or a separate key to test real delivery |
 | `GOOGLE_OAUTH_*` | a separate client with the staging URLs, or empty |

@@ -75,6 +75,24 @@ type DailyReport struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type HealthCard struct {
+	RecipientID uuid.UUID          `json:"recipient_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	DetailsEnc  []byte             `json:"details_enc"`
+	UpdatedBy   pgtype.UUID        `json:"updated_by"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type HealthConsent struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	RecipientID uuid.UUID          `json:"recipient_id"`
+	UserID      pgtype.UUID        `json:"user_id"`
+	Version     string             `json:"version"`
+	AcceptedAt  pgtype.Timestamptz `json:"accepted_at"`
+}
+
 type Incident struct {
 	ID             uuid.UUID          `json:"id"`
 	WorkspaceID    uuid.UUID          `json:"workspace_id"`
@@ -268,6 +286,21 @@ type UserPin struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 	LockLevel   int32              `json:"lock_level"`
+}
+
+type Vaccination struct {
+	ID             uuid.UUID          `json:"id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	RecipientID    uuid.UUID          `json:"recipient_id"`
+	VaccineName    string             `json:"vaccine_name"`
+	GivenOn        pgtype.Date        `json:"given_on"`
+	GivenPrecision string             `json:"given_precision"`
+	DoseLabel      pgtype.Text        `json:"dose_label"`
+	Place          pgtype.Text        `json:"place"`
+	Note           pgtype.Text        `json:"note"`
+	CreatedBy      pgtype.UUID        `json:"created_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Workspace struct {
