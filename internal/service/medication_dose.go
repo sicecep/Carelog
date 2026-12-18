@@ -218,7 +218,8 @@ func (s *HealthService) RecordDose(ctx context.Context, a HealthActor, in Record
 	if !CanRecordDose(a.Role) {
 		return DoseView{}, ErrHealthForbidden
 	}
-	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
+	recipient, err := requireRecipient(ctx, s.Queries, a, true)
+	if err != nil {
 		return DoseView{}, err
 	}
 	in.Note = strings.TrimSpace(in.Note)
@@ -233,7 +234,7 @@ func (s *HealthService) RecordDose(ctx context.Context, a HealthActor, in Record
 	var out DoseView
 	err = s.inTx(ctx, func(q *store.Queries) error {
 		var err error
-		out, err = recordDoseTx(ctx, q, a, in, now, loc)
+		out, err = recordDoseTx(ctx, q, a, recipient.FullName, in, now, loc)
 		return err
 	})
 	return out, err
@@ -256,7 +257,7 @@ func validateRecordDose(in RecordDoseInput) []RecipientError {
 	return errs
 }
 
-func recordDoseTx(ctx context.Context, q *store.Queries, a HealthActor, in RecordDoseInput, now time.Time, loc *time.Location) (DoseView, error) {
+func recordDoseTx(ctx context.Context, q *store.Queries, a HealthActor, recipientName string, in RecordDoseInput, now time.Time, loc *time.Location) (DoseView, error) {
 	plan, err := q.GetMedicationPlanForUpdate(ctx, store.GetMedicationPlanForUpdateParams{
 		ID: in.PlanID, WorkspaceID: a.WorkspaceID, RecipientID: a.RecipientID,
 	})
@@ -322,6 +323,13 @@ func recordDoseTx(ctx context.Context, q *store.Queries, a HealthActor, in Recor
 	if !recordedFirst {
 		// The caller rolls back, which removes the entry written above.
 		return DoseView{}, DoseAlreadyRecordedError{RecordedByName: row.RecorderName, RecordedAt: row.RecordedAt.Time}
+	}
+	if in.Status != string(domain.MedicationStatusGiven) {
+		// The owners hear about a dose that was not given; whoever recorded
+		// it already knows.
+		if err := notifyOwners(ctx, q, plan, recipientName, in.DueAt, loc, domain.NotificationMedicationNotGiven, a.UserID); err != nil {
+			return DoseView{}, err
+		}
 	}
 	v := DoseView{
 		PlanID: plan.ID, Name: plan.Name, DoseText: plan.DoseText, MealInstruction: plan.MealInstruction.String, DueAt: in.DueAt,

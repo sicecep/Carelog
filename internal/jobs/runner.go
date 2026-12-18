@@ -49,6 +49,9 @@ type Runner struct {
 	reminder *ReminderHandler
 	logger   *slog.Logger
 
+	// Medication runs the unrecorded-dose sweep when set (before Start).
+	Medication *MedicationSweepHandler
+
 	client *asynq.Client
 	srv    *asynq.Server
 	done   chan struct{}
@@ -80,6 +83,9 @@ func (r *Runner) Start() error {
 	if r.reminder != nil {
 		mux.Handle(TaskCaregiverReminder, r.reminder)
 	}
+	if r.Medication != nil {
+		mux.Handle(TaskMedicationSweep, r.Medication)
+	}
 
 	srvDone := make(chan error, 1)
 	go func() { srvDone <- r.srv.Run(mux) }()
@@ -97,7 +103,10 @@ func (r *Runner) Start() error {
 	r.client = asynq.NewClient(r.opt)
 	go r.loop(srvDone)
 	if r.overdue != nil {
-		go r.overdueLoop(srvDone)
+		go r.intervalLoop(srvDone, "overdue sweep", NewOverdueSweepTask)
+	}
+	if r.Medication != nil {
+		go r.intervalLoop(srvDone, "medication sweep", NewMedicationSweepTask)
 	}
 
 	r.logger.Info("digest scheduler started",
@@ -111,26 +120,33 @@ func (r *Runner) Start() error {
 			"queue", QueueDigest,
 			"interval", OverdueSweepInterval.String())
 	}
+	if r.Medication != nil {
+		r.logger.Info("medication sweep scheduler started",
+			"task", TaskMedicationSweep,
+			"queue", QueueDigest,
+			"interval", OverdueSweepInterval.String())
+	}
 	return nil
 }
 
-// overdueLoop enqueues the TSK-003 sweep every OverdueSweepInterval.
+// intervalLoop enqueues a sweep every OverdueSweepInterval: the TSK-003
+// overdue-task sweep and the medication sweep.
 //
-// It fires once immediately at startup so a task that came due while the
+// It fires once immediately at startup so work that came due while the
 // process was down is picked up on boot rather than up to an interval later.
 // The bucketed TaskID keeps that startup fire from double-enqueueing when a
 // restart lands inside the same bucket as the previous tick.
-func (r *Runner) overdueLoop(srvDone <-chan error) {
+func (r *Runner) intervalLoop(srvDone <-chan error, name string, newTask func(time.Time) (*asynq.Task, []asynq.Option)) {
 	ticker := time.NewTicker(OverdueSweepInterval)
 	defer ticker.Stop()
 
 	for {
-		task, opts := NewOverdueSweepTask(time.Now())
+		task, opts := newTask(time.Now())
 		if _, err := r.client.Enqueue(task, opts...); err != nil {
 			// A conflict means this bucket's sweep is already queued — healthy,
 			// and the whole point of the bucketed ID.
 			if err != asynq.ErrTaskIDConflict {
-				r.logger.Error("overdue sweep enqueue failed", "error", err)
+				r.logger.Error(name+" enqueue failed", "error", err)
 			}
 		}
 
