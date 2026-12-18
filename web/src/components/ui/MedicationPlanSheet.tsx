@@ -311,7 +311,7 @@ function PlanForm({ onClose, workspaceId, recipientId, recipientName, today, pla
                   value={time}
                   aria-label={time ? formatPlanTime(time, locale) : t("planNewTime")}
                   onChange={(e) => setTime(i, e.target.value)}
-                  className="h-14 bg-transparent text-base text-[var(--color-text)] tabular-nums outline-none"
+                  className="h-14 rounded-md bg-transparent text-base text-[var(--color-text)] tabular-nums outline-none"
                 />
                 <button
                   type="button"

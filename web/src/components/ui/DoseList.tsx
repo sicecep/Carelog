@@ -30,7 +30,7 @@ export interface DoseListProps {
   onSelectedChange?: (dose: DoseView | null) => void;
 }
 
-const TAG = "inline-flex min-h-8 items-center gap-1.5 rounded-sm px-2 text-base font-medium";
+const TAG = "inline-flex min-h-8 items-center gap-1.5 rounded-sm px-2 py-1 text-base font-medium";
 
 export function DoseList({ doses, workspaceId, recipientId, viewerId, timezone, canRecord, selected, onSelectedChange }: DoseListProps) {
   const t = useTranslations("health");
