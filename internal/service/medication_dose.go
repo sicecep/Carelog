@@ -91,7 +91,8 @@ func doseState(due, now time.Time, recorded string) (status string, overdue, rec
 	}
 }
 
-// Doses lists the doses due on day ("" = today in the workspace). Owners see
+// Doses lists the doses due on day ("" = today in the workspace). Today
+// includes doses from the night before that are still recordable. Owners see
 // up to DoseHistoryDays back; caregivers see today.
 func (s *HealthService) Doses(ctx context.Context, a HealthActor, day string) ([]DoseView, error) {
 	if !CanAccessHealth(a.Role, HealthSectionMedication, false) {
@@ -115,6 +116,11 @@ func (s *HealthService) Doses(ctx context.Context, a HealthActor, day string) ([
 	from, to, err := LocalDayBounds(day, loc)
 	if err != nil {
 		return nil, err
+	}
+	if day == today {
+		// Today also lists last night's doses that can still be recorded,
+		// so a caregiver at 00.10 reaches the 23.30 dose.
+		from = earlierOf(from, now.Add(-domain.DoseLate))
 	}
 	tsFrom, tsTo := pgtype.Timestamptz{Time: from, Valid: true}, pgtype.Timestamptz{Time: to, Valid: true}
 	plans, err := s.Queries.ListMedicationPlansOverlapping(ctx, store.ListMedicationPlansOverlappingParams{
@@ -337,4 +343,11 @@ func recordDoseTx(ctx context.Context, q *store.Queries, a HealthActor, recipien
 	fillRecorded(&v, row.EntryID, row.RecordedBy, row.RecorderName, row.RecordedAt, row.Note)
 	v.Status, v.Overdue, v.Recordable = doseState(in.DueAt, now, row.Status)
 	return v, nil
+}
+
+func earlierOf(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }

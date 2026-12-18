@@ -2440,7 +2440,7 @@ GET    /medications               # owner, caregiver: current version of each pl
 POST   /medications               # owner
 PUT    /medications/{id}          # owner: closes the plan, creates its replacement
 POST   /medications/{id}/stop     # owner
-GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records, each with `recordable`
+GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records, each with `recordable`; today also lists last night's doses still inside the 12 h window
 POST   /doses                     # owner, caregiver: {plan_id, due_at, status, note}; 409 dose_already_recorded carries error.details {recorded_by_name, recorded_at}
 
 GET    /visits                    # owner

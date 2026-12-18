@@ -222,11 +222,13 @@ func (s *HealthService) UpdateMedicationPlan(ctx context.Context, a HealthActor,
 	}
 	var out MedicationPlan
 	err = s.inTx(ctx, func(q *store.Queries) error {
-		closeAt, err := closePlan(ctx, q, a, id, now)
+		boundary, err := closePlan(ctx, q, a, id, now)
 		if err != nil {
 			return err
 		}
-		row, err := createPlan(ctx, q, a, in, laterOf(closeAt, dayStart(in.StartOn, loc)), id)
+		// From the boundary, not the old plan's start: a plan that has not
+		// begun can be moved to an earlier day.
+		row, err := createPlan(ctx, q, a, in, laterOf(boundary, dayStart(in.StartOn, loc)), id)
 		if err != nil {
 			return err
 		}
@@ -284,7 +286,9 @@ func (s *HealthService) inTx(ctx context.Context, fn func(q *store.Queries) erro
 }
 
 // closePlan locks the plan and ends it at the latest of now, just after its
-// last recorded dose, and its start. Recording a dose takes the same lock.
+// last recorded dose, and its start. It returns the boundary, the latest of
+// now and just after the last recorded dose, where a replacement may begin.
+// Recording a dose takes the same lock.
 func closePlan(ctx context.Context, q *store.Queries, a HealthActor, id uuid.UUID, now time.Time) (time.Time, error) {
 	plan, err := q.GetMedicationPlanForUpdate(ctx, store.GetMedicationPlanForUpdateParams{
 		ID: id, WorkspaceID: a.WorkspaceID, RecipientID: a.RecipientID,
@@ -298,21 +302,21 @@ func closePlan(ctx context.Context, q *store.Queries, a HealthActor, id uuid.UUI
 	if plan.EffectiveUntil.Valid {
 		return time.Time{}, ErrMedicationPlanClosed
 	}
-	closeAt := laterOf(now, plan.EffectiveFrom.Time)
+	boundary := now
 	last, err := q.LastRecordedDueAt(ctx, id)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return time.Time{}, fmt.Errorf("last recorded dose: %w", err)
 	default:
-		closeAt = laterOf(closeAt, last.Time.Add(planCloseGap))
+		boundary = laterOf(boundary, last.Time.Add(planCloseGap))
 	}
 	if _, err := q.CloseMedicationPlan(ctx, store.CloseMedicationPlanParams{
-		EffectiveUntil: pgtype.Timestamptz{Time: closeAt, Valid: true}, ID: id,
+		EffectiveUntil: pgtype.Timestamptz{Time: laterOf(boundary, plan.EffectiveFrom.Time), Valid: true}, ID: id,
 	}); err != nil {
 		return time.Time{}, fmt.Errorf("close medication plan: %w", err)
 	}
-	return closeAt, nil
+	return boundary, nil
 }
 
 func createPlan(ctx context.Context, q store.Querier, a HealthActor, in MedicationPlanInput, from time.Time, replaces uuid.UUID) (store.MedicationPlan, error) {
@@ -367,8 +371,9 @@ func PauseMedicationPlansForArchive(ctx context.Context, q store.Querier, worksp
 	return nil
 }
 
-// ResumeMedicationPlansAfterRestore continues each paused plan from now, so
-// no dose is due for the archived period. A plan whose last day passed during
+// ResumeMedicationPlansAfterRestore continues each paused plan from now, or
+// from where it closed if that is later (just after a dose recorded early),
+// so no dose is due for the archived period and none is offered twice. A plan whose last day passed during
 // the archive stays ended. Call it in the restoring transaction.
 func ResumeMedicationPlansAfterRestore(ctx context.Context, q store.Querier, workspaceID, recipientID uuid.UUID, now time.Time, loc *time.Location) error {
 	paused, err := q.ListPausedMedicationPlans(ctx, store.ListPausedMedicationPlansParams{WorkspaceID: workspaceID, RecipientID: recipientID})
@@ -389,7 +394,7 @@ func ResumeMedicationPlansAfterRestore(ctx context.Context, q store.Querier, wor
 			Note:            p.Note,
 			Times:           p.Times,
 			Weekdays:        p.Weekdays,
-			EffectiveFrom:   pgtype.Timestamptz{Time: laterOf(now, p.EffectiveFrom.Time), Valid: true},
+			EffectiveFrom:   pgtype.Timestamptz{Time: laterOf(now, p.EffectiveUntil.Time), Valid: true},
 			EndsOn:          p.EndsOn,
 			ReplacesID:      pgtype.UUID{Bytes: p.ID, Valid: true},
 			CreatedBy:       p.CreatedBy,

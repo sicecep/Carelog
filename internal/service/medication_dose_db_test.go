@@ -295,3 +295,26 @@ func TestUpdatePlan_RacesRecording(t *testing.T) {
 		}
 	}
 }
+
+// At 00.10 a caregiver still sees last night's 23.30 dose, which can be
+// recorded for 12 hours, in the default list.
+func TestDoses_TodayIncludesLateDosesFromYesterday(t *testing.T) {
+	f, clock, plan := doseFixture(t, "23:30")
+	ctx := context.Background()
+	clock.set("2027-01-04T17:10:00Z") // Tuesday 00.10
+
+	monday, tuesday := mustTime(t, "2027-01-04T16:30:00Z"), mustTime(t, "2027-01-05T16:30:00Z")
+	doses, err := f.svc.Doses(ctx, f.caregiver(), "")
+	require.NoError(t, err)
+	require.Len(t, doses, 2, "last night's dose and tonight's")
+	require.Equal(t, plan.ID, doses[0].PlanID)
+	require.True(t, doses[0].DueAt.Equal(monday))
+	require.True(t, doses[0].Recordable)
+	require.True(t, doses[1].DueAt.Equal(tuesday))
+
+	clock.set("2027-01-05T04:31:00Z") // Tuesday 11.31, 12 h 1 min after
+	doses, err = f.svc.Doses(ctx, f.caregiver(), "")
+	require.NoError(t, err)
+	require.Len(t, doses, 1, "last night's dose is no longer recordable")
+	require.True(t, doses[0].DueAt.Equal(tuesday))
+}

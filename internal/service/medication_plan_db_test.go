@@ -227,3 +227,42 @@ func TestHealthOverview_Medication(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, service.MedicationSummary{ActivePlans: 1, DosesToday: 1, RecordedToday: 0}, ov.Medication)
 }
+
+// The 20.00 dose was recorded at 18.30, the recipient archived at 19.00 and
+// restored at 19.10: the restored plan must not offer 20.00 again.
+func TestArchiveRestore_AfterEarlyDose(t *testing.T) {
+	f, clock, plan := doseFixture(t, "20:00")
+	ctx := context.Background()
+	clock.set("2027-01-04T11:30:00Z") // 18.30
+	_, err := f.svc.RecordDose(ctx, f.caregiver(), service.RecordDoseInput{PlanID: plan.ID, DueAt: mustTime(t, due20), Status: "given"})
+	require.NoError(t, err)
+
+	q := store.New(f.pool)
+	clock.set("2027-01-04T12:00:00Z")
+	require.NoError(t, service.PauseMedicationPlansForArchive(ctx, q, f.workspace, f.recipient, clock.now))
+	clock.set("2027-01-04T12:10:00Z")
+	jakarta, err := time.LoadLocation("Asia/Jakarta")
+	require.NoError(t, err)
+	require.NoError(t, service.ResumeMedicationPlansAfterRestore(ctx, q, f.workspace, f.recipient, clock.now, jakarta))
+
+	doses, err := f.svc.Doses(ctx, f.owner(), "")
+	require.NoError(t, err)
+	require.Len(t, doses, 1, "20.00 once, the recorded one")
+	require.Equal(t, "given", doses[0].Status)
+}
+
+// A plan that has not started yet can be moved to an earlier start day.
+func TestUpdatePlan_EarlierStartBeforeItBegins(t *testing.T) {
+	f, _ := newMedicationFixture(t) // Monday 2027-01-04
+	ctx := context.Background()
+	in := tensi()
+	in.StartOn = "2027-01-11"
+	plan, err := f.svc.AddMedicationPlan(ctx, f.owner(), in)
+	require.NoError(t, err)
+	require.Equal(t, "scheduled", plan.Status)
+
+	in.StartOn = "2027-01-05"
+	next, err := f.svc.UpdateMedicationPlan(ctx, f.owner(), plan.ID, in)
+	require.NoError(t, err)
+	require.Equal(t, "2027-01-05", next.StartOn)
+}
