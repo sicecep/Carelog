@@ -51,6 +51,8 @@ type MedicationPlan struct {
 	ID uuid.UUID `json:"id"`
 	MedicationPlanInput
 	Status string `json:"status"`
+	// StoppedOn is the workspace day a stopped or paused plan ended, "" otherwise.
+	StoppedOn string `json:"stopped_on"`
 }
 
 // planCloseGap puts a closed plan's end just after its last recorded dose.
@@ -429,6 +431,9 @@ func toMedicationPlan(r store.MedicationPlan, now time.Time, loc *time.Location)
 	}
 	if r.EndsOn.Valid {
 		p.EndsOn = r.EndsOn.Time.Format(dayLayout)
+	}
+	if r.EffectiveUntil.Valid {
+		p.StoppedOn = LocalDay(r.EffectiveUntil.Time, loc)
 	}
 	today := LocalDay(now, loc)
 	switch {

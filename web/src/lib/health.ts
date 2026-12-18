@@ -4,6 +4,7 @@
 
 import { api } from "./api-client";
 import type { AllergyStatus, BloodType, DatePrecision, Rhesus } from "./constants.generated";
+import type { MedicationSummary } from "./medication";
 
 export interface Allergy {
   name: string;
@@ -63,6 +64,7 @@ export interface HealthOverview {
   allergy_status: AllergyStatus;
   allergies: Allergy[];
   vaccination_count: number;
+  medication: MedicationSummary;
   /** Caregivers only, and only when the owner has a phone. */
   owner: OwnerContact | null;
 }

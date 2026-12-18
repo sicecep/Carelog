@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ChevronRight, CircleAlert, HeartPulse, Syringe } from "lucide-react";
+import { ChevronRight, CircleAlert, HeartPulse, Pill, Syringe } from "lucide-react";
 import { HealthAllergyBanner } from "@/components/ui/HealthAllergyBanner";
 import type { HealthOverview } from "@/lib/health";
 import { RetryButton } from "./retry-button";
@@ -14,7 +14,8 @@ interface HealthSectionProps {
 
 /**
  * Kesehatan tab (docs/design/health-records.md §2): the allergy banner, then
- * one row per health page. Step 1 has the card and the vaccine history.
+ * one row per health page: the card, the medication schedule and the vaccine
+ * history.
  */
 export async function HealthSection({ locale, recipientId, overview }: HealthSectionProps) {
   const t = await getTranslations({ locale, namespace: "health" });
@@ -42,6 +43,14 @@ export async function HealthSection({ locale, recipientId, overview }: HealthSec
           testId="health-row-card"
         />
         <HealthRow
+          href={`${base}/medications`}
+          icon={<Pill size={22} aria-hidden="true" />}
+          tone="bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
+          title={t("medsTitle")}
+          detail={overview ? medicationDetail(overview, t) : ""}
+          testId="health-row-medications"
+        />
+        <HealthRow
           href={`${base}/vaccines`}
           icon={<Syringe size={22} aria-hidden="true" />}
           tone="bg-[var(--color-info-soft)] text-[var(--color-info-ink)]"
@@ -58,6 +67,13 @@ export async function HealthSection({ locale, recipientId, overview }: HealthSec
       </ul>
     </section>
   );
+}
+
+/** "2 dari 4 dosis tercatat hari ini" (step 2 mockup 14). */
+function medicationDetail(overview: HealthOverview, t: (key: string, values?: Record<string, number>) => string): string {
+  const m = overview.medication;
+  if (m.doses_today > 0) return t("medsRowToday", { recorded: m.recorded_today, total: m.doses_today });
+  return m.active_plans > 0 ? t("medsRowNoDoses") : t("medsRowNone");
 }
 
 /**

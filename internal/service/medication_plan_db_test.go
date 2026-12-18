@@ -175,6 +175,8 @@ func TestStopPlan(t *testing.T) {
 	list, err := f.svc.MedicationPlans(ctx, f.owner())
 	require.NoError(t, err)
 	require.Equal(t, "stopped", list[0].Status, "history stays")
+	require.Equal(t, "2027-01-04", list[0].StoppedOn)
+	require.Empty(t, plan.StoppedOn, "an open plan has no stop day")
 }
 
 func TestArchiveRestore_Medication(t *testing.T) {
