@@ -1416,7 +1416,7 @@ Every shareable link has Open Graph meta tags for rich WhatsApp previews.
 
 ### 14.3a Health Notifications (HRC-002, HRC-004)
 
-In-app only, sent to owners, at most once per type for each dose or visit. The text names the recipient but never the medicine, diagnosis or doctor.
+In-app only, sent to owners, at most once per type for each dose or visit. The text names the recipient, and medication notifications also name the medicine (owner decision, 2026-12-18). It never names a diagnosis or doctor and never quotes a dose note.
 
 | Type | Trigger | Text (id) |
 |---|---|---|

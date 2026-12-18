@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sicecep/carelog/internal/domain"
 	"github.com/sicecep/carelog/internal/healthcrypto"
@@ -23,6 +24,8 @@ import (
 // (PRD §6.12, RFC §21).
 type HealthService struct {
 	Queries *store.Queries
+	// Pool runs the medication transactions (edit, stop, record).
+	Pool *pgxpool.Pool
 	// Cipher is nil in development without HEALTH_DATA_KEYS; card and
 	// overview then answer ErrHealthUnavailable.
 	Cipher *healthcrypto.Cipher
@@ -89,6 +92,7 @@ type HealthOverview struct {
 	AllergyStatus    domain.AllergyStatus `json:"allergy_status"`
 	Allergies        []Allergy            `json:"allergies"`
 	VaccinationCount int64                `json:"vaccination_count"`
+	Medication       MedicationSummary    `json:"medication"`
 	// Owner is set for caregivers only, and only when the owner has a phone.
 	Owner *OwnerContact `json:"owner"`
 }
@@ -378,6 +382,10 @@ func (s *HealthService) Overview(ctx context.Context, a HealthActor) (HealthOver
 	})
 	if err != nil {
 		return HealthOverview{}, fmt.Errorf("count vaccinations: %w", err)
+	}
+	ov.Medication, err = s.medicationSummary(ctx, a)
+	if err != nil {
+		return HealthOverview{}, err
 	}
 	if a.Role == domain.RoleCaregiver {
 		ov.Owner, err = s.ownerContact(ctx, a)

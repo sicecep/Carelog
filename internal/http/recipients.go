@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -622,12 +623,19 @@ func (h *RecipientHandlers) handleDeleteRecipient(w http.ResponseWriter, r *http
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "recipient_id", Message: "invalid UUID"}}}
 	}
 
-	err = h.Queries.DeactivateCareRecipient(r.Context(), store.DeactivateCareRecipientParams{
-		ID:          recipientID,
-		WorkspaceID: workspaceID,
+	// Medication plans pause with the recipient, so no dose falls due while
+	// archived (RFC §21.7).
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
+		if err := q.DeactivateCareRecipient(r.Context(), store.DeactivateCareRecipientParams{
+			ID:          recipientID,
+			WorkspaceID: workspaceID,
+		}); err != nil {
+			return fmt.Errorf("deactivate recipient: %w", err)
+		}
+		return service.PauseMedicationPlansForArchive(r.Context(), q, workspaceID, recipientID, time.Now())
 	})
 	if err != nil {
-		return fmt.Errorf("deactivate recipient: %w", err)
+		return err
 	}
 
 	response.OK(w, ptr(map[string]string{"status": "archived"}))
@@ -652,13 +660,38 @@ func (h *RecipientHandlers) handleReactivateRecipient(w http.ResponseWriter, r *
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "recipient_id", Message: "invalid UUID"}}}
 	}
 
-	if err := h.Queries.ReactivateCareRecipient(r.Context(), store.ReactivateCareRecipientParams{
-		ID:          recipientID,
-		WorkspaceID: workspaceID,
-	}); err != nil {
-		return fmt.Errorf("reactivate recipient: %w", err)
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
+		if err := q.ReactivateCareRecipient(r.Context(), store.ReactivateCareRecipientParams{
+			ID:          recipientID,
+			WorkspaceID: workspaceID,
+		}); err != nil {
+			return fmt.Errorf("reactivate recipient: %w", err)
+		}
+		loc, err := service.LoadWorkspaceLocation(r.Context(), q, workspaceID)
+		if err != nil {
+			return err
+		}
+		return service.ResumeMedicationPlansAfterRestore(r.Context(), q, workspaceID, recipientID, time.Now(), loc)
+	})
+	if err != nil {
+		return err
 	}
 
 	response.OK(w, ptr(map[string]string{"status": "active"}))
+	return nil
+}
+// inTx runs fn in one transaction.
+func (h *RecipientHandlers) inTx(ctx context.Context, fn func(q *store.Queries) error) error {
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := fn(h.Queries.WithTx(tx)); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit tx: %w", err)
+	}
 	return nil
 }

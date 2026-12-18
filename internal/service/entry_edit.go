@@ -51,6 +51,9 @@ func checkEntryChange(row store.GetReportEntryForEditRow, callerID uuid.UUID, no
 	if editing && row.IsSummary {
 		return ErrEntryLocked{Reason: "A day-end summary entry can be deleted, not edited."}
 	}
+	if editing && row.IsDose {
+		return ErrEntryLocked{Reason: "A medication dose can be undone, not edited."}
+	}
 	return nil
 }
 

@@ -24,6 +24,9 @@ type APIError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Status  int    `json:"status"`
+	// Details carries values the client needs to word the message, such as
+	// who recorded a dose first. Never health content.
+	Details map[string]any `json:"details,omitempty"`
 }
 
 // Meta carries pagination info for list responses.

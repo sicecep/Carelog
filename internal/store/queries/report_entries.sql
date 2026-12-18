@@ -76,7 +76,9 @@ SELECT
     e.value_number,
     e.is_summary,
     r.contributor_id,
-    r.report_date
+    r.report_date,
+    -- A dose record's entry can be undone (deleted), never edited.
+    EXISTS (SELECT 1 FROM medication_doses d WHERE d.entry_id = e.id) AS is_dose
 FROM report_entries e
 JOIN daily_reports r ON r.id = e.report_id
 WHERE e.id = $1 AND r.workspace_id = $2 AND r.recipient_id = $3;

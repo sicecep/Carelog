@@ -2328,6 +2328,9 @@ CREATE TABLE medication_plans (
     -- A dose belongs to the plan when effective_from <= due_at < effective_until.
     effective_from   TIMESTAMPTZ NOT NULL,
     effective_until  TIMESTAMPTZ,
+    -- The owner's last day (inclusive, workspace-local). Kept apart from
+    -- effective_until so archiving and restoring keep it (added 2026-12-18).
+    ends_on          DATE,
     replaces_id      UUID REFERENCES medication_plans(id) ON DELETE SET NULL,
     -- Set when archiving the recipient closed the plan, so restoring can
     -- continue it from that moment.
@@ -2433,12 +2436,12 @@ POST   /vaccinations              # owner
 PATCH  /vaccinations/{id}         # owner
 DELETE /vaccinations/{id}         # owner
 
-GET    /medications               # owner, caregiver: active and stopped plans
+GET    /medications               # owner, caregiver: current version of each plan; status active | scheduled | ended | stopped | paused
 POST   /medications               # owner
 PUT    /medications/{id}          # owner: closes the plan, creates its replacement
 POST   /medications/{id}/stop     # owner
-GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records
-POST   /doses                     # owner, caregiver: {plan_id, due_at, status, note}
+GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records, each with `recordable`; today also lists last night's doses still inside the 12 h window
+POST   /doses                     # owner, caregiver: {plan_id, due_at, status, note}; 409 dose_already_recorded carries error.details {recorded_by_name, recorded_at}
 
 GET    /visits                    # owner
 POST   /visits                    # owner

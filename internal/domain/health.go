@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 // Health records (PRD §6.12, RFC §21).
 
 // AllergyStatus records whether allergies were answered. An empty list alone
@@ -89,4 +91,69 @@ const (
 	HealthOtherNotesMax  = 1000
 	VaccineDoseLabelMax  = 50
 	VaccineNoteMax       = 500
+)
+
+// MedicationStatus is what happened to a scheduled dose (HRC-002). Unrecorded
+// means nobody recorded it, never that it was missed: the app cannot know.
+type MedicationStatus string
+
+const (
+	MedicationStatusGiven      MedicationStatus = "given"
+	MedicationStatusRefused    MedicationStatus = "refused"
+	MedicationStatusSkipped    MedicationStatus = "skipped"
+	MedicationStatusUnrecorded MedicationStatus = "unrecorded"
+)
+
+// MedicationStatuses lists every MedicationStatus.
+var MedicationStatuses = []MedicationStatus{
+	MedicationStatusGiven, MedicationStatusRefused, MedicationStatusSkipped, MedicationStatusUnrecorded,
+}
+
+func (m MedicationStatus) String() string { return string(m) }
+
+// IsValidMedicationStatus reports whether s names a known dose status.
+func IsValidMedicationStatus(s string) bool { return isValid(MedicationStatuses, s) }
+
+// IsRecordableMedicationStatus reports whether a person can record s.
+// Unrecorded is set only by the sweep.
+func IsRecordableMedicationStatus(s string) bool {
+	return s != string(MedicationStatusUnrecorded) && IsValidMedicationStatus(s)
+}
+
+// MealInstruction says when a medicine is taken relative to a meal.
+type MealInstruction string
+
+const (
+	MealInstructionBefore MealInstruction = "before_meal"
+	MealInstructionWith   MealInstruction = "with_meal"
+	MealInstructionAfter  MealInstruction = "after_meal"
+)
+
+// MealInstructions lists every MealInstruction in display order.
+var MealInstructions = []MealInstruction{MealInstructionBefore, MealInstructionWith, MealInstructionAfter}
+
+func (m MealInstruction) String() string { return string(m) }
+
+// IsValidMealInstruction reports whether s names a known meal instruction.
+func IsValidMealInstruction(s string) bool { return isValid(MealInstructions, s) }
+
+// Medication schedule rules (HRC-002).
+const (
+	// DoseEarly and DoseLate bound when a dose can be recorded.
+	DoseEarly = 2 * time.Hour
+	DoseLate  = 12 * time.Hour
+	// DoseUnrecordedAfter is when an open dose reads "Belum dicatat" and the
+	// owner is notified.
+	DoseUnrecordedAfter = 60 * time.Minute
+	// DoseSweepLookback is how far back the sweep looks for unrecorded doses.
+	DoseSweepLookback = 24 * time.Hour
+
+	MaxActiveMedicationPlans = 30
+	MaxDoseTimes             = 6
+	MedicationNameMax        = 100
+	MedicationDoseMax        = 60
+	MedicationNoteMax        = 300
+	DoseNoteMax              = 200
+	// DoseHistoryDays is how many past days an owner can list doses for.
+	DoseHistoryDays = 7
 )

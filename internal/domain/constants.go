@@ -611,6 +611,12 @@ const (
 	// NotificationUsernameChanged tells a caregiver the owner changed their
 	// login username (D6, §5.2).
 	NotificationUsernameChanged NotificationType = "username_changed"
+	// NotificationMedicationUnrecorded: a dose still not recorded 60 minutes
+	// after its time (HRC-002 criterion 7).
+	NotificationMedicationUnrecorded NotificationType = "medication_unrecorded"
+	// NotificationMedicationNotGiven: a dose recorded as refused or skipped
+	// (HRC-002 criterion 8).
+	NotificationMedicationNotGiven NotificationType = "medication_not_given"
 )
 
 // NotificationTypes lists every valid NotificationType.
@@ -619,6 +625,8 @@ var NotificationTypes = []NotificationType{
 	NotificationCaregiverNewDevice,
 	NotificationCaregiverPINLocked,
 	NotificationUsernameChanged,
+	NotificationMedicationUnrecorded,
+	NotificationMedicationNotGiven,
 }
 
 func (n NotificationType) String() string { return string(n) }

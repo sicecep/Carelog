@@ -39,6 +39,11 @@ type apiError interface {
 	Status() int
 }
 
+// detailedError is an apiError with extra values for the client.
+type detailedError interface {
+	Details() map[string]any
+}
+
 // dbConstraintResponse maps a database-level constraint failure onto the HTTP
 // response it should produce. Some invariants are enforced by triggers and
 // CHECK constraints rather than Go code (the profile quota, for one), so the
@@ -77,6 +82,13 @@ func mapError(w http.ResponseWriter, r *http.Request, err error) {
 	// Typed service errors decide their own status/code/message.
 	var typed apiError
 	if errors.As(err, &typed) {
+		var detailed detailedError
+		if errors.As(err, &detailed) {
+			Respond[any](w, typed.Status(), nil, &APIError{
+				Code: typed.Code(), Message: typed.Message(), Status: typed.Status(), Details: detailed.Details(),
+			}, nil)
+			return
+		}
 		Err(w, typed.Code(), typed.Message(), typed.Status())
 		return
 	}

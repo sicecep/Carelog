@@ -21,6 +21,8 @@ SELECT
 FROM report_entries e
 JOIN daily_reports r ON r.id = e.report_id
 WHERE r.recipient_id = $1 AND r.report_date = $2::date
+  -- A refused or skipped dose is a record, not a dose given (RFC §21.7).
+  AND NOT (e.category = 'medication' AND COALESCE(e.value_json->>'status', '') IN ('refused', 'skipped'))
 GROUP BY category, subcategory
 ORDER BY category, subcategory
 `

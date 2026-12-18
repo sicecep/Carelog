@@ -204,6 +204,7 @@ func NewRouter(deps Deps) http.Handler {
 				Uploader: deps.Uploader,
 				Health: &HealthHandlers{Service: &service.HealthService{
 					Queries: deps.Queries,
+					Pool:    deps.Pool,
 					Cipher:  deps.HealthCipher,
 					Now:     time.Now,
 				}},

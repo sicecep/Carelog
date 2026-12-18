@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
 	"github.com/sicecep/carelog/internal/healthcrypto"
@@ -26,6 +27,7 @@ import (
 type healthHTTPFixture struct {
 	router    http.Handler
 	recipient uuid.UUID
+	pool      *pgxpool.Pool
 }
 
 // newHealthHTTPFixture mounts the real recipient group for one user with
@@ -67,9 +69,9 @@ func newHealthHTTPFixture(t *testing.T, role string) healthHTTPFixture {
 	RegisterRecipientRoutes(r, &RecipientHandlers{
 		Queries: q,
 		Pool:    pool,
-		Health:  &HealthHandlers{Service: &service.HealthService{Queries: q, Cipher: cipher, Now: time.Now}},
+		Health:  &HealthHandlers{Service: &service.HealthService{Queries: q, Pool: pool, Cipher: cipher, Now: time.Now}},
 	})
-	return healthHTTPFixture{router: r, recipient: rid}
+	return healthHTTPFixture{router: r, recipient: rid, pool: pool}
 }
 
 func (f healthHTTPFixture) do(t *testing.T, method, path, body string) *httptest.ResponseRecorder {
@@ -128,9 +130,74 @@ func TestHealthHTTP_CardVersionRoundTrip(t *testing.T) {
 // RequireAssignmentAccess before any health handler runs.
 func TestHealthHTTP_UnassignedCaregiver(t *testing.T) {
 	f := newHealthHTTPFixture(t, "caregiver")
-	for _, path := range []string{"/health", "/health/card", "/health/vaccinations"} {
+	for _, path := range []string{"/health", "/health/card", "/health/vaccinations", "/health/medications", "/health/doses"} {
 		w := f.do(t, http.MethodGet, path, "")
 		require.Equal(t, http.StatusForbidden, w.Code, path)
 		require.Contains(t, w.Body.String(), "no_assignment", path)
 	}
+}
+
+// Archiving pauses the medication plans in the same transaction, and
+// restoring continues them.
+func TestHealthHTTP_ArchivePausesMedication(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	ctx := context.Background()
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodPost, "/health/consent", "").Code)
+	w := f.do(t, http.MethodPost, "/health/medications", `{"name":"Obat tensi","dose_text":"1 tablet","times":["07:00"]}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	require.Equal(t, http.StatusOK, f.do(t, http.MethodDelete, "", "").Code)
+	var paused int
+	require.NoError(t, f.pool.QueryRow(ctx,
+		`SELECT count(*) FROM medication_plans WHERE recipient_id = $1 AND paused_by_archive AND effective_until IS NOT NULL`,
+		f.recipient).Scan(&paused))
+	require.Equal(t, 1, paused)
+
+	require.Equal(t, http.StatusOK, f.do(t, http.MethodPost, "/reactivate", "").Code)
+	var open int
+	require.NoError(t, f.pool.QueryRow(ctx,
+		`SELECT count(*) FROM medication_plans WHERE recipient_id = $1 AND effective_until IS NULL AND replaces_id IS NOT NULL`,
+		f.recipient).Scan(&open))
+	require.Equal(t, 1, open)
+}
+
+// The second tap on a dose gets 409 with who recorded it first.
+func TestHealthHTTP_DoseAlreadyRecorded(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	ctx := context.Background()
+	_, err := f.pool.Exec(ctx,
+		`UPDATE users SET full_name = 'Bu Owner' WHERE id IN (
+		   SELECT m.user_id FROM workspace_members m JOIN care_recipients r ON r.workspace_id = m.workspace_id WHERE r.id = $1)`,
+		f.recipient)
+	require.NoError(t, err)
+	var planID uuid.UUID
+	var due time.Time
+	require.NoError(t, f.pool.QueryRow(ctx,
+		`INSERT INTO medication_plans (workspace_id, recipient_id, name, dose_text, times, effective_from)
+		 SELECT workspace_id, id, 'Obat tensi', '1 tablet',
+		        ARRAY[date_trunc('minute', now() AT TIME ZONE 'Asia/Jakarta')::time], now() - interval '1 day'
+		 FROM care_recipients WHERE id = $1
+		 RETURNING id, date_trunc('minute', now())`, f.recipient).Scan(&planID, &due))
+	body := `{"plan_id":"` + planID.String() + `","due_at":"` + due.UTC().Format(time.RFC3339) + `","status":"given"}`
+
+	w := f.do(t, http.MethodPost, "/health/doses", body)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"status":"given"`)
+
+	w = f.do(t, http.MethodPost, "/health/doses", body)
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	var env struct {
+		Error struct {
+			Code    string         `json:"code"`
+			Details map[string]any `json:"details"`
+		} `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &env))
+	require.Equal(t, "dose_already_recorded", env.Error.Code)
+	require.Equal(t, "Bu Owner", env.Error.Details["recorded_by_name"])
+	require.NotEmpty(t, env.Error.Details["recorded_at"])
+
+	w = f.do(t, http.MethodGet, "/health/doses", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"recorded_by":{"id":`)
 }
