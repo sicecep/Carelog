@@ -1,30 +1,35 @@
 import Link from "next/link";
 
-type Tab = "timeline" | "profile" | "tasks";
+export type RecipientTab = "timeline" | "profile" | "tasks" | "health";
 
 interface RecipientTabsProps {
   locale: string;
   recipientId: string;
-  active: Tab;
-  labels: { nav: string; timeline: string; profile: string; tasks: string };
+  active: RecipientTab;
+  /** Kesehatan is hidden from viewers (PRD §6.12). */
+  showHealth: boolean;
+  labels: { nav: string; timeline: string; profile: string; tasks: string; health: string };
 }
 
 /**
- * Segmented control for the recipient page: Linimasa / Profil / Tugas.
+ * Segmented control for the recipient page: Linimasa / Profil / Tugas /
+ * Kesehatan.
  *
  * Links, not ARIA tabs: each section is its own server-rendered URL
  * (`?tab=`), so the back button, sharing a link and a reload all land on the
  * same section, and only the visible section's data has to render. A nav
  * with `aria-current` is the honest semantics for that. No dependency.
  * Each segment is a 56px touch target; the active one is a raised surface
- * plus bold text, so it doesn't rest on colour alone.
+ * plus bold text, so it doesn't rest on colour alone. Segments size to their
+ * text so four fit at 360px.
  */
-export function RecipientTabs({ locale, recipientId, active, labels }: RecipientTabsProps) {
+export function RecipientTabs({ locale, recipientId, active, showHealth, labels }: RecipientTabsProps) {
   const base = `/${locale}/recipients/${recipientId}`;
-  const tabs: { id: Tab; label: string; href: string }[] = [
+  const tabs: { id: RecipientTab; label: string; href: string }[] = [
     { id: "timeline", label: labels.timeline, href: base },
     { id: "profile", label: labels.profile, href: `${base}?tab=profile` },
     { id: "tasks", label: labels.tasks, href: `${base}?tab=tasks` },
+    ...(showHealth ? [{ id: "health" as const, label: labels.health, href: `${base}?tab=health` }] : []),
   ];
 
   return (
@@ -33,12 +38,12 @@ export function RecipientTabs({ locale, recipientId, active, labels }: Recipient
         {tabs.map((tab) => {
           const on = tab.id === active;
           return (
-            <li key={tab.id} className="flex-1">
+            <li key={tab.id} className="flex-auto">
               <Link
                 href={tab.href}
                 aria-current={on ? "page" : undefined}
                 data-testid={`recipient-tab-${tab.id}`}
-                className={`touch-target flex w-full items-center justify-center rounded-lg px-2 text-base transition-colors ${
+                className={`touch-target flex w-full items-center justify-center rounded-lg px-1 text-base transition-colors ${
                   on
                     ? "bg-[var(--color-surface)] font-semibold text-[var(--color-text)] shadow-[0_2px_6px_rgb(31_42_36/0.1)]"
                     : "font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)]"

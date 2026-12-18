@@ -239,7 +239,8 @@
     "dailyPrefix": "Today:",
     "loading": "Loading the timeline",
     "modulesHeading": "What gets logged",
-    "ownerOnlyEdit": "Only the manager can change the profile."
+    "ownerOnlyEdit": "Only the manager can change the profile.",
+    "tabHealth": "Health"
   },
   "recipientDetails": {
     "heading": "Profile details",
@@ -1350,5 +1351,18 @@
     "pinFailed": "The PIN wasn't saved. Try again.",
     "close": "Close",
     "loggingOut": "Signing out…"
+  },
+  "health": {
+    "tabHeading": "Health",
+    "allergyListed": "Allergy: {names}",
+    "allergyNone": "No known allergies",
+    "allergyUnknown": "Allergies not filled in yet",
+    "loadError": "Health data could not be loaded. Do not assume there are no allergies.",
+    "retry": "Try again",
+    "cardTitle": "Health card",
+    "cardRowDetail": "Allergies, emergency contacts, insurance",
+    "vaccinesTitle": "Vaccine history",
+    "vaccinesCount": "{n, plural, one {1 record} other {# records}}",
+    "vaccinesNone": "No records yet"
   }
 }

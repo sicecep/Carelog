@@ -239,7 +239,8 @@
     "dailyPrefix": "Hari ini:",
     "loading": "Memuat linimasa",
     "modulesHeading": "Yang dicatat",
-    "ownerOnlyEdit": "Hanya pengelola yang bisa mengubah profil."
+    "ownerOnlyEdit": "Hanya pengelola yang bisa mengubah profil.",
+    "tabHealth": "Kesehatan"
   },
   "recipientDetails": {
     "heading": "Detail profil",
@@ -1350,5 +1351,18 @@
     "pinFailed": "PIN belum tersimpan. Coba lagi.",
     "close": "Tutup",
     "loggingOut": "Keluar…"
+  },
+  "health": {
+    "tabHeading": "Kesehatan",
+    "allergyListed": "Alergi: {names}",
+    "allergyNone": "Tidak ada alergi yang diketahui",
+    "allergyUnknown": "Alergi belum diisi",
+    "loadError": "Data kesehatan belum bisa dimuat. Jangan anggap tidak ada alergi.",
+    "retry": "Coba lagi",
+    "cardTitle": "Kartu kesehatan",
+    "cardRowDetail": "Alergi, kontak darurat, BPJS",
+    "vaccinesTitle": "Riwayat vaksin",
+    "vaccinesCount": "{n} catatan",
+    "vaccinesNone": "Belum ada catatan"
   }
 }

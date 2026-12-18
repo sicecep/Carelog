@@ -28,7 +28,9 @@ interface ParentNote {
   note_type: "standing" | "daily";
   content: string;
 }
-import { RecipientTabs } from "./recipient-tabs";
+import { RecipientTabs, type RecipientTab } from "./recipient-tabs";
+import { HealthSection } from "./health-section";
+import { healthApi, type HealthOverview } from "@/lib/health";
 import { DetailActions } from "./detail-actions";
 import { alreadyLoggedByOthers } from "@/lib/already-logged";
 import { clockInTimezone, firstName, ownerToNotify } from "@/lib/today";
@@ -64,10 +66,11 @@ export default async function RecipientDetailPage({
     category: categoryParam,
     tab: tabParam,
   } = await searchParams;
-  // Three sections behind a segmented control (UI revamp phase 3). Plain
-  // links, so each is a shareable URL and the back button works.
-  const tab: "timeline" | "profile" | "tasks" =
-    tabParam === "profile" || tabParam === "tasks" ? tabParam : "timeline";
+  // Sections behind a segmented control (UI revamp phase 3). Plain links, so
+  // each is a shareable URL and the back button works. Kesehatan is checked
+  // against the role below: a viewer asking for it gets Linimasa.
+  const requestedTab: RecipientTab =
+    tabParam === "profile" || tabParam === "tasks" || tabParam === "health" ? tabParam : "timeline";
   const t = await getTranslations({ locale, namespace: "recipients" });
   const tTimeline = await getTranslations({ locale, namespace: "timeline" });
   const tCategories = await getTranslations({ locale, namespace: "reports.categories" });
@@ -100,6 +103,8 @@ export default async function RecipientDetailPage({
   let viewDate = today;
   let minDate: string | undefined;
   let historyGated = false;
+  // Kesehatan tab: fetched only when it is open. null = failed to load.
+  let healthOverview: HealthOverview | null = null;
 
   try {
     const me = await authApi.me(undefined, forwarded);
@@ -186,6 +191,16 @@ export default async function RecipientDetailPage({
       if (tasksRes.status === "fulfilled") tasks = tasksRes.value.data ?? [];
       if (shiftsRes.status === "fulfilled") shifts = shiftsRes.value.data ?? [];
 
+      // PRD §6.12: owner and caregiver only. A failure shows the load
+      // error on the tab, never an empty "no allergies" state.
+      if (requestedTab === "health" && role !== "viewer") {
+        try {
+          healthOverview = (await healthApi.overview(workspace.id, id, forwarded)).data;
+        } catch (err) {
+          console.error("recipient detail: health overview load failed", err instanceof APIError ? err.code : err);
+        }
+      }
+
 
       // The API is the authority on the history window: a 403 here means the
       // requested day is behind the plan's paywall. Detected from the real
@@ -210,6 +225,8 @@ export default async function RecipientDetailPage({
       loadFailed = true;
     }
   }
+
+  const tab: RecipientTab = requestedTab === "health" && role === "viewer" ? "timeline" : requestedTab;
 
   // redirect() throws NEXT_REDIRECT — must run outside try/catch.
   if (redirectToLogin) redirect(`/${locale}/login`);
@@ -338,11 +355,13 @@ export default async function RecipientDetailPage({
               locale={locale}
               recipientId={recipient.id}
               active={tab}
+              showHealth={role !== "viewer"}
               labels={{
                 nav: t("tabsLabel"),
                 timeline: t("tabTimeline"),
                 profile: t("tabProfile"),
                 tasks: t("tabTasks"),
+                health: t("tabHealth"),
               }}
             />
 
@@ -400,6 +419,10 @@ export default async function RecipientDetailPage({
                   names={Object.fromEntries(members.map((m) => [m.user_id, m.full_name?.trim() || m.email]))}
                 />
               </div>
+            )}
+
+            {tab === "health" && (
+              <HealthSection locale={locale} recipientId={recipient.id} overview={healthOverview} />
             )}
 
             {tab === "timeline" && (
