@@ -1,0 +1,110 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { ChevronRight, CircleAlert, HeartPulse, Syringe } from "lucide-react";
+import { HealthAllergyBanner } from "@/components/ui/HealthAllergyBanner";
+import type { HealthOverview } from "@/lib/health";
+import { RetryButton } from "./retry-button";
+
+interface HealthSectionProps {
+  locale: string;
+  recipientId: string;
+  /** null when the overview failed to load. */
+  overview: HealthOverview | null;
+}
+
+/**
+ * Kesehatan tab (docs/design/health-records.md §2): the allergy banner, then
+ * one row per health page. Step 1 has the card and the vaccine history.
+ */
+export async function HealthSection({ locale, recipientId, overview }: HealthSectionProps) {
+  const t = await getTranslations({ locale, namespace: "health" });
+  const base = `/${locale}/recipients/${recipientId}/health`;
+
+  return (
+    <section aria-labelledby="health-heading" className="mt-4 space-y-4" data-testid="health-section">
+      <h2 id="health-heading" className="sr-only">
+        {t("tabHeading")}
+      </h2>
+
+      {overview ? (
+        <HealthAllergyBanner status={overview.allergy_status} allergies={overview.allergies} />
+      ) : (
+        <HealthLoadError label={t("loadError")} retry={t("retry")} />
+      )}
+
+      <ul className="card divide-y divide-[var(--color-border)] p-0">
+        <HealthRow
+          href={`${base}/card`}
+          icon={<HeartPulse size={22} aria-hidden="true" />}
+          tone="bg-[var(--color-error-soft)] text-[var(--color-error-ink)]"
+          title={t("cardTitle")}
+          detail={t("cardRowDetail")}
+          testId="health-row-card"
+        />
+        <HealthRow
+          href={`${base}/vaccines`}
+          icon={<Syringe size={22} aria-hidden="true" />}
+          tone="bg-[var(--color-info-soft)] text-[var(--color-info-ink)]"
+          title={t("vaccinesTitle")}
+          detail={
+            overview
+              ? overview.vaccination_count > 0
+                ? t("vaccinesCount", { n: overview.vaccination_count })
+                : t("vaccinesNone")
+              : ""
+          }
+          testId="health-row-vaccines"
+        />
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Shown whenever health data could not be loaded. Never falls back to an
+ * empty card: "no allergies" would be dangerous (RFC §21.4).
+ */
+export function HealthLoadError({ label, retry }: { label: string; retry: string }) {
+  return (
+    <div role="alert" data-testid="health-load-error" className="card space-y-3">
+      <p className="flex items-start gap-2 text-base text-[var(--color-error-ink)]">
+        <CircleAlert size={22} aria-hidden="true" className="mt-0.5 shrink-0" />
+        {label}
+      </p>
+      <RetryButton label={retry} />
+    </div>
+  );
+}
+
+function HealthRow({
+  href,
+  icon,
+  tone,
+  title,
+  detail,
+  testId,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  tone: string;
+  title: string;
+  detail: string;
+  testId: string;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        data-testid={testId}
+        className="flex min-h-[72px] items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--color-surface-hover)]"
+      >
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold text-[var(--color-text)]">{title}</span>
+          {detail && <span className="block text-base text-[var(--color-text-muted)]">{detail}</span>}
+        </span>
+        <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
+      </Link>
+    </li>
+  );
+}
