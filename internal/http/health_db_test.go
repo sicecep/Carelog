@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
 	"github.com/sicecep/carelog/internal/healthcrypto"
@@ -26,6 +27,7 @@ import (
 type healthHTTPFixture struct {
 	router    http.Handler
 	recipient uuid.UUID
+	pool      *pgxpool.Pool
 }
 
 // newHealthHTTPFixture mounts the real recipient group for one user with
@@ -67,9 +69,9 @@ func newHealthHTTPFixture(t *testing.T, role string) healthHTTPFixture {
 	RegisterRecipientRoutes(r, &RecipientHandlers{
 		Queries: q,
 		Pool:    pool,
-		Health:  &HealthHandlers{Service: &service.HealthService{Queries: q, Cipher: cipher, Now: time.Now}},
+		Health:  &HealthHandlers{Service: &service.HealthService{Queries: q, Pool: pool, Cipher: cipher, Now: time.Now}},
 	})
-	return healthHTTPFixture{router: r, recipient: rid}
+	return healthHTTPFixture{router: r, recipient: rid, pool: pool}
 }
 
 func (f healthHTTPFixture) do(t *testing.T, method, path, body string) *httptest.ResponseRecorder {
@@ -133,4 +135,28 @@ func TestHealthHTTP_UnassignedCaregiver(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, w.Code, path)
 		require.Contains(t, w.Body.String(), "no_assignment", path)
 	}
+}
+
+// Archiving pauses the medication plans in the same transaction, and
+// restoring continues them.
+func TestHealthHTTP_ArchivePausesMedication(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	ctx := context.Background()
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodPost, "/health/consent", "").Code)
+	w := f.do(t, http.MethodPost, "/health/medications", `{"name":"Obat tensi","dose_text":"1 tablet","times":["07:00"]}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	require.Equal(t, http.StatusOK, f.do(t, http.MethodDelete, "", "").Code)
+	var paused int
+	require.NoError(t, f.pool.QueryRow(ctx,
+		`SELECT count(*) FROM medication_plans WHERE recipient_id = $1 AND paused_by_archive AND effective_until IS NOT NULL`,
+		f.recipient).Scan(&paused))
+	require.Equal(t, 1, paused)
+
+	require.Equal(t, http.StatusOK, f.do(t, http.MethodPost, "/reactivate", "").Code)
+	var open int
+	require.NoError(t, f.pool.QueryRow(ctx,
+		`SELECT count(*) FROM medication_plans WHERE recipient_id = $1 AND effective_until IS NULL AND replaces_id IS NOT NULL`,
+		f.recipient).Scan(&open))
+	require.Equal(t, 1, open)
 }

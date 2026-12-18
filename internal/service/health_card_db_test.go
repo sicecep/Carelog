@@ -64,7 +64,7 @@ func newHealthFixture(t *testing.T) healthFixture {
 		`INSERT INTO care_recipients (workspace_id, full_name, care_type) VALUES ($1,'Oma','elderly') RETURNING id`,
 		ws).Scan(&rid))
 	return healthFixture{
-		svc:         &service.HealthService{Queries: store.New(pool), Cipher: testCipher(t), Now: time.Now},
+		svc:         &service.HealthService{Queries: store.New(pool), Pool: pool, Cipher: testCipher(t), Now: time.Now},
 		pool:        pool,
 		workspace:   ws,
 		ownerID:     ownerID,

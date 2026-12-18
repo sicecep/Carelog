@@ -56,7 +56,6 @@ type Querier interface {
 	// Single-use: the same token can never be redeemed twice, and it only works
 	// from the device that asked (device_hash must match).
 	ConsumePINReset(ctx context.Context, arg ConsumePINResetParams) (PinResetRequest, error)
-	CountActiveMedicationPlans(ctx context.Context, arg CountActiveMedicationPlansParams) (int64, error)
 	CountActiveRecipientsByWorkspace(ctx context.Context, workspaceID uuid.UUID) (int64, error)
 	// How many of the given ids are active recipients of this workspace: the
 	// invite refuses ids from another tenant or archived profiles.

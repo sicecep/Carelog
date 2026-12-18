@@ -49,23 +49,6 @@ func (q *Queries) CloseMedicationPlan(ctx context.Context, arg CloseMedicationPl
 	return i, err
 }
 
-const countActiveMedicationPlans = `-- name: CountActiveMedicationPlans :one
-SELECT count(*) FROM medication_plans
-WHERE workspace_id = $1 AND recipient_id = $2 AND effective_until IS NULL
-`
-
-type CountActiveMedicationPlansParams struct {
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-	RecipientID uuid.UUID `json:"recipient_id"`
-}
-
-func (q *Queries) CountActiveMedicationPlans(ctx context.Context, arg CountActiveMedicationPlansParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countActiveMedicationPlans, arg.WorkspaceID, arg.RecipientID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createMedicationPlan = `-- name: CreateMedicationPlan :one
 
 INSERT INTO medication_plans (

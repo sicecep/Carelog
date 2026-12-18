@@ -14,6 +14,7 @@ import (
 func TestCanAccessHealth(t *testing.T) {
 	sections := []service.HealthSection{
 		service.HealthSectionOverview, service.HealthSectionCard, service.HealthSectionVaccines,
+		service.HealthSectionMedication,
 	}
 	roles := []domain.Role{domain.RoleOwner, domain.RoleCaregiver, domain.RoleViewer, "", "admin"}
 	for _, role := range roles {
@@ -25,5 +26,21 @@ func TestCanAccessHealth(t *testing.T) {
 			}
 		}
 	}
-	require.False(t, service.CanAccessHealth(domain.RoleOwner, "medications", false), "unknown section")
+	require.False(t, service.CanAccessHealth(domain.RoleOwner, "visits", false), "unknown section")
+}
+
+// HRC-002: owner and assigned caregiver record doses; nobody else does.
+func TestCanRecordDose(t *testing.T) {
+	for _, tc := range []struct {
+		role domain.Role
+		want bool
+	}{
+		{domain.RoleOwner, true},
+		{domain.RoleCaregiver, true},
+		{domain.RoleViewer, false},
+		{"", false},
+		{"admin", false},
+	} {
+		require.Equal(t, tc.want, service.CanRecordDose(tc.role), "role=%q", tc.role)
+	}
 }

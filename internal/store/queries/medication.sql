@@ -41,10 +41,6 @@ WHERE workspace_id = sqlc.arg(workspace_id) AND recipient_id = sqlc.arg(recipien
   AND effective_from < sqlc.arg(to_at)
   AND (effective_until IS NULL OR effective_until > sqlc.arg(from_at));
 
--- name: CountActiveMedicationPlans :one
-SELECT count(*) FROM medication_plans
-WHERE workspace_id = $1 AND recipient_id = $2 AND effective_until IS NULL;
-
 -- name: LastRecordedDueAt :one
 -- The latest dose of the plan that someone recorded. A plan change starts
 -- just after it, so an early-recorded dose is never offered again.

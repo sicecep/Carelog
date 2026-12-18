@@ -20,6 +20,8 @@ const (
 	HealthSectionOverview HealthSection = "overview"
 	HealthSectionCard     HealthSection = "card"
 	HealthSectionVaccines HealthSection = "vaccines"
+	// HealthSectionMedication covers plans; recording a dose is CanRecordDose.
+	HealthSectionMedication HealthSection = "medication"
 )
 
 // CanAccessHealth is the single access rule for health data (RFC §21.4):
@@ -27,7 +29,7 @@ const (
 // Caregivers additionally pass RequireAssignmentAccess in the router.
 func CanAccessHealth(role domain.Role, section HealthSection, write bool) bool {
 	switch section {
-	case HealthSectionOverview, HealthSectionCard, HealthSectionVaccines:
+	case HealthSectionOverview, HealthSectionCard, HealthSectionVaccines, HealthSectionMedication:
 	default:
 		return false
 	}
@@ -39,6 +41,12 @@ func CanAccessHealth(role domain.Role, section HealthSection, write bool) bool {
 	default:
 		return false
 	}
+}
+
+// CanRecordDose reports whether role may record a medication dose: the
+// owner and caregivers, who give the medicine (PRD §6.12 access table).
+func CanRecordDose(role domain.Role) bool {
+	return role == domain.RoleOwner || role == domain.RoleCaregiver
 }
 
 // healthError is a comparable typed error, so errors.Is matches the
