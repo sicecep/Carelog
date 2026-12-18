@@ -326,9 +326,13 @@ func (h *IncidentHandlers) handleListRecipientIncidents(w http.ResponseWriter, r
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "recipient_id", Message: "invalid UUID"}}}
 	}
 
+	loc, err := service.LoadWorkspaceLocation(r.Context(), h.Queries, workspaceID)
+	if err != nil {
+		return err
+	}
 	dateStr := r.URL.Query().Get("date")
 	if dateStr == "" {
-		dateStr = time.Now().UTC().Format("2006-01-02")
+		dateStr = service.LocalDay(time.Now(), loc)
 	}
 	var day pgtype.Date
 	if err := day.Scan(dateStr); err != nil {
@@ -344,7 +348,8 @@ func (h *IncidentHandlers) handleListRecipientIncidents(w http.ResponseWriter, r
 	rows, err := h.Queries.ListIncidentsByRecipient(r.Context(), store.ListIncidentsByRecipientParams{
 		WorkspaceID: workspaceID,
 		RecipientID: recipientID,
-		Column3:     day,
+		Day:         day,
+		Timezone:    loc.String(),
 	})
 	if err != nil {
 		return err

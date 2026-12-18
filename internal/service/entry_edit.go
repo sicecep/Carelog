@@ -40,12 +40,12 @@ func (ErrEntryLocked) Status() int       { return 409 }
 const reportDateLayout = "2006-01-02"
 
 // checkEntryChange decides whether caller may change the entry now.
-// Report dates are UTC days, as GetOrCreateTodayReport writes them.
-func checkEntryChange(row store.GetReportEntryForEditRow, callerID uuid.UUID, now time.Time, editing bool) error {
+// Report dates are workspace days, as GetOrCreateTodayReport writes them.
+func checkEntryChange(row store.GetReportEntryForEditRow, callerID uuid.UUID, now time.Time, loc *time.Location, editing bool) error {
 	if row.ContributorID != callerID {
 		return ErrNotEntryAuthor{}
 	}
-	if !row.ReportDate.Valid || row.ReportDate.Time.Format(reportDateLayout) != now.UTC().Format(reportDateLayout) {
+	if !row.ReportDate.Valid || row.ReportDate.Time.Format(reportDateLayout) != LocalDay(now, loc) {
 		return ErrEntryLocked{Reason: "Entries can only be changed on the day they were logged."}
 	}
 	if editing && row.IsSummary {
@@ -93,7 +93,12 @@ func UpdateEntry(
 	if err != nil {
 		return store.ReportEntry{}, err
 	}
-	if err := checkEntryChange(row, callerID, time.Now(), true); err != nil {
+	loc, err := LoadWorkspaceLocation(ctx, queries, workspaceID)
+	if err != nil {
+		return store.ReportEntry{}, err
+	}
+	now := time.Now()
+	if err := checkEntryChange(row, callerID, now, loc, true); err != nil {
 		return store.ReportEntry{}, err
 	}
 
@@ -105,7 +110,7 @@ func UpdateEntry(
 		ValueText:   input.ValueText,
 		ValueJson:   input.ValueJson,
 		OccurredAt:  &occurredAt,
-	}); err != nil {
+	}, now, loc); err != nil {
 		return store.ReportEntry{}, err
 	}
 
@@ -143,7 +148,11 @@ func DeleteEntry(
 	if err != nil {
 		return err
 	}
-	if err := checkEntryChange(row, callerID, time.Now(), false); err != nil {
+	loc, err := LoadWorkspaceLocation(ctx, queries, workspaceID)
+	if err != nil {
+		return err
+	}
+	if err := checkEntryChange(row, callerID, time.Now(), loc, false); err != nil {
 		return err
 	}
 	if err := queries.DeleteReportEntry(ctx, store.DeleteReportEntryParams{ID: entryID, WorkspaceID: workspaceID}); err != nil {
