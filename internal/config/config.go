@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/sicecep/carelog/internal/healthcrypto"
 )
 
 // Config is the fully-validated application configuration.
@@ -44,6 +46,10 @@ type Config struct {
 
 	// JWT (Ed25519 seed, base64-encoded, 32 bytes)
 	JWTEd25519Seed string
+
+	// Health details encryption keys, "id:base64[,id:base64]"; the first is
+	// active (RFC §21.4). Optional in development only.
+	HealthDataKeys string
 
 	// Access token TTL (default 15m)
 	AccessTokenTTL time.Duration
@@ -109,6 +115,7 @@ func Load() (*Config, error) {
 		AuthDevExposeLink:    parseBool(getenv("AUTH_DEV_EXPOSE_LINK", "false")),
 		AuthMagicLinkEnabled: parseBool(getenv("AUTH_MAGIC_LINK_ENABLED", "false")),
 		JWTEd25519Seed:       os.Getenv("JWT_ED25519_SEED"),
+		HealthDataKeys:       strings.TrimSpace(os.Getenv("HEALTH_DATA_KEYS")),
 		AccessTokenTTL:       parseDuration(getenv("ACCESS_TOKEN_TTL", "15m")),
 		RefreshTokenTTL:      parseDuration(getenv("REFRESH_TOKEN_TTL", "720h")), // 30 days
 		CookieDomain:         os.Getenv("COOKIE_DOMAIN"),
@@ -162,6 +169,16 @@ func (c *Config) validate() error {
 	// Required: JWT Ed25519 seed (non-empty in non-dev)
 	if strings.TrimSpace(c.JWTEd25519Seed) == "" && c.AppEnv != "development" {
 		errs = append(errs, "JWT_ED25519_SEED is required in non-development environments")
+	}
+
+	// Health details are encrypted at rest; never start without keys outside
+	// development. ParseKeys errors never include key material.
+	if c.HealthDataKeys == "" {
+		if c.AppEnv != "development" {
+			errs = append(errs, "HEALTH_DATA_KEYS is required in non-development environments")
+		}
+	} else if _, err := healthcrypto.ParseKeys(c.HealthDataKeys); err != nil {
+		errs = append(errs, "HEALTH_DATA_KEYS is invalid: "+err.Error())
 	}
 
 	// AUTH_DEV_EXPOSE_LINK hands out raw sign-in links — an account-takeover

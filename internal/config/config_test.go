@@ -174,3 +174,36 @@ func TestLoad_invalidPort(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "HTTP_PORT must be a valid port number")
 }
+
+// HEALTH_DATA_KEYS encrypts health details (RFC §21.4). Without it, health
+// endpoints answer 503 in development; anywhere else the API must not start.
+func TestLoad_healthDataKeys(t *testing.T) {
+	const key = "k1:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	cases := []struct {
+		name, env, keys string
+		wantErr         bool
+	}{
+		{"missing in development", "development", "", false},
+		{"missing in staging", "staging", "", true},
+		{"missing in production", "production", "", true},
+		{"valid in production", "production", key, false},
+		{"malformed in development", "development", "k1:short", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/carelog")
+			t.Setenv("JWT_ED25519_SEED", "seed")
+			t.Setenv("APP_ENV", tc.env)
+			t.Setenv("HEALTH_DATA_KEYS", tc.keys)
+			c, err := config.Load()
+			if tc.wantErr {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "HEALTH_DATA_KEYS")
+				require.NotContains(t, err.Error(), "short")
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.keys, c.HealthDataKeys)
+		})
+	}
+}
