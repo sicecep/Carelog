@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   CircleAlert,
   Ellipsis,
+  HeartPulse,
   House,
   Info,
   Loader2,
@@ -30,6 +31,7 @@ import { useSpeechInput } from "@/lib/use-speech-input";
 import { BottomSheet } from "./BottomSheet";
 import { PhotoRow, PHOTO_MAX, usePhotoAttachments } from "./photo-attachments";
 import { CHIP_ON, MicButton, TimeRow, TimeStep, useWhen } from "./sheet-fields";
+import { IncidentHealthCard, useIncidentHealthCard } from "./IncidentHealthCard";
 
 interface IncidentSheetProps {
   /** Whether the sheet is open. Controlled by the parent. */
@@ -55,7 +57,9 @@ export function buildWhatsAppShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-type Step = "severity" | "help" | "details" | "time" | "discard" | "success";
+// "healthCard": the recipient's health card inside the sheet, for High and
+// Emergency reports (health-records.md §3.3). Everything typed stays.
+type Step = "severity" | "help" | "details" | "time" | "discard" | "success" | "healthCard";
 
 // Native notification for high/emergency incidents (INC-004): the local
 // signal that the urgent report actually left the device. Falls back to a
@@ -128,7 +132,9 @@ export function IncidentSheet({
   const t = useTranslations("incidentsheet");
   const tIncidents = useTranslations("incidents");
   const tCommon = useTranslations("common");
+  const tHealth = useTranslations("health");
   const locale = useLocale();
+  const healthCard = useIncidentHealthCard(workspaceId, recipientId);
 
   const [step, setStep] = useState<Step>("severity");
   // Where "Kapan?" and "Buang laporan?" return to.
@@ -178,6 +184,7 @@ export function IncidentSheet({
   const requestClose = useCallback(() => {
     if (submitting) return;
     if (step === "help") return setStep("severity");
+    if (step === "healthCard") return setStep("details");
     if (step === "time" || step === "discard") return setStep(returnTo);
     if (step === "details" && hasInput) {
       speech.stop();
@@ -240,8 +247,9 @@ export function IncidentSheet({
   const back = () => {
     if (step === "details") setStep("severity");
     else if (step === "time") setStep(returnTo);
+    else if (step === "healthCard") setStep("details");
   };
-  const showBack = step === "details" || step === "time";
+  const showBack = step === "details" || step === "time" || step === "healthCard";
   const sentTitle = saved?.incident.severity === "emergency" ? t("sentEmergencyTitle") : t("sentTitle");
   const sentWho = ownerName ? t("sentNotified", { owner: ownerName }) : t("sentSelf", { name: recipientName });
 
@@ -256,6 +264,8 @@ export function IncidentSheet({
   } else if (step === "discard") {
     title = t("discardTitle");
     subtitle = undefined;
+  } else if (step === "healthCard") {
+    title = tHealth("cardTitle");
   } else if (urgentSent) {
     title = sentTitle;
     subtitle = sentWho;
@@ -308,6 +318,17 @@ export function IncidentSheet({
         className="btn-base btn-primary touch-target w-full text-base"
       >
         {t("continueReport")}
+      </button>
+    );
+  } else if (step === "healthCard") {
+    footer = (
+      <button
+        type="button"
+        onClick={() => setStep("details")}
+        data-testid="incident-health-back"
+        className="btn-base btn-primary touch-target w-full text-base"
+      >
+        {tHealth("backToReport")}
       </button>
     );
   } else if (step === "details") {
@@ -395,6 +416,8 @@ export function IncidentSheet({
         <p className="text-base text-[var(--color-text-muted)]">{t("helpNote")}</p>
       </div>
     );
+  } else if (step === "healthCard") {
+    body = <IncidentHealthCard state={healthCard.state} onRetry={() => void healthCard.load()} />;
   } else if (step === "time") {
     body = <TimeStep when={when} onDone={() => setStep(returnTo)} testId="incident-time-step" />;
   } else if (step === "discard") {
@@ -547,6 +570,23 @@ export function IncidentSheet({
             {t("changeSeverity")}
           </button>
         </div>
+
+        {urgent && (
+          <button
+            type="button"
+            onClick={() => {
+              speech.stop();
+              setStep("healthCard");
+              void healthCard.load();
+            }}
+            disabled={submitting}
+            data-testid="incident-open-health-card"
+            className="btn-base btn-secondary touch-target w-full text-base"
+          >
+            <HeartPulse size={20} aria-hidden="true" />
+            {tHealth("openCard")}
+          </button>
+        )}
 
         <fieldset aria-describedby={typeMissing ? "incident-type-error" : undefined}>
           <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("whatHappened")}</legend>

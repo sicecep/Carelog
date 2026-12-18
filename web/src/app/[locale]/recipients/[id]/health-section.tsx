@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ChevronRight, CircleAlert, HeartPulse, Info, Syringe, TriangleAlert } from "lucide-react";
+import { ChevronRight, CircleAlert, HeartPulse, Syringe } from "lucide-react";
+import { HealthAllergyBanner } from "@/components/ui/HealthAllergyBanner";
 import type { HealthOverview } from "@/lib/health";
 import { RetryButton } from "./retry-button";
 
@@ -25,7 +26,11 @@ export async function HealthSection({ locale, recipientId, overview }: HealthSec
         {t("tabHeading")}
       </h2>
 
-      {overview ? <AllergyBanner overview={overview} t={t} /> : <HealthLoadError label={t("loadError")} retry={t("retry")} />}
+      {overview ? (
+        <HealthAllergyBanner status={overview.allergy_status} allergies={overview.allergies} />
+      ) : (
+        <HealthLoadError label={t("loadError")} retry={t("retry")} />
+      )}
 
       <ul className="card divide-y divide-[var(--color-border)] p-0">
         <HealthRow
@@ -52,54 +57,6 @@ export async function HealthSection({ locale, recipientId, overview }: HealthSec
         />
       </ul>
     </section>
-  );
-}
-
-type T = (key: string, values?: Record<string, string | number>) => string;
-
-/** listed = error tone, none = neutral, unknown or no card = warning (§2). */
-function AllergyBanner({ overview, t }: { overview: HealthOverview; t: T }) {
-  if (overview.allergy_status === "listed" && overview.allergies.length > 0) {
-    const reactions = overview.allergies
-      .filter((a) => a.reaction)
-      .map((a) => (overview.allergies.length > 1 ? `${a.name}: ${a.reaction}` : a.reaction));
-    return (
-      <div
-        data-testid="allergy-banner"
-        data-status="listed"
-        className="flex gap-3 rounded-lg bg-[var(--color-error-soft)] px-4 py-3 text-base text-[var(--color-error-ink)]"
-      >
-        <TriangleAlert size={22} aria-hidden="true" className="mt-0.5 shrink-0" />
-        <p className="min-w-0 wrap-anywhere">
-          <strong className="block font-semibold">
-            {t("allergyListed", { names: overview.allergies.map((a) => a.name).join(", ") })}
-          </strong>
-          {reactions.length > 0 && reactions.join("; ")}
-        </p>
-      </div>
-    );
-  }
-  if (overview.allergy_status === "none") {
-    return (
-      <p
-        data-testid="allergy-banner"
-        data-status="none"
-        className="flex gap-3 rounded-lg bg-[var(--color-surface-hover)] px-4 py-3 text-base text-[var(--color-text)]"
-      >
-        <Info size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-text-muted)]" />
-        {t("allergyNone")}
-      </p>
-    );
-  }
-  return (
-    <p
-      data-testid="allergy-banner"
-      data-status="unknown"
-      className="flex gap-3 rounded-lg bg-[var(--color-warning-soft)] px-4 py-3 text-base text-[var(--color-warning-ink)]"
-    >
-      <CircleAlert size={22} aria-hidden="true" className="mt-0.5 shrink-0" />
-      {t("allergyUnknown")}
-    </p>
   );
 }
 
