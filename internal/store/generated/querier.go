@@ -242,6 +242,7 @@ type Querier interface {
 	// Lists incidents for a workspace, filterable by date range.
 	ListIncidents(ctx context.Context, arg ListIncidentsParams) ([]ListIncidentsRow, error)
 	// RPT-001: Lists incidents for a specific recipient, pinned at the top of the timeline.
+	// The day is the workspace's local day (the timeline's day), not the UTC day.
 	ListIncidentsByRecipient(ctx context.Context, arg ListIncidentsByRecipientParams) ([]ListIncidentsByRecipientRow, error)
 	// The claim page's "Anda akan merawat {name}": names and photos of the
 	// invite's recipients that are still active, nothing else.

@@ -131,9 +131,8 @@ function InstructionSheet({
         {
           note_type: kind,
           content,
-          // Daily notes are keyed by the server's (UTC) day, which is what
-          // the notes list reads back.
-          ...(kind === "daily" ? { note_date: new Date().toISOString().slice(0, 10) } : {}),
+          // No note_date: the server files a daily note under the
+          // workspace's today, the same day the notes list reads back.
         },
         { "X-Workspace-ID": workspaceId }
       );

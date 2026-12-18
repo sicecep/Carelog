@@ -245,14 +245,16 @@ SELECT
     COALESCE(u.full_name, u.username, u.email, u.phone) as reporter_name
 FROM incidents i
 JOIN users u ON u.id = i.reporter_id
-WHERE i.workspace_id = $1 AND i.recipient_id = $2 AND i.occurred_at::date = $3::date
+WHERE i.workspace_id = $1 AND i.recipient_id = $2
+  AND (i.occurred_at AT TIME ZONE $3::text)::date = $4::date
 ORDER BY i.occurred_at DESC
 `
 
 type ListIncidentsByRecipientParams struct {
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	RecipientID uuid.UUID   `json:"recipient_id"`
-	Column3     pgtype.Date `json:"column_3"`
+	Timezone    string      `json:"timezone"`
+	Day         pgtype.Date `json:"day"`
 }
 
 type ListIncidentsByRecipientRow struct {
@@ -274,8 +276,14 @@ type ListIncidentsByRecipientRow struct {
 }
 
 // RPT-001: Lists incidents for a specific recipient, pinned at the top of the timeline.
+// The day is the workspace's local day (the timeline's day), not the UTC day.
 func (q *Queries) ListIncidentsByRecipient(ctx context.Context, arg ListIncidentsByRecipientParams) ([]ListIncidentsByRecipientRow, error) {
-	rows, err := q.db.Query(ctx, listIncidentsByRecipient, arg.WorkspaceID, arg.RecipientID, arg.Column3)
+	rows, err := q.db.Query(ctx, listIncidentsByRecipient,
+		arg.WorkspaceID,
+		arg.RecipientID,
+		arg.Timezone,
+		arg.Day,
+	)
 	if err != nil {
 		return nil, err
 	}

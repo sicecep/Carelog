@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -102,11 +103,15 @@ func (h *NoteHandlers) handleListNotes(w http.ResponseWriter, r *http.Request) e
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "recipient_id", Message: "invalid UUID"}}}
 	}
 
-	// We default target date to today if querying daily notes,
-	// or empty to get standing notes and daily notes for today.
-	todayStr := time.Now().UTC().Format("2006-01-02")
+	// Standing notes plus the daily note for the workspace's today.
+	todayStr, err := service.TodayInWorkspace(r.Context(), h.Queries, workspaceID)
+	if err != nil {
+		return err
+	}
 	var date pgtype.Date
-	_ = date.Scan(todayStr)
+	if err := date.Scan(todayStr); err != nil {
+		return fmt.Errorf("parse notes date: %w", err)
+	}
 
 	rows, err := h.Queries.ListParentNotesForRecipient(r.Context(), store.ListParentNotesForRecipientParams{
 		WorkspaceID: workspaceID,

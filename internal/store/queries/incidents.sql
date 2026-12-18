@@ -32,7 +32,9 @@ SELECT
     COALESCE(u.full_name, u.username, u.email, u.phone) as reporter_name
 FROM incidents i
 JOIN users u ON u.id = i.reporter_id
-WHERE i.workspace_id = $1 AND i.recipient_id = $2 AND i.occurred_at::date = $3::date
+-- The day is the workspace's local day (the timeline's day), not the UTC day.
+WHERE i.workspace_id = sqlc.arg(workspace_id) AND i.recipient_id = sqlc.arg(recipient_id)
+  AND (i.occurred_at AT TIME ZONE sqlc.arg(timezone)::text)::date = sqlc.arg(day)::date
 ORDER BY i.occurred_at DESC;
 
 -- name: UpdateIncident :one

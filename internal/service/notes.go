@@ -44,15 +44,25 @@ func UpsertParentNote(
 	}
 
 	if input.NoteType == "daily" {
-		if input.NoteDate == nil {
-			return store.ParentNote{}, ErrValidation{Errors: []RecipientError{{Field: "note_date", Message: "required for daily notes"}}}
+		// Without a date, a daily instruction is for the workspace's today.
+		noteDate := pgtype.Date{Valid: true}
+		if input.NoteDate != nil {
+			noteDate.Time = *input.NoteDate
+		} else {
+			today, err := TodayInWorkspace(ctx, q, workspaceID)
+			if err != nil {
+				return store.ParentNote{}, err
+			}
+			if err := noteDate.Scan(today); err != nil {
+				return store.ParentNote{}, fmt.Errorf("parse note date: %w", err)
+			}
 		}
 		return q.UpsertDailyNote(ctx, store.UpsertDailyNoteParams{
 			WorkspaceID: workspaceID,
 			RecipientID: recipientID,
 			CreatedBy:   userID,
 			Content:     input.Content,
-			NoteDate:    pgtype.Date{Time: *input.NoteDate, Valid: true},
+			NoteDate:    noteDate,
 		})
 	}
 

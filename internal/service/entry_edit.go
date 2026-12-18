@@ -93,7 +93,7 @@ func UpdateEntry(
 	if err != nil {
 		return store.ReportEntry{}, err
 	}
-	loc, err := entryWorkspaceLocation(ctx, queries, workspaceID)
+	loc, err := LoadWorkspaceLocation(ctx, queries, workspaceID)
 	if err != nil {
 		return store.ReportEntry{}, err
 	}
@@ -148,7 +148,7 @@ func DeleteEntry(
 	if err != nil {
 		return err
 	}
-	loc, err := entryWorkspaceLocation(ctx, queries, workspaceID)
+	loc, err := LoadWorkspaceLocation(ctx, queries, workspaceID)
 	if err != nil {
 		return err
 	}
@@ -159,23 +159,4 @@ func DeleteEntry(
 		return fmt.Errorf("delete entry: %w", err)
 	}
 	return nil
-}
-
-// TodayInWorkspace is the workspace's current day, "YYYY-MM-DD": the default
-// date for the timeline.
-func TodayInWorkspace(ctx context.Context, queries store.Querier, workspaceID uuid.UUID) (string, error) {
-	loc, err := entryWorkspaceLocation(ctx, queries, workspaceID)
-	if err != nil {
-		return "", err
-	}
-	return LocalDay(time.Now(), loc), nil
-}
-
-// entryWorkspaceLocation is the timezone that decides "today" for an entry.
-func entryWorkspaceLocation(ctx context.Context, queries store.Querier, workspaceID uuid.UUID) (*time.Location, error) {
-	ws, err := queries.GetWorkspace(ctx, workspaceID)
-	if err != nil {
-		return nil, fmt.Errorf("get workspace: %w", err)
-	}
-	return workspaceLocation(ws.Timezone), nil
 }

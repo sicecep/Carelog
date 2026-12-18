@@ -27,6 +27,7 @@ func SendDailyDigests(
 	dateStr := targetDate.Format("2006-01-02")
 
 	for _, ws := range workspaces {
+		loc := workspaceLocation(ws.Timezone)
 		// List owners/recipients for this workspace
 		owners, err := q.ListDigestRecipientsForWorkspace(ctx, ws.ID)
 		if err != nil {
@@ -109,21 +110,21 @@ func SendDailyDigests(
 			}
 
 			// 4. Incidents summary
+			// The workspace's day, as the timeline shows it, at local times.
 			incidents, err := q.ListIncidentsByRecipient(ctx, store.ListIncidentsByRecipientParams{
 				WorkspaceID: ws.ID,
 				RecipientID: rc.ID,
+				Day:         pgtype.Date{Time: targetDate, Valid: true},
+				Timezone:    loc.String(),
 			})
 			incidentSummaries := make([]mail.IncidentSummary, 0)
 			if err == nil {
 				for _, inc := range incidents {
-					// Only keep incidents occurred on targetDate
-					if inc.OccurredAt.Time.Format("2006-01-02") == dateStr {
-						incidentSummaries = append(incidentSummaries, mail.IncidentSummary{
-							Type:       string(inc.Type),
-							Severity:   string(inc.Severity),
-							OccurredAt: inc.OccurredAt.Time.Format("15:04"),
-						})
-					}
+					incidentSummaries = append(incidentSummaries, mail.IncidentSummary{
+						Type:       string(inc.Type),
+						Severity:   string(inc.Severity),
+						OccurredAt: inc.OccurredAt.Time.In(loc).Format("15:04"),
+					})
 				}
 			}
 
