@@ -106,15 +106,28 @@ func (h *HealthHandlers) handleGetCard(w http.ResponseWriter, r *http.Request) e
 		_, _ = w.Write([]byte(`{"data":null}` + "\n"))
 		return nil
 	}
-	OK(w, card)
+	OK(w, newHealthCardResponse(card))
 	return nil
+}
+
+// healthCardResponse adds an opaque version to the card. The client sends it
+// back unchanged as expected_version. It is a string, not updated_at, so a
+// client that parses dates cannot round it to milliseconds and turn every
+// later save into a 409.
+type healthCardResponse struct {
+	*service.StoredHealthCard
+	Version string `json:"version"`
+}
+
+func newHealthCardResponse(c *service.StoredHealthCard) *healthCardResponse {
+	return &healthCardResponse{StoredHealthCard: c, Version: c.UpdatedAt.UTC().Format(time.RFC3339Nano)}
 }
 
 // putHealthCardRequest is the card plus the version it was loaded with
 // (null for the first save).
 type putHealthCardRequest struct {
 	service.HealthCard
-	ExpectedUpdatedAt *time.Time `json:"expected_updated_at"`
+	ExpectedVersion *string `json:"expected_version"`
 }
 
 func (h *HealthHandlers) handlePutCard(w http.ResponseWriter, r *http.Request) error {
@@ -126,11 +139,19 @@ func (h *HealthHandlers) handlePutCard(w http.ResponseWriter, r *http.Request) e
 	if err := decodeHealthBody(w, r, &req); err != nil {
 		return err
 	}
-	card, err := h.Service.SaveCard(r.Context(), a, req.HealthCard, req.ExpectedUpdatedAt)
+	var expected *time.Time
+	if req.ExpectedVersion != nil {
+		t, err := time.Parse(time.RFC3339Nano, *req.ExpectedVersion)
+		if err != nil {
+			return service.ErrValidation{Errors: []service.RecipientError{{Field: "expected_version", Message: "must be the version from the last load"}}}
+		}
+		expected = &t
+	}
+	card, err := h.Service.SaveCard(r.Context(), a, req.HealthCard, expected)
 	if err != nil {
 		return err
 	}
-	OK(w, card)
+	OK(w, newHealthCardResponse(card))
 	return nil
 }
 

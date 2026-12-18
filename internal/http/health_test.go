@@ -46,7 +46,7 @@ func serveHealth(t *testing.T, role, method, path, body string) *httptest.Respon
 
 const vaccineBody = `{"vaccine_name":"BCG","given_on":"2024"}`
 
-const cardBody = `{"allergy_status":"none","expected_updated_at":null}`
+const cardBody = `{"allergy_status":"none","expected_version":null}`
 
 // PRD §6.12: only the owner writes; viewers read nothing. Every refusal
 // happens before the database is touched.

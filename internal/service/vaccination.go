@@ -113,7 +113,8 @@ func (s *HealthService) UpdateVaccination(ctx context.Context, a HealthActor, id
 	return toVaccination(row), nil
 }
 
-// DeleteVaccination removes an entry.
+// DeleteVaccination removes an entry. It does not need consent: removing
+// health data must stay possible even after the consent version changes.
 func (s *HealthService) DeleteVaccination(ctx context.Context, a HealthActor, id uuid.UUID) error {
 	if !CanAccessHealth(a.Role, HealthSectionVaccines, true) {
 		return ErrHealthForbidden
@@ -183,6 +184,10 @@ func validateVaccinationInput(in *VaccinationInput, dob *time.Time, today time.T
 	} {
 		if tooLong(f.value, f.max) {
 			add(f.field, fmt.Sprintf("must be at most %d characters", f.max))
+		}
+		// Postgres TEXT cannot hold NUL; without this it is a 500, not a 400.
+		if strings.ContainsRune(f.value, 0) {
+			add(f.field, "contains an invalid character")
 		}
 	}
 	date, err := ParsePartialDate(in.GivenOn)

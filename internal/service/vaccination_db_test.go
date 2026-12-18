@@ -74,19 +74,25 @@ func TestVaccinations_Validation(t *testing.T) {
 	ctx := context.Background()
 	require.NoError(t, f.svc.AcceptConsent(ctx, f.owner()))
 
-	for name, in := range map[string]service.VaccinationInput{
-		"empty name":      vaccine("   ", "2024"),
-		"long name":       vaccine(strings.Repeat("a", domain.HealthNameMax+1), "2024"),
-		"bad date":        vaccine("BCG", "2024-13"),
-		"future":          vaccine("BCG", "2999"),
-		"long dose label": {VaccineName: "BCG", GivenOn: "2024", DoseLabel: strings.Repeat("a", domain.VaccineDoseLabelMax+1)},
-		"long place":      {VaccineName: "BCG", GivenOn: "2024", Place: strings.Repeat("a", domain.HealthNameMax+1)},
-		"long note":       {VaccineName: "BCG", GivenOn: "2024", Note: strings.Repeat("a", domain.VaccineNoteMax+1)},
+	for name, tc := range map[string]struct {
+		in    service.VaccinationInput
+		field string
+	}{
+		"empty name":      {vaccine("   ", "2024"), "vaccine_name"},
+		"long name":       {vaccine(strings.Repeat("a", domain.HealthNameMax+1), "2024"), "vaccine_name"},
+		"nul in name":     {vaccine("BC\x00G", "2024"), "vaccine_name"},
+		"bad date":        {vaccine("BCG", "2024-13"), "given_on"},
+		"future":          {vaccine("BCG", "2999"), "given_on"},
+		"long dose label": {service.VaccinationInput{VaccineName: "BCG", GivenOn: "2024", DoseLabel: strings.Repeat("a", domain.VaccineDoseLabelMax+1)}, "dose_label"},
+		"long place":      {service.VaccinationInput{VaccineName: "BCG", GivenOn: "2024", Place: strings.Repeat("a", domain.HealthNameMax+1)}, "place"},
+		"long note":       {service.VaccinationInput{VaccineName: "BCG", GivenOn: "2024", Note: strings.Repeat("a", domain.VaccineNoteMax+1)}, "note"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := f.svc.AddVaccination(ctx, f.owner(), in)
+			_, err := f.svc.AddVaccination(ctx, f.owner(), tc.in)
 			var verr service.ErrValidation
 			require.ErrorAs(t, err, &verr)
+			require.Len(t, verr.Errors, 1)
+			require.Equal(t, tc.field, verr.Errors[0].Field)
 		})
 	}
 
@@ -109,6 +115,7 @@ func TestVaccinations_BeforeBirthRefused(t *testing.T) {
 	_, err = f.svc.AddVaccination(ctx, f.owner(), vaccine("BCG", "2019"))
 	var verr service.ErrValidation
 	require.ErrorAs(t, err, &verr)
+	require.Equal(t, "given_on", verr.Errors[0].Field)
 	_, err = f.svc.AddVaccination(ctx, f.owner(), vaccine("BCG", "2020"))
 	require.NoError(t, err)
 }
@@ -126,6 +133,7 @@ func TestVaccinations_Limit(t *testing.T) {
 	_, err = f.svc.AddVaccination(ctx, f.owner(), vaccine("One more", "2024"))
 	var verr service.ErrValidation
 	require.ErrorAs(t, err, &verr)
+	require.Equal(t, "vaccinations", verr.Errors[0].Field)
 }
 
 func TestVaccinations_EditAndDelete(t *testing.T) {
@@ -181,4 +189,24 @@ func TestVaccinations_ScopedToRecipient(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	require.Equal(t, "BCG", list[0].VaccineName, "nothing changed")
+}
+
+func TestVaccinations_Archived(t *testing.T) {
+	f := newHealthFixture(t)
+	ctx := context.Background()
+	require.NoError(t, f.svc.AcceptConsent(ctx, f.owner()))
+	v, err := f.svc.AddVaccination(ctx, f.owner(), vaccine("BCG", "2024"))
+	require.NoError(t, err)
+	_, err = f.pool.Exec(ctx, `UPDATE care_recipients SET is_active=false WHERE id=$1`, f.recipient)
+	require.NoError(t, err)
+
+	list, err := f.svc.Vaccinations(ctx, f.owner())
+	require.NoError(t, err)
+	require.Len(t, list, 1, "history stays readable")
+
+	_, err = f.svc.AddVaccination(ctx, f.owner(), vaccine("Polio", "2024"))
+	require.ErrorIs(t, err, service.ErrRecipientNotFound)
+	_, err = f.svc.UpdateVaccination(ctx, f.owner(), v.ID, vaccine("Polio", "2024"))
+	require.ErrorIs(t, err, service.ErrRecipientNotFound)
+	require.ErrorIs(t, f.svc.DeleteVaccination(ctx, f.owner(), v.ID), service.ErrRecipientNotFound)
 }

@@ -2414,7 +2414,7 @@ UPDATE plan_configs SET health_summary = true WHERE plan IN ('starter', 'pro');
 - **Encryption.** `details_enc` holds JSON encrypted with AES-256-GCM (Go standard library): key ID, random nonce, ciphertext. The table name and row ID are authenticated, so a value cannot be moved to another recipient. Keys come from `HEALTH_DATA_KEYS`; new writes use the first, old ones still decrypt. **Losing the keys loses the data**, so they are backed up apart from the database.
 - **Not encrypted per column:** medicine names, doses, vaccines and measurements. Medicine names already appear in timeline entries. These rely on disk and backup encryption, which must be confirmed on the VPS before launch.
 - **Logs and errors** carry IDs only. A failed decryption is logged as an error and returned as a generic message; it never shows an empty card, because "no allergies" would be dangerous.
-- **Concurrent edits.** Saving the card sends the `updated_at` it was loaded with. If the row changed since, the API returns 409 `health_card_changed`.
+- **Concurrent edits.** The card response carries an opaque `version` (its `updated_at` to the microsecond); saving sends it back unchanged as `expected_version`. If the row changed since, the API returns 409 `health_card_changed`.
 - **Caching.** Health responses send `Cache-Control: no-store` and are not put in Redis.
 
 ### 21.5 API

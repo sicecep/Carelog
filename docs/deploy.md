@@ -172,7 +172,13 @@ so set it before deploying a release that includes health records.
   recovery.
 - To rotate, put the new key first and keep the old one:
   `k2:<new>,k1:<old>`. New saves use `k2`; old rows still open with `k1`.
-  Remove `k1` only after every row has been saved again under `k2`.
+  Remove `k1` only when no row still uses it. A row is re-sealed with the
+  first key whenever its card is saved; to count rows still on `k1`:
+
+  ```sql
+  SELECT count(*) FROM health_cards
+  WHERE convert_from(substring(details_enc FROM 2 FOR get_byte(details_enc, 0)), 'UTF8') = 'k1';
+  ```
 
 ## Staging
 
