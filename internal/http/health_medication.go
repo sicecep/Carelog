@@ -16,6 +16,8 @@ func registerMedicationRoutes(r chi.Router, h *HealthHandlers) {
 	r.Post("/medications", HandlerFunc(h.handleAddMedicationPlan).Wrap())
 	r.Put("/medications/{planID}", HandlerFunc(h.handleUpdateMedicationPlan).Wrap())
 	r.Post("/medications/{planID}/stop", HandlerFunc(h.handleStopMedicationPlan).Wrap())
+	r.Get("/doses", HandlerFunc(h.handleListDoses).Wrap())
+	r.Post("/doses", HandlerFunc(h.handleRecordDose).Wrap())
 }
 
 func planID(r *http.Request) (uuid.UUID, error) {
@@ -91,5 +93,36 @@ func (h *HealthHandlers) handleStopMedicationPlan(w http.ResponseWriter, r *http
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// handleListDoses lists the doses of ?date=YYYY-MM-DD (default today).
+func (h *HealthHandlers) handleListDoses(w http.ResponseWriter, r *http.Request) error {
+	a, err := healthActor(r)
+	if err != nil {
+		return err
+	}
+	list, err := h.Service.Doses(r.Context(), a, r.URL.Query().Get("date"))
+	if err != nil {
+		return err
+	}
+	OK(w, &list)
+	return nil
+}
+
+func (h *HealthHandlers) handleRecordDose(w http.ResponseWriter, r *http.Request) error {
+	a, err := healthActor(r)
+	if err != nil {
+		return err
+	}
+	var in service.RecordDoseInput
+	if err := decodeHealthBody(w, r, &in); err != nil {
+		return err
+	}
+	v, err := h.Service.RecordDose(r.Context(), a, in)
+	if err != nil {
+		return err
+	}
+	Created(w, &v)
 	return nil
 }

@@ -2436,12 +2436,12 @@ POST   /vaccinations              # owner
 PATCH  /vaccinations/{id}         # owner
 DELETE /vaccinations/{id}         # owner
 
-GET    /medications               # owner, caregiver: active and stopped plans
+GET    /medications               # owner, caregiver: current version of each plan; status active | scheduled | ended | stopped | paused
 POST   /medications               # owner
 PUT    /medications/{id}          # owner: closes the plan, creates its replacement
 POST   /medications/{id}/stop     # owner
 GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records, each with `recordable`
-POST   /doses                     # owner, caregiver: {plan_id, due_at, status, note}
+POST   /doses                     # owner, caregiver: {plan_id, due_at, status, note}; 409 dose_already_recorded carries error.details {recorded_by_name, recorded_at}
 
 GET    /visits                    # owner
 POST   /visits                    # owner
