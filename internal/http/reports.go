@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -352,7 +353,10 @@ func (h *ReportHandlers) handleGetTimeline(w http.ResponseWriter, r *http.Reques
 			return service.ErrValidation{Errors: []service.RecipientError{{Field: "date", Message: "invalid date format, use YYYY-MM-DD"}}}
 		}
 	} else {
-		today := time.Now().UTC().Format("2006-01-02")
+		today, err := service.TodayInWorkspace(r.Context(), h.Queries, workspaceID)
+		if err != nil {
+			return fmt.Errorf("timeline default date: %w", err)
+		}
 		if err := reportDate.Scan(today); err != nil {
 			return service.ErrValidation{Errors: []service.RecipientError{{Field: "date", Message: "invalid date"}}}
 		}

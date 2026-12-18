@@ -23,8 +23,8 @@ var (
 )
 
 // validateAddEntryInput validates the AddEntryInput without database calls.
-// This is a pure function that can be tested in isolation.
-func validateAddEntryInput(input AddEntryInput) error {
+// now and loc decide "today": the workspace's day, not the UTC day.
+func validateAddEntryInput(input AddEntryInput, now time.Time, loc *time.Location) error {
 	var valErrs []RecipientError
 	if !domain.IsValidLogCategory(input.Category.String()) {
 		valErrs = append(valErrs, RecipientError{Field: "category", Message: "invalid category"})
@@ -48,18 +48,16 @@ func validateAddEntryInput(input AddEntryInput) error {
 	}
 
 	// Time validation (LOG-003.4)
-	occurredAt := time.Now()
+	occurredAt := now
 	if input.OccurredAt != nil {
 		occurredAt = *input.OccurredAt
 	}
 
-	// Must be within current day
-	today := time.Now().Truncate(24 * time.Hour)
-	entryDay := occurredAt.Truncate(24 * time.Hour)
-	if !entryDay.Equal(today) {
+	// Must be within the workspace's current day
+	if LocalDay(occurredAt, loc) != LocalDay(now, loc) {
 		valErrs = append(valErrs, RecipientError{Field: "occurred_at", Message: "must be within current day"})
 	}
-	if occurredAt.After(time.Now()) {
+	if occurredAt.After(now) {
 		valErrs = append(valErrs, RecipientError{Field: "occurred_at", Message: "cannot be in the future"})
 	}
 
@@ -302,10 +300,7 @@ func SubmitDaySummary(
 	if err != nil {
 		return nil, fmt.Errorf("get workspace: %w", err)
 	}
-	loc, err := time.LoadLocation(ws.Timezone)
-	if err != nil {
-		loc = time.UTC
-	}
+	loc := workspaceLocation(ws.Timezone)
 	now := time.Now()
 	today, yesterday := summaryDays(now, loc)
 	if err := validateSummaryItems(input, today, yesterday); err != nil {
@@ -413,7 +408,8 @@ func SubmitDaySummary(
 	return entries, nil
 }
 
-// GetOrCreateTodayReport ensures a report exists for the given recipient, today (UTC day), and contributor.
+// GetOrCreateTodayReport ensures a report exists for the given recipient, today
+// (the workspace's day in loc), and contributor.
 func GetOrCreateTodayReport(
 	ctx context.Context,
 	queries store.Querier, // Use Querier interface to support both pool and tx
@@ -422,9 +418,10 @@ func GetOrCreateTodayReport(
 	contributorID uuid.UUID,
 	contributorRole domain.ContributorRole,
 	reportType domain.ReportType,
+	loc *time.Location,
 ) (store.DailyReport, error) {
 	var date pgtype.Date
-	if err := date.Scan(time.Now().UTC().Format(dayLayout)); err != nil {
+	if err := date.Scan(LocalDay(time.Now(), loc)); err != nil {
 		return store.DailyReport{}, fmt.Errorf("parse date: %w", err)
 	}
 	return GetOrCreateReportForDate(ctx, queries, workspaceID, recipientID, contributorID, contributorRole, reportType, date)
@@ -520,7 +517,12 @@ func AddEntry(
 		return store.ReportEntry{}, fmt.Errorf("get recipient: %w", err)
 	}
 
-	if err := validateAddEntryInput(input); err != nil {
+	ws, err := queries.GetWorkspace(ctx, workspaceID)
+	if err != nil {
+		return store.ReportEntry{}, fmt.Errorf("get workspace: %w", err)
+	}
+	loc := workspaceLocation(ws.Timezone)
+	if err := validateAddEntryInput(input, time.Now(), loc); err != nil {
 		return store.ReportEntry{}, err
 	}
 	if photoErrs := validatePhotoURLs(input.PhotoUrls, photoBaseURL); len(photoErrs) > 0 {
@@ -570,7 +572,7 @@ func AddEntry(
 		qtx := store.New(tx)
 
 		// Ensure report exists (idempotent)
-		report, err := GetOrCreateTodayReport(ctx, qtx, workspaceID, recipientID, contributorID, contributorRole, domain.ReportTypeDetailed)
+		report, err := GetOrCreateTodayReport(ctx, qtx, workspaceID, recipientID, contributorID, contributorRole, domain.ReportTypeDetailed, loc)
 		if err != nil {
 			return err
 		}

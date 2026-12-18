@@ -34,7 +34,7 @@ func TestCheckEntryChange(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := checkEntryChange(tc.row, tc.caller, now, tc.editing)
+			err := checkEntryChange(tc.row, tc.caller, now, time.UTC, tc.editing)
 			if tc.want == nil {
 				require.NoError(t, err)
 				return

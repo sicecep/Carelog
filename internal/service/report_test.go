@@ -15,7 +15,7 @@ func TestAddEntryValidation_InvalidCategory(t *testing.T) {
 	input := AddEntryInput{
 		Category: domain.LogCategory("invalid"),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -28,7 +28,7 @@ func TestAddEntryValidation_InvalidSubcategoryForCategory(t *testing.T) {
 		Category:    domain.LogCategoryMeal,
 		Subcategory: &sub,
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -43,7 +43,7 @@ func TestAddEntryValidation_DiaperForAnyCareType_Succeeds(t *testing.T) {
 		Category:    domain.LogCategoryDiaper,
 		Subcategory: &sub,
 	}
-	require.NoError(t, validateAddEntryInput(input))
+	require.NoError(t, validateAddEntryInput(input, time.Now(), time.UTC))
 }
 
 func TestAddEntryValidation_NoteTooLong_Fails(t *testing.T) {
@@ -52,7 +52,7 @@ func TestAddEntryValidation_NoteTooLong_Fails(t *testing.T) {
 		Category:  domain.LogCategoryNote,
 		ValueText: &longNote,
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -65,7 +65,7 @@ func TestAddEntryValidation_OccurredAtFuture_Fails(t *testing.T) {
 		Category:   domain.LogCategoryMeal,
 		OccurredAt: &future,
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -78,7 +78,7 @@ func TestAddEntryValidation_OccurredAtDifferentDay_Fails(t *testing.T) {
 		Category:   domain.LogCategoryMeal,
 		OccurredAt: &yesterday,
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -92,7 +92,7 @@ func TestAddEntryValidation_ValidInput_Passes(t *testing.T) {
 		Subcategory: &sub,
 		ValueText:   stringPtr("Had breakfast"),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.NoError(t, err)
 }
 
@@ -113,7 +113,7 @@ func TestAddEntryValidation_VitalMissingPayload_Fails(t *testing.T) {
 		Category:    domain.LogCategoryHealth,
 		Subcategory: &sub,
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -128,7 +128,7 @@ func TestAddEntryValidation_VitalInvalidJSON_Fails(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"value": "thirty-seven"}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -143,7 +143,7 @@ func TestAddEntryValidation_VitalMissingField_Fails(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -158,7 +158,7 @@ func TestAddEntryValidation_TemperatureOutOfRange_Fails(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"value": 43.5}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -173,7 +173,7 @@ func TestAddEntryValidation_TemperatureInRange_Passes(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"value": 36.8}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.NoError(t, err)
 }
 
@@ -184,7 +184,7 @@ func TestAddEntryValidation_BloodPressureSwapped_Fails(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"systolic": 70, "diastolic": 120}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -204,7 +204,7 @@ func TestAddEntryValidation_BloodPressureValid_Passes(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"systolic": 120, "diastolic": 80}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.NoError(t, err)
 }
 
@@ -215,7 +215,7 @@ func TestAddEntryValidation_SpO2OutOfRange_Fails(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"value": 65}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -229,7 +229,7 @@ func TestAddEntryValidation_WeightOutOfRange_Fails(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"value": 350}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.Error(t, err)
 	var valErr ErrValidation
 	require.True(t, errors.As(err, &valErr))
@@ -243,7 +243,7 @@ func TestAddEntryValidation_WeightValid_Passes(t *testing.T) {
 		Subcategory: &sub,
 		ValueJson:   []byte(`{"value": 12.5}`),
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.NoError(t, err)
 }
 
@@ -254,7 +254,7 @@ func TestAddEntryValidation_SymptomNotVital_NoJSONRequired(t *testing.T) {
 		Category:    domain.LogCategoryHealth,
 		Subcategory: &sub,
 	}
-	err := validateAddEntryInput(input)
+	err := validateAddEntryInput(input, time.Now(), time.UTC)
 	require.NoError(t, err)
 }
 
