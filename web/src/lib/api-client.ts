@@ -22,7 +22,7 @@ const API_BASE =
 
 export interface Envelope<T> {
   data: T | null;
-  error: { code: string; message: string; status: number } | null;
+  error: { code: string; message: string; status: number; details?: Record<string, unknown> } | null;
   meta: { page: number; page_size: number; total: number } | null;
 }
 
@@ -57,12 +57,15 @@ async function request<T>(
 export class APIError extends Error {
   code: string;
   status: number;
+  /** Values for wording the message, e.g. who recorded a dose first. */
+  details?: Record<string, unknown>;
 
-  constructor(err: { code: string; message: string; status: number }) {
+  constructor(err: { code: string; message: string; status: number; details?: Record<string, unknown> }) {
     super(err.message);
     this.name = "APIError";
     this.code = err.code;
     this.status = err.status;
+    this.details = err.details;
   }
 }
 

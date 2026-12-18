@@ -175,6 +175,8 @@ func TestStopPlan(t *testing.T) {
 	list, err := f.svc.MedicationPlans(ctx, f.owner())
 	require.NoError(t, err)
 	require.Equal(t, "stopped", list[0].Status, "history stays")
+	require.Equal(t, "2027-01-04", list[0].StoppedOn)
+	require.Empty(t, plan.StoppedOn, "an open plan has no stop day")
 }
 
 func TestArchiveRestore_Medication(t *testing.T) {
@@ -215,6 +217,17 @@ func TestArchiveRestore_Medication(t *testing.T) {
 	require.NoError(t, f.pool.QueryRow(ctx,
 		`SELECT count(*) FROM medication_plans WHERE replaces_id = $1`, ended.ID).Scan(&n))
 	require.Zero(t, n, "a plan that ended during the archive is not resumed")
+
+	// After the restore, the plan whose last day passed reads as ended, not
+	// as paused by an archive that is over.
+	plans, err := f.svc.MedicationPlans(ctx, f.owner())
+	require.NoError(t, err)
+	statuses := map[uuid.UUID]string{}
+	for _, p := range plans {
+		statuses[p.ID] = p.Status
+	}
+	require.Equal(t, service.PlanStatusEnded, statuses[ended.ID])
+	require.Equal(t, service.PlanStatusActive, statuses[replacedBy])
 }
 
 // Added at 08.00, so the 07.00 dose of the first day is not due.

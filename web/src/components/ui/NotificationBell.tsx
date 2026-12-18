@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { Bell, Clock, Lock, Smartphone, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, Clock, Lock, Pill, Smartphone, UserRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { notificationApi, APIError, type Notification } from "@/lib/api-client";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { formatPlanTime } from "@/lib/medication";
 
 // Icon circle per type, in its status colour (landing-and-account-flows.md
 // §4): locked = error, overdue task = warning, new device = info.
@@ -15,6 +16,9 @@ const TYPE_STYLE: Record<string, { icon: LucideIcon; tone: string }> = {
   task_overdue: { icon: Clock, tone: "bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]" },
   caregiver_new_device: { icon: Smartphone, tone: "bg-[var(--color-contrib-c1-soft)] text-[var(--color-contrib-c1-ink)]" },
   username_changed: { icon: UserRound, tone: "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]" },
+  // Warning, never error: an unrecorded dose is not an emergency (PRD §6.12).
+  medication_unrecorded: { icon: Pill, tone: "bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]" },
+  medication_not_given: { icon: Pill, tone: "bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]" },
 };
 const FALLBACK_STYLE = { icon: Bell, tone: "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]" };
 
@@ -114,6 +118,14 @@ export function NotificationBell({
         owner: n.payload.changed_by_name || t("someone"),
       });
     }
+    if (n.type === "medication_unrecorded" || n.type === "medication_not_given") {
+      const values = {
+        medicine: n.payload.medicine_name ?? "",
+        recipient: n.payload.recipient_name ?? "",
+        time: n.payload.due_time ? formatPlanTime(n.payload.due_time, locale) : "",
+      };
+      return n.type === "medication_unrecorded" ? t("medicationUnrecordedBody", values) : t("medicationNotGivenBody", values);
+    }
     if (n.type === "task_overdue") {
       const due = n.payload.due_time
         ? `${n.payload.due_date} ${n.payload.due_time}`
@@ -137,6 +149,10 @@ export function NotificationBell({
         return t("pinLockedTitle");
       case "username_changed":
         return t("usernameChangedTitle");
+      case "medication_unrecorded":
+        return t("medicationUnrecordedTitle");
+      case "medication_not_given":
+        return t("medicationNotGivenTitle");
       default:
         return n.type;
     }
@@ -151,6 +167,9 @@ export function NotificationBell({
         return `/${locale}/careteam`;
       case "task_overdue":
         return n.payload.recipient_id ? `/${locale}/recipients/${n.payload.recipient_id}?tab=tasks` : null;
+      case "medication_unrecorded":
+      case "medication_not_given":
+        return n.payload.recipient_id ? `/${locale}/recipients/${n.payload.recipient_id}?tab=health` : null;
       case "username_changed":
         return `/${locale}/settings`;
       default:

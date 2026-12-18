@@ -31,6 +31,7 @@ interface ParentNote {
 import { RecipientTabs, type RecipientTab } from "./recipient-tabs";
 import { HealthSection } from "./health-section";
 import { healthApi, type HealthOverview } from "@/lib/health";
+import { medicationApi, type DoseView } from "@/lib/medication";
 import { DetailActions } from "./detail-actions";
 import { alreadyLoggedByOthers } from "@/lib/already-logged";
 import { clockInTimezone, firstName, ownerToNotify } from "@/lib/today";
@@ -105,6 +106,7 @@ export default async function RecipientDetailPage({
   let historyGated = false;
   // Kesehatan tab: fetched only when it is open. null = failed to load.
   let healthOverview: HealthOverview | null = null;
+  let healthDoses: DoseView[] | null = null;
 
   try {
     const me = await authApi.me(undefined, forwarded);
@@ -194,11 +196,14 @@ export default async function RecipientDetailPage({
       // PRD §6.12: owner and caregiver only. A failure shows the load
       // error on the tab, never an empty "no allergies" state.
       if (requestedTab === "health" && role !== "viewer") {
-        try {
-          healthOverview = (await healthApi.overview(workspace.id, id, forwarded)).data;
-        } catch (err) {
-          console.error("recipient detail: health overview load failed", err instanceof APIError ? err.code : err);
-        }
+        const [overviewRes, dosesRes] = await Promise.allSettled([
+          healthApi.overview(workspace.id, id, forwarded),
+          medicationApi.doses(workspace.id, id, "", forwarded),
+        ]);
+        if (overviewRes.status === "fulfilled") healthOverview = overviewRes.value.data;
+        else console.error("recipient detail: health overview load failed", overviewRes.reason instanceof APIError ? overviewRes.reason.code : overviewRes.reason);
+        if (dosesRes.status === "fulfilled") healthDoses = dosesRes.value.data ?? [];
+        else console.error("recipient detail: doses load failed", dosesRes.reason instanceof APIError ? dosesRes.reason.code : dosesRes.reason);
       }
 
 
@@ -378,7 +383,7 @@ export default async function RecipientDetailPage({
                 {workspaceId && isOwner && (
                   <InstructionCards
                     recipientId={id}
-                    workspaceId={workspaceId}
+                    workspaceId={workspaceId ?? ""}
                     standing={standingNote}
                     daily={dailyNote}
                   />
@@ -389,7 +394,7 @@ export default async function RecipientDetailPage({
                   <CareTeam
                     recipientId={id}
                     recipientName={recipient.display_name?.trim() || recipient.full_name}
-                    workspaceId={workspaceId}
+                    workspaceId={workspaceId ?? ""}
                     canManage={isOwner}
                     assigned={assignments}
                     members={members}
@@ -409,7 +414,7 @@ export default async function RecipientDetailPage({
                 <RecipientTasks
                   recipientId={id}
                   recipientName={recipient.display_name?.trim() || recipient.full_name}
-                  workspaceId={workspaceId}
+                  workspaceId={workspaceId ?? ""}
                   canManage={isOwner}
                   viewerId={currentUserId}
                   today={today}
@@ -422,7 +427,15 @@ export default async function RecipientDetailPage({
             )}
 
             {tab === "health" && (
-              <HealthSection locale={locale} recipientId={recipient.id} overview={healthOverview} />
+              <HealthSection
+                locale={locale}
+                recipientId={recipient.id}
+                overview={healthOverview}
+                doses={healthDoses}
+                workspaceId={workspaceId ?? ""}
+                viewerId={currentUserId}
+                timezone={workspaceTimezone}
+              />
             )}
 
             {tab === "timeline" && (
@@ -549,7 +562,7 @@ export default async function RecipientDetailPage({
                         {workspaceId && canWrite && (
                           <DaySummaryTrigger
                             recipientId={recipient.id}
-                            workspaceId={workspaceId}
+                            workspaceId={workspaceId ?? ""}
                             modules={recipient.enabled_modules}
                             label={tTimeline("summaryCta")}
                             recipientName={recipient.display_name?.trim() || recipient.full_name}
@@ -585,7 +598,7 @@ export default async function RecipientDetailPage({
                     {workspaceId && canWrite && viewDate === today && (
                       <DaySummaryTrigger
                         recipientId={recipient.id}
-                        workspaceId={workspaceId}
+                        workspaceId={workspaceId ?? ""}
                         modules={recipient.enabled_modules}
                         label={tTimeline("forgotCta")}
                         recipientName={recipient.display_name?.trim() || recipient.full_name}
@@ -602,7 +615,7 @@ export default async function RecipientDetailPage({
               <DetailActions
                 recipientId={recipient.id}
                 recipientName={recipient.display_name?.trim() || recipient.full_name}
-                workspaceId={workspaceId}
+                workspaceId={workspaceId ?? ""}
                 modules={recipient.enabled_modules}
                 ownerName={ownerToNotify(members, currentUserId)}
                 alreadyLogged={

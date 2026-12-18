@@ -27,7 +27,9 @@ import {
 } from "@/lib/api-client";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { EmptyRecipients } from "@/components/ui/EmptyRecipients";
-import { QuickLog, type LastLogged } from "./today-client";
+import { QuickLog, TodayDoses, type LastLogged } from "./today-client";
+import { HealthLoadError } from "../recipients/[id]/health-section";
+import { medicationApi, type DoseView } from "@/lib/medication";
 import { OwnerToday, type OwnerTodayProps } from "./owner-today";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { ShiftRow } from "@/components/ui/ShiftRow";
@@ -123,6 +125,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   const { r: selectedParam } = await searchParams;
   const tToday = await getTranslations({ locale, namespace: "today" });
   const tTasks = await getTranslations({ locale, namespace: "tasks" });
+  const tHealth = await getTranslations({ locale, namespace: "health" });
 
   // Fetched server-side rather than in a client effect. `credentials: "include"`
   // is a browser-only concept — a server fetch has no cookie jar — so the
@@ -240,12 +243,14 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   let selectedEntriesFailed = false;
   let selectedIncidents: Incident[] = [];
   let standingNote = "";
+  // null = the doses failed to load (shown as an error, never as "no doses").
+  let todayDoses: DoseView[] | null = [];
   let assigned: AssignedCaregiver[] = [];
   let openIncidents: Incident[] = [];
   const pickerStats: OwnerTodayProps["pickerStats"] = {};
 
   if (workspace && selected) {
-    const [entriesRes, incidentsRes, notesRes, assignedRes] = await Promise.allSettled([
+    const [entriesRes, incidentsRes, notesRes, assignedRes, dosesRes] = await Promise.allSettled([
       recipientApi.getTimeline(workspace.id, selected.id, today, forwarded),
       incidentApi.listForRecipient(workspace.id, selected.id, today, forwarded),
       api.get<ParentNote[]>(`/api/v1/recipients/${selected.id}/notes`, {
@@ -253,7 +258,17 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
         ...forwarded,
       }),
       assignmentApi.list(workspace.id, selected.id, forwarded),
+      // The caregiver's "Obat hari ini" card (PRD §6.12). A failure shows a
+      // load error in its place; the rest of Hari Ini still works.
+      workspace.role === "caregiver"
+        ? medicationApi.doses(workspace.id, selected.id, "", forwarded)
+        : Promise.resolve({ data: [] as DoseView[] }),
     ]);
+    if (dosesRes.status === "fulfilled") todayDoses = dosesRes.value.data ?? [];
+    else {
+      todayDoses = null;
+      console.error("today: doses load failed", dosesRes.reason instanceof APIError ? dosesRes.reason.code : dosesRes.reason);
+    }
     if (assignedRes.status === "fulfilled") assigned = assignedRes.value.data ?? [];
     if (entriesRes.status === "fulfilled") selectedEntries = entriesRes.value.data ?? [];
     else selectedEntriesFailed = true;
@@ -481,6 +496,26 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
               )}
 
               {standingNote && <StandingInstruction text={standingNote} />}
+
+              {workspace.role === "caregiver" && todayDoses === null && (
+                <section aria-labelledby="today-doses-heading" className="space-y-3" data-testid="today-doses">
+                  <h2 id="today-doses-heading" className="text-xl font-semibold wrap-anywhere text-[var(--color-text)]">
+                    {tHealth("todayCardTitle", { name: recipientName })}
+                  </h2>
+                  <HealthLoadError label={tHealth("dosesLoadError")} retry={tHealth("retry")} />
+                </section>
+              )}
+
+              {workspace.role === "caregiver" && todayDoses !== null && todayDoses.length > 0 && (
+                <TodayDoses
+                  doses={todayDoses}
+                  recipientName={recipientName}
+                  workspaceId={workspace.id}
+                  recipientId={selected.id}
+                  viewerId={viewerId}
+                  timezone={workspaceTimezone}
+                />
+              )}
 
               {writer && (
                 <QuickLog
