@@ -93,6 +93,40 @@ type HealthConsent struct {
 	AcceptedAt  pgtype.Timestamptz `json:"accepted_at"`
 }
 
+type HealthFile struct {
+	ID             uuid.UUID          `json:"id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	RecipientID    uuid.UUID          `json:"recipient_id"`
+	VisitID        pgtype.UUID        `json:"visit_id"`
+	VaccinationID  pgtype.UUID        `json:"vaccination_id"`
+	FilePath       string             `json:"file_path"`
+	ProviderFileID string             `json:"provider_file_id"`
+	UploadedBy     pgtype.UUID        `json:"uploaded_by"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type HealthFileDeletion struct {
+	ID             uuid.UUID          `json:"id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	ProviderFileID pgtype.Text        `json:"provider_file_id"`
+	FolderPath     pgtype.Text        `json:"folder_path"`
+	Attempts       int32              `json:"attempts"`
+	NextAttemptAt  pgtype.Timestamptz `json:"next_attempt_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type HealthVisit struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	RecipientID uuid.UUID          `json:"recipient_id"`
+	VisitedOn   pgtype.Date        `json:"visited_on"`
+	NextVisitOn pgtype.Date        `json:"next_visit_on"`
+	DetailsEnc  []byte             `json:"details_enc"`
+	CreatedBy   pgtype.UUID        `json:"created_by"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Incident struct {
 	ID             uuid.UUID          `json:"id"`
 	WorkspaceID    uuid.UUID          `json:"workspace_id"`

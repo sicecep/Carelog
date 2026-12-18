@@ -2388,6 +2388,19 @@ CREATE TABLE health_files (
 CREATE INDEX idx_health_files_visit ON health_files(visit_id);
 CREATE INDEX idx_health_files_vaccination ON health_files(vaccination_id);
 
+-- ImageKit files and folders still to delete (§21.6). No foreign keys, so a
+-- row outlives the workspace it came from.
+CREATE TABLE health_file_deletions (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id     UUID NOT NULL,
+    provider_file_id TEXT,
+    folder_path      TEXT,
+    attempts         INT NOT NULL DEFAULT 0,
+    next_attempt_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(provider_file_id, folder_path) = 1)
+);
+
 -- Step 4
 CREATE TABLE body_measurements (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -2464,7 +2477,7 @@ GET    /summary?from=&to=&sections=   # owner; Starter and Pro
 
 `media.PhotoUploader` gets a second implementation path for private files: upload with `isPrivateFile=true` into `/workspaces/{workspace_id}/health/{recipient_id}/` and store the returned path and file ID. Uploads go straight to a visit or vaccination, so the client never sends a path and there are no orphans to clean up.
 
-Reads return an ImageKit signed URL (`ik-t` expiry, `ik-s` signature) valid for 15 minutes, created only after the role check. Files are also deleted at ImageKit. The database cascade would remove `provider_file_id` first, so the service reads the IDs before deleting a record and passes them to a retrying job. Deleting a recipient or workspace removes its whole `health/` folder instead.
+Reads return an ImageKit signed URL (`ik-t` expiry, `ik-s` signature) valid for 15 minutes, created only after the role check. Files are also deleted at ImageKit. The database cascade would remove `provider_file_id` first, so the transaction that deletes a record first copies its file IDs into `health_file_deletions`. A 15-minute sweep deletes them at ImageKit, retrying with backoff (15 minutes doubling, at most 24 hours), and never drops a row. A request never calls ImageKit's delete inline, and a delete that rolls back queues nothing. Deleting a workspace queues its whole `/workspaces/{id}/health/` folder in the same transaction. Recipients cannot be hard-deleted today, so there is no per-recipient folder delete.
 
 ### 21.7 Medication Logic
 
