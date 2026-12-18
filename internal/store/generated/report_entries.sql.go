@@ -125,7 +125,9 @@ SELECT
     e.value_number,
     e.is_summary,
     r.contributor_id,
-    r.report_date
+    r.report_date,
+    -- A dose record's entry can be undone (deleted), never edited.
+    EXISTS (SELECT 1 FROM medication_doses d WHERE d.entry_id = e.id) AS is_dose
 FROM report_entries e
 JOIN daily_reports r ON r.id = e.report_id
 WHERE e.id = $1 AND r.workspace_id = $2 AND r.recipient_id = $3
@@ -144,6 +146,7 @@ type GetReportEntryForEditRow struct {
 	IsSummary     bool           `json:"is_summary"`
 	ContributorID uuid.UUID      `json:"contributor_id"`
 	ReportDate    pgtype.Date    `json:"report_date"`
+	IsDose        bool           `json:"is_dose"`
 }
 
 // Who logged an entry and on which day, for the author-only edit/delete
@@ -159,6 +162,7 @@ func (q *Queries) GetReportEntryForEdit(ctx context.Context, arg GetReportEntryF
 		&i.IsSummary,
 		&i.ContributorID,
 		&i.ReportDate,
+		&i.IsDose,
 	)
 	return i, err
 }

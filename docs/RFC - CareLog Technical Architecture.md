@@ -2328,6 +2328,9 @@ CREATE TABLE medication_plans (
     -- A dose belongs to the plan when effective_from <= due_at < effective_until.
     effective_from   TIMESTAMPTZ NOT NULL,
     effective_until  TIMESTAMPTZ,
+    -- The owner's last day (inclusive, workspace-local). Kept apart from
+    -- effective_until so archiving and restoring keep it (added 2026-12-18).
+    ends_on          DATE,
     replaces_id      UUID REFERENCES medication_plans(id) ON DELETE SET NULL,
     -- Set when archiving the recipient closed the plan, so restoring can
     -- continue it from that moment.
@@ -2437,7 +2440,7 @@ GET    /medications               # owner, caregiver: active and stopped plans
 POST   /medications               # owner
 PUT    /medications/{id}          # owner: closes the plan, creates its replacement
 POST   /medications/{id}/stop     # owner
-GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records
+GET    /doses?date=YYYY-MM-DD     # owner, caregiver: due doses merged with records, each with `recordable`
 POST   /doses                     # owner, caregiver: {plan_id, due_at, status, note}
 
 GET    /visits                    # owner

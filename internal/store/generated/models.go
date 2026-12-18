@@ -132,6 +132,38 @@ type InvitationRecipient struct {
 	RecipientID  uuid.UUID `json:"recipient_id"`
 }
 
+type MedicationDose struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	RecipientID uuid.UUID          `json:"recipient_id"`
+	PlanID      uuid.UUID          `json:"plan_id"`
+	DueAt       pgtype.Timestamptz `json:"due_at"`
+	Status      string             `json:"status"`
+	EntryID     pgtype.UUID        `json:"entry_id"`
+	RecordedBy  pgtype.UUID        `json:"recorded_by"`
+	RecordedAt  pgtype.Timestamptz `json:"recorded_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type MedicationPlan struct {
+	ID              uuid.UUID          `json:"id"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	RecipientID     uuid.UUID          `json:"recipient_id"`
+	Name            string             `json:"name"`
+	DoseText        string             `json:"dose_text"`
+	MealInstruction pgtype.Text        `json:"meal_instruction"`
+	Note            pgtype.Text        `json:"note"`
+	Times           []pgtype.Time      `json:"times"`
+	Weekdays        []int16            `json:"weekdays"`
+	EffectiveFrom   pgtype.Timestamptz `json:"effective_from"`
+	EffectiveUntil  pgtype.Timestamptz `json:"effective_until"`
+	EndsOn          pgtype.Date        `json:"ends_on"`
+	ReplacesID      pgtype.UUID        `json:"replaces_id"`
+	PausedByArchive bool               `json:"paused_by_archive"`
+	CreatedBy       pgtype.UUID        `json:"created_by"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+}
+
 type Notification struct {
 	ID          uuid.UUID          `json:"id"`
 	WorkspaceID uuid.UUID          `json:"workspace_id"`

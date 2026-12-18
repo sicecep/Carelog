@@ -36,7 +36,7 @@ export type ReportType = (typeof REPORT_TYPES)[number];
 export const TASK_STATUSES = ["todo", "in_progress", "done"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-export const NOTIFICATION_TYPES = ["task_overdue", "caregiver_new_device", "caregiver_pin_locked", "username_changed"] as const;
+export const NOTIFICATION_TYPES = ["task_overdue", "caregiver_new_device", "caregiver_pin_locked", "username_changed", "medication_unrecorded", "medication_not_given"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export const PLANS = ["free", "starter", "pro"] as const;
@@ -56,6 +56,12 @@ export type Rhesus = (typeof RHESUSES)[number];
 
 export const DATE_PRECISIONS = ["day", "month", "year"] as const;
 export type DatePrecision = (typeof DATE_PRECISIONS)[number];
+
+export const MEDICATION_STATUSES = ["given", "refused", "skipped", "unrecorded"] as const;
+export type MedicationStatus = (typeof MEDICATION_STATUSES)[number];
+
+export const MEAL_INSTRUCTIONS = ["before_meal", "with_meal", "after_meal"] as const;
+export type MealInstruction = (typeof MEAL_INSTRUCTIONS)[number];
 
 export const DEFAULT_MODULES_FOR_CARE_TYPE = {
   child: ["meal", "sleep", "activity", "learning", "mood", "health", "note"],

@@ -42,6 +42,8 @@ type Querier interface {
 	ClearPINFailures(ctx context.Context, userID uuid.UUID) error
 	// After a successful login: the account is back in good standing.
 	ClearPasswordFailures(ctx context.Context, userID uuid.UUID) error
+	// No row back means the plan was already stopped, replaced or paused.
+	CloseMedicationPlan(ctx context.Context, arg CloseMedicationPlanParams) (MedicationPlan, error)
 	// Single-use claim. The WHERE clause is the guard: it only matches a row that
 	// is still unconsumed, unrevoked and unexpired, so a double-claim affects zero
 	// rows and returns ErrNoRows rather than granting access twice.
@@ -54,6 +56,7 @@ type Querier interface {
 	// Single-use: the same token can never be redeemed twice, and it only works
 	// from the device that asked (device_hash must match).
 	ConsumePINReset(ctx context.Context, arg ConsumePINResetParams) (PinResetRequest, error)
+	CountActiveMedicationPlans(ctx context.Context, arg CountActiveMedicationPlansParams) (int64, error)
 	CountActiveRecipientsByWorkspace(ctx context.Context, workspaceID uuid.UUID) (int64, error)
 	// How many of the given ids are active recipients of this workspace: the
 	// invite refuses ids from another tenant or archived profiles.
@@ -78,6 +81,10 @@ type Querier interface {
 	// the invitee from the approval gate on their magic-link click.
 	CreateInvitation(ctx context.Context, arg CreateInvitationParams) (Invitation, error)
 	CreateMagicLink(ctx context.Context, arg CreateMagicLinkParams) (AuthMagicLink, error)
+	// Medication schedule (PRD §6.12 HRC-002, RFC §21.7). Every query that takes a
+	// plan or dose ID is scoped by workspace and recipient, so a guessed ID from
+	// another tenant matches nothing.
+	CreateMedicationPlan(ctx context.Context, arg CreateMedicationPlanParams) (MedicationPlan, error)
 	// In-app notifications (NOT-002) and the TSK-003 overdue sweep.
 	// Insert a notification, silently skipping one that already exists for this
 	// (user, type, subject). That ON CONFLICT is TSK-003's "sent once per overdue
@@ -160,6 +167,10 @@ type Querier interface {
 	// their phone number rather than an empty "Handoff from " banner.
 	GetLastCompletedShiftForWorkspace(ctx context.Context, workspaceID uuid.UUID) (GetLastCompletedShiftForWorkspaceRow, error)
 	GetMagicLinkByHash(ctx context.Context, tokenHash []byte) (AuthMagicLink, error)
+	GetMedicationDose(ctx context.Context, arg GetMedicationDoseParams) (GetMedicationDoseRow, error)
+	// Locks the plan: editing, stopping and recording a dose all take this lock,
+	// so an edit cannot race a recording.
+	GetMedicationPlanForUpdate(ctx context.Context, arg GetMedicationPlanForUpdateParams) (MedicationPlan, error)
 	// Deliberately unfiltered: rotation has to see revoked and already-rotated rows
 	// to tell theft (RFC §8.3 reuse detection) from a token that simply never existed.
 	GetRefreshTokenByHash(ctx context.Context, tokenHash []byte) (RefreshToken, error)
@@ -216,10 +227,15 @@ type Querier interface {
 	HasPendingInvitationForEmail(ctx context.Context, lower string) (bool, error)
 	// First save. No row back means another device created the card first.
 	InsertHealthCard(ctx context.Context, arg InsertHealthCardParams) (pgtype.Timestamptz, error)
+	// No row back means the dose already has a row.
+	InsertUnrecordedDose(ctx context.Context, arg InsertUnrecordedDoseParams) (uuid.UUID, error)
 	IsUsernameTaken(ctx context.Context, username string) (bool, error)
 	// True if the user owns at least one workspace. Admin password resets are
 	// for owners; a caregiver signs in with a PIN and has no password.
 	IsWorkspaceOwner(ctx context.Context, userID uuid.UUID) (bool, error)
+	// The latest dose of the plan that someone recorded. A plan change starts
+	// just after it, so an early-recorded dose is never offered again.
+	LastRecordedDueAt(ctx context.Context, planID uuid.UUID) (pgtype.Timestamptz, error)
 	// OWN-008D: who currently has access to this recipient. Joins users for
 	// display names; scoped by workspace for tenant safety.
 	ListActiveCaregiversForRecipient(ctx context.Context, arg ListActiveCaregiversForRecipientParams) ([]ListActiveCaregiversForRecipientRow, error)
@@ -247,6 +263,15 @@ type Querier interface {
 	// The claim page's "Anda akan merawat {name}": names and photos of the
 	// invite's recipients that are still active, nothing else.
 	ListInvitationPreviewRecipients(ctx context.Context, invitationID uuid.UUID) ([]ListInvitationPreviewRecipientsRow, error)
+	// Recorded and unrecorded doses in [from, to), with who recorded them and the
+	// note (the entry's text).
+	ListMedicationDoses(ctx context.Context, arg ListMedicationDosesParams) ([]ListMedicationDosesRow, error)
+	// Every plan of the recipient that has not been replaced: the current version
+	// of each medicine, running, scheduled, ended or stopped. Newest first.
+	ListMedicationPlans(ctx context.Context, arg ListMedicationPlansParams) ([]MedicationPlan, error)
+	// Plans whose effective window overlaps [from, to), replaced ones included:
+	// past doses belong to the plan that was in force then.
+	ListMedicationPlansOverlapping(ctx context.Context, arg ListMedicationPlansOverlappingParams) ([]MedicationPlan, error)
 	// NOT-002: the notification centre, newest first.
 	ListNotificationsForUser(ctx context.Context, arg ListNotificationsForUserParams) ([]Notification, error)
 	// Caregiver home screen: everything I still owe, oldest-due first so the
@@ -280,6 +305,8 @@ type Querier interface {
 	// Both the persistent standing note and the note for the requested date
 	// (usually today), scoped by workspace for tenant safety.
 	ListParentNotesForRecipient(ctx context.Context, arg ListParentNotesForRecipientParams) ([]ParentNote, error)
+	// Plans closed by archiving that nothing has replaced yet.
+	ListPausedMedicationPlans(ctx context.Context, arg ListPausedMedicationPlansParams) ([]MedicationPlan, error)
 	// Owner-facing list of outstanding invites for the workspace, with the
 	// recipients each one assigns on claim.
 	ListPendingInvitations(ctx context.Context, workspaceID uuid.UUID) ([]ListPendingInvitationsRow, error)
@@ -315,6 +342,9 @@ type Querier interface {
 	// treatment as above — a phone-only caregiver must not appear as a nameless
 	// row in the owner's history list.
 	ListShiftsForWorkspace(ctx context.Context, arg ListShiftsForWorkspaceParams) ([]ListShiftsForWorkspaceRow, error)
+	// Plans of active recipients whose window overlaps [from, to), with what the
+	// sweep needs to compute due times and word the notification.
+	ListSweepMedicationPlans(ctx context.Context, arg ListSweepMedicationPlansParams) ([]ListSweepMedicationPlansRow, error)
 	// Owner/viewer view: everything for one recipient in date/time order.
 	// NULL due_time sorts LAST within a day (end-of-day sentinel).
 	ListTasksForRecipient(ctx context.Context, arg ListTasksForRecipientParams) ([]Task, error)
@@ -329,6 +359,8 @@ type Querier interface {
 	// list into a people list. Inactive users are kept visible so an owner can
 	// still see (and remove) a deactivated account.
 	ListWorkspaceMembersWithUser(ctx context.Context, workspaceID uuid.UUID) ([]ListWorkspaceMembersWithUserRow, error)
+	// Owners who receive the medication notifications, one row each.
+	ListWorkspaceOwnerIDs(ctx context.Context, workspaceID uuid.UUID) ([]uuid.UUID, error)
 	ListWorkspaces(ctx context.Context, arg ListWorkspacesParams) ([]Workspace, error)
 	// LOG-004 / RPT-007: queries backing the 17:00 WIB daily email digest.
 	//
@@ -354,6 +386,9 @@ type Querier interface {
 	// valid token both reach this statement, exactly one updates a row, and the
 	// loser is indistinguishable from a replay — which is the desired outcome.
 	MarkRefreshTokenRotated(ctx context.Context, tokenHash []byte) (RefreshToken, error)
+	// Archiving closes every open plan at the same moment an edit would: now, or
+	// just after the last recorded dose.
+	PauseMedicationPlansForArchive(ctx context.Context, arg PauseMedicationPlansForArchiveParams) error
 	// ─── Super-admin bootstrap ───────────────────────────────────────────────────
 	// Idempotent reconciliation of the SUPER_ADMIN_EMAILS allow-list against the
 	// database, run at login. A super-admin is force-approved in the same statement
@@ -364,6 +399,9 @@ type Querier interface {
 	// guard: it makes restoring another workspace's recipient impossible even with
 	// a guessed ID.
 	ReactivateCareRecipient(ctx context.Context, arg ReactivateCareRecipientParams) error
+	// One record per dose, whoever taps first. An 'unrecorded' row from the sweep
+	// is overwritten; anything else returns no row, and the caller rolls back.
+	RecordMedicationDose(ctx context.Context, arg RecordMedicationDoseParams) (MedicationDose, error)
 	// Doubling backoff (spec §6), same shape as RecordPasswordFailure. One
 	// statement so concurrent attempts cannot race past the threshold; every SET
 	// expression reads the row as it was BEFORE this update, so the CASE arms
