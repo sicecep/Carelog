@@ -67,6 +67,10 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
   const t = useTranslations("health");
   const router = useRouter();
   const [saved] = useState(() => cloneCard(card));
+  // Pin the version the draft was copied from; router.refresh() can swap
+  // `card` while the sheet is open, and saving the old draft against the
+  // new version would silently overwrite the other device's change.
+  const [baseVersion] = useState(() => card?.version ?? null);
   const [draft, setDraft] = useState<HealthCard>(() => cloneCard(card));
   const [step, setStep] = useState<Step>(consentRequired ? "consent" : "form");
   const [errors, setErrors] = useState<Record<string, HealthFieldError>>({});
@@ -76,14 +80,16 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
   const [consentBusy, setConsentBusy] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
 
-  const hasChanges = JSON.stringify(draft) !== JSON.stringify(saved);
+  // Compare what would be saved, so toggling allergy status back and forth
+  // (which leaves an empty row behind) doesn't count as a change.
+  const hasChanges = JSON.stringify(cardForSave(draft)) !== JSON.stringify(cardForSave(saved));
   const update = (patch: Partial<HealthCard>) => setDraft((d) => ({ ...d, ...patch }));
   const errorText = (path: string) => (errors[path] ? t(`fieldError.${errors[path]}`) : undefined);
 
   const requestClose = () => {
     if (submitting) return;
     if (step === "discard" || step === "reload") return setStep("form");
-    if (step === "form" && hasChanges) return setStep("discard");
+    if ((step === "form" || step === "consent") && hasChanges) return setStep("discard");
     onClose();
   };
 
@@ -114,7 +120,7 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
     setSubmitting(true);
     setSaveFailed(null);
     try {
-      await healthApi.saveCard(workspaceId, recipientId, cardForSave(draft), card?.version ?? null);
+      await healthApi.saveCard(workspaceId, recipientId, cardForSave(draft), baseVersion);
       onClose();
       toast.success(t("cardSaved"));
       router.refresh();
@@ -173,7 +179,7 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
 
   if (step === "consent") {
     return (
-      <BottomSheet open onClose={onClose} title={t("editTitle")} subtitle={recipientName} closeLabel={t("close")}>
+      <BottomSheet open onClose={requestClose} preventDismiss={hasChanges} title={t("editTitle")} subtitle={recipientName} closeLabel={t("close")}>
         <HealthConsent recipientName={recipientName} onAccept={() => void accept()} busy={consentBusy} error={consentError} />
       </BottomSheet>
     );
@@ -268,7 +274,7 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
               rows={draft.allergies}
               max={HEALTH_LIMITS.allergies}
               addLabel={t("addAllergy")}
-              removeLabel={t("remove")}
+              removeLabel={(n) => t("removeAllergy", { n })}
               onAdd={() => update({ allergies: [...draft.allergies, { name: "", reaction: "" }] })}
               onRemove={(i) => update({ allergies: draft.allergies.filter((_, j) => j !== i) })}
               testId="health-allergy"
@@ -303,7 +309,7 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
             rows={draft.conditions}
             max={HEALTH_LIMITS.conditions}
             addLabel={t("addCondition")}
-            removeLabel={t("remove")}
+            removeLabel={(n) => t("removeCondition", { n })}
             onAdd={() => update({ conditions: [...draft.conditions, ""] })}
             onRemove={(i) => update({ conditions: draft.conditions.filter((_, j) => j !== i) })}
             testId="health-condition"
@@ -350,7 +356,7 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
             rows={draft.contacts}
             max={HEALTH_LIMITS.contacts}
             addLabel={t("addContact")}
-            removeLabel={t("remove")}
+            removeLabel={(n) => t("removeContact", { n })}
             onAdd={() => update({ contacts: [...draft.contacts, { name: "", relation: "", phone: "" }] })}
             onRemove={(i) => update({ contacts: draft.contacts.filter((_, j) => j !== i) })}
             testId="health-contact"
@@ -416,7 +422,7 @@ function RowList<T>({
   rows: T[];
   max: number;
   addLabel: string;
-  removeLabel: string;
+  removeLabel: (n: number) => string;
   onAdd: () => void;
   onRemove: (i: number) => void;
   render: (row: T, i: number) => React.ReactNode;
@@ -430,7 +436,7 @@ function RowList<T>({
           <button
             type="button"
             onClick={() => onRemove(i)}
-            aria-label={`${removeLabel} ${i + 1}`}
+            aria-label={removeLabel(i + 1)}
             className="touch-target absolute top-1 right-1 flex items-center justify-center rounded-full text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           >
             <X size={20} aria-hidden="true" />

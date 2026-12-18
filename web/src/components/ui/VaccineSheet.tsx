@@ -3,7 +3,7 @@
 // Catatan vaksin (docs/design/health-records.md §4.1, mockup 7 without the
 // photo button). Only the name and the date are required; the date may be
 // known to the day, the month or only the year. The consent step comes first
-// while consent is missing. Editing adds a confirmed delete.
+// when adding while consent is missing. Editing adds a confirmed delete.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -75,7 +75,10 @@ function VaccineForm({
   const [dose, setDose] = useState(vaccination?.dose_label ?? "");
   const [place, setPlace] = useState(vaccination?.place ?? "");
   const [note, setNote] = useState(vaccination?.note ?? "");
-  const [step, setStep] = useState<Step>(consentRequired ? "consent" : "form");
+  // Adding asks for consent up front. Editing opens the form so a delete
+  // never needs consent (the API allows it without); a save that does need
+  // it comes back as health_consent_required and lands on the consent step.
+  const [step, setStep] = useState<Step>(consentRequired && !vaccination ? "consent" : "form");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -174,13 +177,13 @@ function VaccineForm({
   const requestClose = () => {
     if (busy) return;
     if (step === "delete" || step === "discard") return setStep("form");
-    if (step === "form" && isChanged) return setStep("discard");
+    if ((step === "form" || step === "consent") && isChanged) return setStep("discard");
     onClose();
   };
 
   if (step === "consent") {
     return (
-      <BottomSheet open onClose={onClose} title={title} subtitle={recipientName} closeLabel={t("close")}>
+      <BottomSheet open onClose={requestClose} preventDismiss={isChanged} title={title} subtitle={recipientName} closeLabel={t("close")}>
         <HealthConsent recipientName={recipientName} onAccept={() => void accept()} busy={busy} error={consentError} />
       </BottomSheet>
     );

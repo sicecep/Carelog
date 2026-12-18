@@ -90,8 +90,10 @@ async function main() {
     // ── 1. Owner: tab, consent, card ────────────────────────────────────
     const page = owner.page;
     await page.goto(`${base}?tab=health`, { waitUntil: "networkidle" });
+    const tabRights = await page.$$eval("[data-testid^='recipient-tab-']", (els) => els.map((e) => e.getBoundingClientRect().right));
     check("1a. four tabs fit, Kesehatan active",
-      (await page.locator("[data-testid='recipient-tab-health'][aria-current='page']").count()) === 1);
+      tabRights.length === 4 && tabRights.every((r) => r <= VIEWPORT.width) &&
+      (await page.locator("[data-testid='recipient-tab-health'][aria-current='page']").count()) === 1, tabRights.join(","));
     const banner = page.locator("[data-testid='allergy-banner']");
     check("1b. Alergi belum diisi", (await banner.getAttribute("data-status")) === "unknown" &&
       (await banner.innerText()).includes("Alergi belum diisi"));
@@ -134,6 +136,30 @@ async function main() {
     check("1j. banner lists the allergy",
       (await banner.getAttribute("data-status")) === "listed" && (await banner.innerText()).includes("Alergi: Penisilin"));
     await shot(page, "5-tab-filled");
+
+    // Another device saves while this sheet is open: the save must not
+    // overwrite it, and the sheet offers a reload instead.
+    await page.goto(`${base}/health/card`, { waitUntil: "networkidle" });
+    await page.click("[data-testid='health-card-edit']");
+    await page.waitForSelector("[data-testid='health-card-sheet']");
+    await page.fill("#health-other_notes", "Dari ponsel ini");
+    const cardApi = `${WEB}/api/v1/recipients/${rec}/health/card`;
+    const current = (await (await page.request.get(cardApi, { headers: { "X-Workspace-ID": ws } })).json()).data;
+    const { version, updated_at: _u, ...fields } = current;
+    const other = await page.request.put(cardApi, {
+      headers: { "X-Workspace-ID": ws },
+      data: { ...fields, other_notes: "Dari perangkat lain", expected_version: version },
+    });
+    check("1l. other device saved", other.status() === 200, String(other.status()));
+    await page.click("[data-testid='health-card-save']");
+    await page.waitForSelector("[data-testid='health-card-conflict']");
+    check("1m. conflict shown, save disabled", await page.isDisabled("[data-testid='health-card-save']"));
+    await page.click("[data-testid='health-card-conflict'] button");
+    await page.click("[data-testid='health-reload-confirm']");
+    await page.waitForSelector("[data-testid='health-card-sheet']", { state: "detached" });
+    await page.waitForFunction(() => document.querySelector("main")?.textContent?.includes("Dari perangkat lain"));
+    check("1n. reload shows the other device's save", !(await text(page)).includes("Dari ponsel ini"));
+    await page.goto(`${base}?tab=health`, { waitUntil: "networkidle" });
 
     // ── 2. Owner: vaccines ──────────────────────────────────────────────
     await page.click("[data-testid='health-row-vaccines']");
@@ -223,6 +249,10 @@ async function main() {
     for (const p of ["card", "vaccinations"]) {
       const res = await viewer.page.request.get(`${WEB}/api/v1/recipients/${rec}/health/${p}`, { headers: { "X-Workspace-ID": ws } });
       check(`5b. viewer ${p} API is 403`, res.status() === 403, String(res.status()));
+    }
+    for (const p of ["card", "vaccines"]) {
+      await viewer.page.goto(`${base}/health/${p}`, { waitUntil: "networkidle" });
+      check(`5c. viewer opening /health/${p} is sent back`, !viewer.page.url().includes("/health/"), viewer.page.url());
     }
 
     // ── 6. Empty card: owner's phone ────────────────────────────────────
