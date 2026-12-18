@@ -62,6 +62,7 @@ type Querier interface {
 	CountUnreadNotifications(ctx context.Context, arg CountUnreadNotificationsParams) (int64, error)
 	// Drives the pending badge count in the admin nav.
 	CountUsersByApprovalStatus(ctx context.Context, approvalStatus string) (int64, error)
+	CountVaccinations(ctx context.Context, arg CountVaccinationsParams) (int64, error)
 	// Zero means this is a first login and the verify handler must provision a
 	// workspace + owner membership (RFC §8.2).
 	CountWorkspaceMembershipsForUser(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -109,6 +110,7 @@ type Querier interface {
 	// owner's approval, so the account starts approved. A taken username is a
 	// unique violation the caller maps to username_taken.
 	CreateUserWithUsername(ctx context.Context, arg CreateUserWithUsernameParams) (User, error)
+	CreateVaccination(ctx context.Context, arg CreateVaccinationParams) (Vaccination, error)
 	CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) (Workspace, error)
 	DeactivateCareRecipient(ctx context.Context, arg DeactivateCareRecipientParams) error
 	// Revoke: soft-deactivate the active assignment for this pair. No row
@@ -128,6 +130,7 @@ type Querier interface {
 	// history is not preserved for retracted tasks — the audit trail lives in the
 	// report timeline, not here.
 	DeleteTask(ctx context.Context, arg DeleteTaskParams) error
+	DeleteVaccination(ctx context.Context, arg DeleteVaccinationParams) (int64, error)
 	DeleteWorkspace(ctx context.Context, id uuid.UUID) error
 	// Removing an email from SUPER_ADMIN_EMAILS must actually revoke the privilege,
 	// otherwise the allow-list is write-only and a removed operator keeps access
@@ -145,6 +148,7 @@ type Querier interface {
 	// Convenience query: resolves contributor_id from workspace membership.
 	// Returns the report for the caller (workspace member) for the given recipient/date.
 	GetDailyReportByDateAndWorkspace(ctx context.Context, arg GetDailyReportByDateAndWorkspaceParams) (DailyReport, error)
+	GetHealthCard(ctx context.Context, arg GetHealthCardParams) (HealthCard, error)
 	// Scoped by workspace_id for tenant safety.
 	GetIncident(ctx context.Context, arg GetIncidentParams) (Incident, error)
 	// Public lookup used by the claim page. Returns the row regardless of state so
@@ -192,12 +196,16 @@ type Querier interface {
 	GetUserPassword(ctx context.Context, userID uuid.UUID) (UserPassword, error)
 	GetWorkspace(ctx context.Context, id uuid.UUID) (Workspace, error)
 	GetWorkspaceMember(ctx context.Context, arg GetWorkspaceMemberParams) (WorkspaceMember, error)
+	// The owner a caregiver can call when the health card has no emergency
+	// contact (PRD §21.3). The longest-standing active owner.
+	GetWorkspaceOwnerContact(ctx context.Context, workspaceID uuid.UUID) (GetWorkspaceOwnerContactRow, error)
 	// Resolved per request by the workspace middleware. Role is never a JWT claim
 	// (RFC §8.4), so a demotion or removal takes effect on the very next request.
 	// The join on users is what makes "active member" mean active *user*.
 	GetWorkspaceRoleForUser(ctx context.Context, arg GetWorkspaceRoleForUserParams) (string, error)
 	// Per-recipient guard for caregiver reads/writes under /recipients/{id}.
 	HasActiveAssignment(ctx context.Context, arg HasActiveAssignmentParams) (bool, error)
+	HasHealthConsent(ctx context.Context, arg HasHealthConsentParams) (bool, error)
 	// ─── Invitation email hint (approval-gate exemption) ─────────────────────────
 	// Returns true if the email has an outstanding, unclaimed invitation. Used by
 	// the auth verify handler to skip the approval gate for a magic link that
@@ -206,6 +214,8 @@ type Querier interface {
 	// claim (claiming requires an authenticated session, and pending users don't
 	// get one). Comparison is case-insensitive to match the users email index.
 	HasPendingInvitationForEmail(ctx context.Context, lower string) (bool, error)
+	// First save. No row back means another device created the card first.
+	InsertHealthCard(ctx context.Context, arg InsertHealthCardParams) (pgtype.Timestamptz, error)
 	IsUsernameTaken(ctx context.Context, username string) (bool, error)
 	// True if the user owns at least one workspace. Admin password resets are
 	// for owners; a caregiver signs in with a PIN and has no password.
@@ -311,6 +321,7 @@ type Querier interface {
 	// Backs the super-admin dashboard. Oldest first: the person who has been
 	// waiting longest should be the first one an admin sees.
 	ListUsersByApprovalStatus(ctx context.Context, arg ListUsersByApprovalStatusParams) ([]ListUsersByApprovalStatusRow, error)
+	ListVaccinations(ctx context.Context, arg ListVaccinationsParams) ([]Vaccination, error)
 	ListWorkspaceMembers(ctx context.Context, workspaceID uuid.UUID) ([]WorkspaceMember, error)
 	// The membership row alone carries no identity, so the caregiver management UI
 	// cannot say who a member actually is. Joining users is what turns a member
@@ -414,6 +425,10 @@ type Querier interface {
 	TouchTrustedDevice(ctx context.Context, id uuid.UUID) error
 	UpdateCareRecipient(ctx context.Context, arg UpdateCareRecipientParams) (CareRecipient, error)
 	UpdateDailyReport(ctx context.Context, arg UpdateDailyReportParams) (DailyReport, error)
+	// Later saves carry the version they were loaded with. No row back means the
+	// card changed since. updated_at comes from RETURNING, never a second read:
+	// a second read could return another device's newer version.
+	UpdateHealthCard(ctx context.Context, arg UpdateHealthCardParams) (pgtype.Timestamptz, error)
 	// Scoped by workspace_id for tenant safety.
 	UpdateIncident(ctx context.Context, arg UpdateIncidentParams) (Incident, error)
 	UpdateReportEntry(ctx context.Context, arg UpdateReportEntryParams) (ReportEntry, error)
@@ -426,6 +441,7 @@ type Querier interface {
 	// so a task revived after a mistaken tick doesn't lie about when it finished.
 	UpdateTaskStatus(ctx context.Context, arg UpdateTaskStatusParams) (Task, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
+	UpdateVaccination(ctx context.Context, arg UpdateVaccinationParams) (Vaccination, error)
 	UpdateWorkspace(ctx context.Context, arg UpdateWorkspaceParams) (Workspace, error)
 	UpdateWorkspaceMemberRole(ctx context.Context, arg UpdateWorkspaceMemberRoleParams) error
 	// Settings-scoped update: deliberately cannot touch `plan`. The full
@@ -445,6 +461,9 @@ type Querier interface {
 	UpsertCaregiverAssignment(ctx context.Context, arg UpsertCaregiverAssignmentParams) (CaregiverAssignment, error)
 	// Daily note: one slot per recipient per calendar date (WRK-003.1).
 	UpsertDailyNote(ctx context.Context, arg UpsertDailyNoteParams) (ParentNote, error)
+	// Health records (PRD §6.12, RFC §21). Every query is scoped by workspace and
+	// recipient, so a guessed ID from another tenant matches nothing.
+	UpsertHealthConsent(ctx context.Context, arg UpsertHealthConsentParams) error
 	// Snooze or disable a caregiver's reminders. NULL snoozed_until clears an
 	// existing snooze. Snooze is INDEPENDENT of disabled: a disabled caregiver
 	// who snoozes still stays disabled after the snooze expires.

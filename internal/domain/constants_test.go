@@ -50,6 +50,18 @@ func TestValidators(t *testing.T) {
 		{"Locale", domain.IsValidLocale,
 			[]string{"id", "en"},
 			[]string{"", "jv", "ID"}},
+		{"AllergyStatus", domain.IsValidAllergyStatus,
+			[]string{"unknown", "none", "listed"},
+			[]string{"", "x", "None"}},
+		{"BloodType", domain.IsValidBloodType,
+			[]string{"A", "B", "AB", "O"},
+			[]string{"", "x", "a", "O+"}},
+		{"Rhesus", domain.IsValidRhesus,
+			[]string{"positive", "negative"},
+			[]string{"", "x", "+"}},
+		{"DatePrecision", domain.IsValidDatePrecision,
+			[]string{"day", "month", "year"},
+			[]string{"", "x", "week"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

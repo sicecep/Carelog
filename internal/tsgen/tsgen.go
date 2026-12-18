@@ -42,6 +42,10 @@ func Render() []byte {
 	writeEnum(&b, "NotificationType", "NOTIFICATION_TYPES", toStrings(domain.NotificationTypes))
 	writeEnum(&b, "Plan", "PLANS", toStrings(domain.Plans))
 	writeEnum(&b, "Locale", "LOCALES", toStrings(domain.Locales))
+	writeEnum(&b, "AllergyStatus", "ALLERGY_STATUSES", toStrings(domain.AllergyStatuses))
+	writeEnum(&b, "BloodType", "BLOOD_TYPES", toStrings(domain.BloodTypes))
+	writeEnum(&b, "Rhesus", "RHESUSES", toStrings(domain.Rhesuses))
+	writeEnum(&b, "DatePrecision", "DATE_PRECISIONS", toStrings(domain.DatePrecisions))
 
 	writeDefaultModules(&b)
 	writePlanLimits(&b)

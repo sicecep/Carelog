@@ -45,6 +45,18 @@ export type Plan = (typeof PLANS)[number];
 export const LOCALES = ["id", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 
+export const ALLERGY_STATUSES = ["unknown", "none", "listed"] as const;
+export type AllergyStatus = (typeof ALLERGY_STATUSES)[number];
+
+export const BLOOD_TYPES = ["A", "B", "AB", "O"] as const;
+export type BloodType = (typeof BLOOD_TYPES)[number];
+
+export const RHESUSES = ["positive", "negative"] as const;
+export type Rhesus = (typeof RHESUSES)[number];
+
+export const DATE_PRECISIONS = ["day", "month", "year"] as const;
+export type DatePrecision = (typeof DATE_PRECISIONS)[number];
+
 export const DEFAULT_MODULES_FOR_CARE_TYPE = {
   child: ["meal", "sleep", "activity", "learning", "mood", "health", "note"],
   infant: ["meal", "sleep", "diaper", "health", "mood", "note"],
