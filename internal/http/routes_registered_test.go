@@ -60,6 +60,11 @@ func TestRouter_AllRoutesRegistered(t *testing.T) {
 		"GET /api/v1/recipients/{recipientID}/timeline",
 		"GET /api/v1/recipients/{recipientID}/summary",
 		"POST /api/v1/recipients/{recipientID}/summary",
+		// Health records (RFC §21.5), same group.
+		"GET /api/v1/recipients/{recipientID}/health",
+		"POST /api/v1/recipients/{recipientID}/health/consent",
+		"GET /api/v1/recipients/{recipientID}/health/card",
+		"PUT /api/v1/recipients/{recipientID}/health/card",
 
 		// CGR-008: photo upload (writer group).
 		"POST /api/v1/uploads",

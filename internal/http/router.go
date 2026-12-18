@@ -12,6 +12,7 @@ import (
 
 	"github.com/sicecep/carelog/internal/auth"
 	"github.com/sicecep/carelog/internal/config"
+	"github.com/sicecep/carelog/internal/healthcrypto"
 	"github.com/sicecep/carelog/internal/http/middleware"
 	"github.com/sicecep/carelog/internal/mail"
 	"github.com/sicecep/carelog/internal/media"
@@ -53,6 +54,10 @@ type Deps struct {
 	WebBaseURL   string
 	APIBaseURL   string
 	CookieDomain string
+
+	// HealthCipher encrypts health details. nil (development without
+	// HEALTH_DATA_KEYS) makes the card and overview endpoints answer 503.
+	HealthCipher *healthcrypto.Cipher
 
 	// Version is the build-time version string reported by /api/v1/version.
 	Version string
@@ -197,6 +202,11 @@ func NewRouter(deps Deps) http.Handler {
 				Pool:     deps.Pool,
 				Reports:  reportHandlers,
 				Uploader: deps.Uploader,
+				Health: &HealthHandlers{Service: &service.HealthService{
+					Queries: deps.Queries,
+					Cipher:  deps.HealthCipher,
+					Now:     time.Now,
+				}},
 			}
 			RegisterRecipientRoutes(r, recipientHandlers)
 
