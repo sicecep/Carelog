@@ -29,6 +29,8 @@ type fakeStore struct {
 	deleted  []string
 	barrier  *sync.WaitGroup
 	uploaded []string
+	// failDelete, when set, makes DeleteFile and DeleteFolder fail.
+	failDelete error
 }
 
 func (s *fakeStore) UploadPrivate(_ context.Context, folder string, _ []byte, ext string) (media.StoredFile, error) {
@@ -51,6 +53,9 @@ func (s *fakeStore) SignedURL(path string, expiresAt time.Time) string {
 func (s *fakeStore) DeleteFile(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.failDelete != nil {
+		return s.failDelete
+	}
 	s.deleted = append(s.deleted, id)
 	return nil
 }

@@ -155,6 +155,7 @@ func main() {
 		Logger:     logger,
 	}, logger)
 	digestRunner.Medication = &jobs.MedicationSweepHandler{Pool: dbpool, Logger: logger}
+	digestRunner.Health = &jobs.HealthSweepHandler{Pool: dbpool, Files: healthFiles, Logger: logger}
 	if err := digestRunner.Start(); err != nil {
 		logger.Error("digest runner start failed", "error", err)
 		os.Exit(1)
