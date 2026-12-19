@@ -18,6 +18,7 @@ import (
 
 	"github.com/sicecep/carelog/internal/healthcrypto"
 	"github.com/sicecep/carelog/internal/http/middleware"
+	"github.com/sicecep/carelog/internal/media"
 	"github.com/sicecep/carelog/internal/service"
 )
 
@@ -69,7 +70,9 @@ func newHealthHTTPFixture(t *testing.T, role string) healthHTTPFixture {
 	RegisterRecipientRoutes(r, &RecipientHandlers{
 		Queries: q,
 		Pool:    pool,
-		Health:  &HealthHandlers{Service: &service.HealthService{Queries: q, Pool: pool, Cipher: cipher, Now: time.Now}},
+		Health: &HealthHandlers{Service: &service.HealthService{
+			Queries: q, Pool: pool, Cipher: cipher, Files: media.NewDevPrivateStore(), Now: time.Now,
+		}},
 	})
 	return healthHTTPFixture{router: r, recipient: rid, pool: pool}
 }
@@ -200,4 +203,75 @@ func TestHealthHTTP_DoseAlreadyRecorded(t *testing.T) {
 	w = f.do(t, http.MethodGet, "/health/doses", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), `"recorded_by":{"id":`)
+}
+
+func (f healthHTTPFixture) photo(t *testing.T, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	body, ct := photoForm(t, jpegBytes)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/recipients/"+f.recipient.String()+path, body)
+	req.Header.Set("Content-Type", ct)
+	f.router.ServeHTTP(w, req)
+	return w
+}
+
+func dataID(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var env struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &env))
+	require.NotEmpty(t, env.Data.ID)
+	return env.Data.ID
+}
+
+// HRC-004: the owner keeps a visit with photos, edits and deletes it.
+func TestHealthVisitRoutes_OwnerRoundTrip(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodPost, "/health/consent", "").Code)
+
+	w := f.do(t, http.MethodPost, "/health/visits", visitBody)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	visit := dataID(t, w)
+
+	w = f.photo(t, "/health/visits/"+visit+"/files")
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	file := dataID(t, w)
+	require.Contains(t, w.Body.String(), "ik-s=")
+
+	w = f.do(t, http.MethodGet, "/health/visits", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "Kontrol pascastroke")
+	require.Contains(t, w.Body.String(), file)
+	require.NotContains(t, w.Body.String(), "dev-", "the provider file ID stays server-side")
+
+	w = f.do(t, http.MethodPatch, "/health/visits/"+visit, `{"visited_on":"2026-11-23","reason":"Kontrol rutin"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "Kontrol rutin")
+
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodDelete, "/health/files/"+file, "").Code)
+	require.Equal(t, http.StatusNotFound, f.do(t, http.MethodDelete, "/health/files/"+file, "").Code)
+	require.Equal(t, http.StatusNotFound, f.do(t, http.MethodDelete, "/health/files/"+uuid.NewString(), "").Code)
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodDelete, "/health/visits/"+visit, "").Code)
+	require.Equal(t, http.StatusNotFound, f.do(t, http.MethodDelete, "/health/visits/"+visit, "").Code)
+	_, _ = f.pool.Exec(context.Background(), `DELETE FROM health_file_deletions WHERE provider_file_id LIKE 'dev-%'`)
+}
+
+// HRC-003 (6): a vaccine record holds at most five photos.
+func TestHealthVisitRoutes_VaccinePhotoLimit(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodPost, "/health/consent", "").Code)
+	w := f.do(t, http.MethodPost, "/health/vaccinations", `{"vaccine_name":"BCG","given_on":"2024"}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	path := "/health/vaccinations/" + dataID(t, w) + "/files"
+	for i := 0; i < service.MaxVaccinationPhotos; i++ {
+		require.Equal(t, http.StatusCreated, f.photo(t, path).Code)
+	}
+	w = f.photo(t, path)
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "health_file_limit")
+	require.Equal(t, http.StatusNotFound, f.photo(t, "/health/vaccinations/"+uuid.NewString()+"/files").Code)
 }

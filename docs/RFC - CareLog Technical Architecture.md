@@ -2242,7 +2242,7 @@ There is no service-role key and no anon key: the only credentials with database
 
 ## 21. Health Records
 
-**Status:** design approved 2026-12-17, not built. Implements PRD §6.12 (HRC-000 to HRC-006). No new dependency is needed.
+**Status:** design approved 2026-12-17. Steps 1–2 built 2026-12-18; step 3 API (private photos, doctor visits, vaccine photos, check-up reminder) built 2026-12-19, its web screens pending. Implements PRD §6.12 (HRC-000 to HRC-006). No new dependency is needed.
 
 ### 21.1 Approaches Considered
 
@@ -2461,8 +2461,8 @@ POST   /visits                    # owner
 PATCH  /visits/{id}               # owner
 DELETE /visits/{id}               # owner
 
-POST   /visits/{id}/files         # owner, multipart "photo"
-POST   /vaccinations/{id}/files   # owner, multipart "photo"
+POST   /visits/{id}/files         # owner, multipart "photo" → 201 {id, url, expires_at}
+POST   /vaccinations/{id}/files   # owner, multipart "photo" → 201 {id, url, expires_at}
 DELETE /files/{id}                # owner
 
 GET    /charts?metric=&range=     # all roles; range capped by plan
@@ -2470,6 +2470,8 @@ POST   /measurements              # owner
 DELETE /measurements/{id}         # owner
 GET    /summary?from=&to=&sections=   # owner; Starter and Pro
 ```
+
+Visit and vaccination responses carry `files: [{id, url, expires_at}]`: a signed URL valid 15 minutes, never the stored path or the provider file ID. A record already at its photo limit (10 per visit, 5 per vaccine) answers 409 `health_file_limit`; a server without private storage answers 503 `health_storage_unavailable` on upload. Photos are checked like entry photos (5 MB, type sniffed from the bytes). Every health response sends `Cache-Control: no-store`.
 
 `POST`/`PUT` that store health data return 409 `health_consent_required` until consent is recorded. Dose recording does not need it again, since a plan cannot exist without it.
 
