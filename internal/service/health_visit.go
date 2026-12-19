@@ -123,12 +123,23 @@ func (s *HealthService) Visits(ctx context.Context, a HealthActor) ([]Visit, err
 		return nil, fmt.Errorf("list visits: %w", err)
 	}
 	out := make([]Visit, 0, len(rows))
+	ids := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
 		v, err := s.openVisit(r)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, v)
+		ids = append(ids, r.ID)
+	}
+	files, err := s.visitFiles(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if f := files[out[i].ID]; f != nil {
+			out[i].Files = f
+		}
 	}
 	return out, nil
 }
@@ -185,17 +196,29 @@ func (s *HealthService) UpdateVisit(ctx context.Context, a HealthActor, id uuid.
 
 // DeleteVisit removes a visit and its photos.
 func (s *HealthService) DeleteVisit(ctx context.Context, a HealthActor, id uuid.UUID) error {
-	if err := s.checkAccess(ctx, a, HealthSectionVisits, true); err != nil {
+	if !CanAccessHealth(a.Role, HealthSectionVisits, true) {
+		return ErrHealthForbidden
+	}
+	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
 		return err
 	}
-	n, err := s.Queries.DeleteHealthVisit(ctx, store.DeleteHealthVisitParams{ID: id, RecipientID: a.RecipientID, WorkspaceID: a.WorkspaceID})
-	if err != nil {
-		return fmt.Errorf("delete visit %s: %w", id, err)
-	}
-	if n == 0 {
-		return ErrVisitNotFound
-	}
-	return nil
+	return s.inTx(ctx, func(q *store.Queries) error {
+		ids, err := q.ListProviderFileIDsForVisit(ctx, optionalUUID(id))
+		if err != nil {
+			return fmt.Errorf("list files of visit %s: %w", id, err)
+		}
+		if err := queueFiles(ctx, q, a.WorkspaceID, ids); err != nil {
+			return err
+		}
+		n, err := q.DeleteHealthVisit(ctx, store.DeleteHealthVisitParams{ID: id, RecipientID: a.RecipientID, WorkspaceID: a.WorkspaceID})
+		if err != nil {
+			return fmt.Errorf("delete visit %s: %w", id, err)
+		}
+		if n == 0 {
+			return ErrVisitNotFound
+		}
+		return nil
+	})
 }
 
 // prepareVisitWrite runs the write checks in order: role, cipher, active

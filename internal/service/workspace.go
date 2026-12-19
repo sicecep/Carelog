@@ -11,8 +11,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sicecep/carelog/internal/domain"
+	"github.com/sicecep/carelog/internal/media"
 	store "github.com/sicecep/carelog/internal/store/generated"
 )
 
@@ -154,9 +156,12 @@ func UpdateWorkspaceSettings(
 // Owner only, and the caller must retype the workspace name exactly. There is
 // no undo and no soft-delete tier beneath this, so the confirmation is the only
 // thing standing between a misclick and total data loss for a household.
+//
+// Health photos live at ImageKit, outside the cascade: the same transaction
+// queues the workspace's health folder for the deletion sweep (RFC §21.6).
 func DeleteWorkspace(
 	ctx context.Context,
-	q *store.Queries,
+	pool *pgxpool.Pool,
 	workspaceID uuid.UUID,
 	callerRole string,
 	confirmName string,
@@ -165,7 +170,7 @@ func DeleteWorkspace(
 		return ErrWorkspaceNotOwner{Action: "delete"}
 	}
 
-	ws, err := q.GetWorkspace(ctx, workspaceID)
+	ws, err := store.New(pool).GetWorkspace(ctx, workspaceID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFoundTyped{Resource: "workspace"}
@@ -180,8 +185,17 @@ func DeleteWorkspace(
 		return ErrWorkspaceNameMismatch{}
 	}
 
-	if err := q.DeleteWorkspace(ctx, workspaceID); err != nil {
-		return fmt.Errorf("delete workspace: %w", err)
-	}
-	return nil
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if err := q.QueueFolderDeletion(ctx, store.QueueFolderDeletionParams{
+			WorkspaceID: workspaceID,
+			FolderPath:  pgtype.Text{String: media.WorkspaceHealthFolder(workspaceID), Valid: true},
+		}); err != nil {
+			return fmt.Errorf("queue health folder deletion: %w", err)
+		}
+		if err := q.DeleteWorkspace(ctx, workspaceID); err != nil {
+			return fmt.Errorf("delete workspace: %w", err)
+		}
+		return nil
+	})
 }

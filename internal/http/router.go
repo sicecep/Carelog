@@ -58,6 +58,9 @@ type Deps struct {
 	// HealthCipher encrypts health details. nil (development without
 	// HEALTH_DATA_KEYS) makes the card and overview endpoints answer 503.
 	HealthCipher *healthcrypto.Cipher
+	// HealthFiles stores health photos privately (RFC §21.6). nil makes
+	// photo uploads answer 503; lists then carry no photos.
+	HealthFiles media.PrivateStore
 
 	// Version is the build-time version string reported by /api/v1/version.
 	Version string
@@ -206,6 +209,7 @@ func NewRouter(deps Deps) http.Handler {
 					Queries: deps.Queries,
 					Pool:    deps.Pool,
 					Cipher:  deps.HealthCipher,
+					Files:   deps.HealthFiles,
 					Now:     time.Now,
 				}},
 			}
@@ -300,6 +304,7 @@ func NewRouter(deps Deps) http.Handler {
 
 			workspaceHandlers := &WorkspaceHandlers{
 				Queries: deps.Queries,
+				Pool:    deps.Pool,
 			}
 			RegisterWorkspaceRoutes(r, workspaceHandlers)
 		})

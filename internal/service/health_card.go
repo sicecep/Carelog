@@ -17,6 +17,7 @@ import (
 
 	"github.com/sicecep/carelog/internal/domain"
 	"github.com/sicecep/carelog/internal/healthcrypto"
+	"github.com/sicecep/carelog/internal/media"
 	store "github.com/sicecep/carelog/internal/store/generated"
 )
 
@@ -29,7 +30,10 @@ type HealthService struct {
 	// Cipher is nil in development without HEALTH_DATA_KEYS; card and
 	// overview then answer ErrHealthUnavailable.
 	Cipher *healthcrypto.Cipher
-	Now    func() time.Time
+	// Files stores health photos privately; nil refuses uploads with
+	// ErrHealthStorageUnavailable (RFC §21.6).
+	Files media.PrivateStore
+	Now   func() time.Time
 }
 
 // Allergy is one allergy on the card.
