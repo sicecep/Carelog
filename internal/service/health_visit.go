@@ -191,7 +191,18 @@ func (s *HealthService) UpdateVisit(ctx context.Context, a HealthActor, id uuid.
 	if err != nil {
 		return Visit{}, fmt.Errorf("update visit %s: %w", id, err)
 	}
-	return s.openVisit(row)
+	v, err := s.openVisit(row)
+	if err != nil {
+		return Visit{}, err
+	}
+	files, err := s.visitFiles(ctx, []uuid.UUID{id})
+	if err != nil {
+		return Visit{}, err
+	}
+	if f, ok := files[id]; ok {
+		v.Files = f
+	}
+	return v, nil
 }
 
 // DeleteVisit removes a visit and its photos.
@@ -203,6 +214,9 @@ func (s *HealthService) DeleteVisit(ctx context.Context, a HealthActor, id uuid.
 		return err
 	}
 	return s.inTx(ctx, func(q *store.Queries) error {
+		if err := lockParent(ctx, q, a, FileParent{VisitID: id}); err != nil {
+			return err
+		}
 		ids, err := q.ListProviderFileIDsForVisit(ctx, optionalUUID(id))
 		if err != nil {
 			return fmt.Errorf("list files of visit %s: %w", id, err)

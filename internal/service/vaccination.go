@@ -123,7 +123,15 @@ func (s *HealthService) UpdateVaccination(ctx context.Context, a HealthActor, id
 	if err != nil {
 		return Vaccination{}, fmt.Errorf("update vaccination: %w", err)
 	}
-	return toVaccination(row), nil
+	v := toVaccination(row)
+	files, err := s.vaccinationFiles(ctx, []uuid.UUID{id})
+	if err != nil {
+		return Vaccination{}, err
+	}
+	if f, ok := files[id]; ok {
+		v.Files = f
+	}
+	return v, nil
 }
 
 // DeleteVaccination removes an entry. It does not need consent: removing
@@ -136,6 +144,9 @@ func (s *HealthService) DeleteVaccination(ctx context.Context, a HealthActor, id
 		return err
 	}
 	return s.inTx(ctx, func(q *store.Queries) error {
+		if err := lockParent(ctx, q, a, FileParent{VaccinationID: id}); err != nil {
+			return err
+		}
 		ids, err := q.ListProviderFileIDsForVaccination(ctx, optionalUUID(id))
 		if err != nil {
 			return fmt.Errorf("list files of vaccination %s: %w", id, err)

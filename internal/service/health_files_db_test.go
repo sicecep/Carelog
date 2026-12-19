@@ -31,6 +31,8 @@ type fakeStore struct {
 	uploaded []string
 	// failDelete, when set, makes DeleteFile and DeleteFolder fail.
 	failDelete error
+	// afterUpload, when set, runs once the file is stored.
+	afterUpload func()
 }
 
 func (s *fakeStore) UploadPrivate(_ context.Context, folder string, _ []byte, ext string) (media.StoredFile, error) {
@@ -43,6 +45,9 @@ func (s *fakeStore) UploadPrivate(_ context.Context, folder string, _ []byte, ex
 	s.n++
 	id := fmt.Sprintf("file-%d", s.n)
 	s.uploaded = append(s.uploaded, id)
+	if s.afterUpload != nil {
+		defer s.afterUpload()
+	}
 	return media.StoredFile{Path: fmt.Sprintf("%sphoto-%d.%s", folder, s.n, ext), FileID: id}, nil
 }
 
@@ -266,4 +271,96 @@ func TestAddHealthFile_NoStore(t *testing.T) {
 	require.NoError(t, err)
 	_, err = f.svc.AddHealthFile(ctx, f.owner(), service.FileParent{VisitID: visit.ID}, jpeg, "jpg")
 	require.True(t, errors.Is(err, service.ErrHealthStorageUnavailable), "%v", err)
+}
+
+// fileInOpenTx stands in for an upload whose transaction has locked the
+// parent and inserted its row but not committed yet. commit finishes it.
+func fileInOpenTx(t *testing.T, f healthFixture, lockSQL, parentCol string, parent uuid.UUID, providerID string) (commit func()) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := f.pool.Begin(ctx)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, lockSQL, parent)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx,
+		`INSERT INTO health_files (workspace_id, recipient_id, `+parentCol+`, file_path, provider_file_id)
+		 VALUES ($1, $2, $3, '/p.jpg', $4)`, f.workspace, f.recipient, parent, providerID)
+	require.NoError(t, err)
+	return func() { require.NoError(t, tx.Commit(ctx)) }
+}
+
+// A photo whose upload commits while its record is being deleted is still
+// queued: the delete locks the record before it lists the files.
+func TestDeleteParent_RacingUpload(t *testing.T) {
+	cases := map[string]struct {
+		lockSQL, col string
+		parent       func(f healthFixture) uuid.UUID
+		del          func(f healthFixture, id uuid.UUID) error
+	}{
+		"visit": {
+			`SELECT 1 FROM health_visits WHERE id = $1 FOR UPDATE`, "visit_id",
+			func(f healthFixture) uuid.UUID {
+				v, err := f.svc.AddVisit(context.Background(), f.owner(), strokeVisit())
+				require.NoError(t, err)
+				return v.ID
+			},
+			func(f healthFixture, id uuid.UUID) error {
+				return f.svc.DeleteVisit(context.Background(), f.owner(), id)
+			},
+		},
+		"vaccination": {
+			`SELECT 1 FROM vaccinations WHERE id = $1 FOR UPDATE`, "vaccination_id",
+			func(f healthFixture) uuid.UUID { return addVaccine(t, f) },
+			func(f healthFixture, id uuid.UUID) error {
+				return f.svc.DeleteVaccination(context.Background(), f.owner(), id)
+			},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, _ := filesFixture(t)
+			parent := tc.parent(f)
+			commit := fileInOpenTx(t, f, tc.lockSQL, tc.col, parent, "racing-file")
+
+			done := make(chan error, 1)
+			go func() { done <- tc.del(f, parent) }()
+			time.Sleep(300 * time.Millisecond) // let the delete reach the lock
+			commit()
+			require.NoError(t, <-done)
+			require.Equal(t, []string{"racing-file"}, queuedFileIDs(t, f))
+		})
+	}
+}
+
+// A client that disconnects after the file is stored must not orphan it.
+func TestAddHealthFile_CancelledAfterUpload(t *testing.T) {
+	f, store := filesFixture(t)
+	visit, err := f.svc.AddVisit(context.Background(), f.owner(), strokeVisit())
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	store.afterUpload = cancel
+
+	_, err = f.svc.AddHealthFile(ctx, f.owner(), service.FileParent{VisitID: visit.ID}, jpeg, "jpg")
+	require.Error(t, err)
+	require.Equal(t, store.uploaded, queuedFileIDs(t, f))
+}
+
+// An edit answers with the record's photos, not an empty list.
+func TestUpdate_KeepsFiles(t *testing.T) {
+	f, _ := filesFixture(t)
+	ctx := context.Background()
+	visit, err := f.svc.AddVisit(ctx, f.owner(), strokeVisit())
+	require.NoError(t, err)
+	_, err = f.svc.AddHealthFile(ctx, f.owner(), service.FileParent{VisitID: visit.ID}, jpeg, "jpg")
+	require.NoError(t, err)
+	updated, err := f.svc.UpdateVisit(ctx, f.owner(), visit.ID, strokeVisit())
+	require.NoError(t, err)
+	require.Len(t, updated.Files, 1)
+
+	vac := addVaccine(t, f)
+	_, err = f.svc.AddHealthFile(ctx, f.owner(), service.FileParent{VaccinationID: vac}, jpeg, "jpg")
+	require.NoError(t, err)
+	v, err := f.svc.UpdateVaccination(ctx, f.owner(), vac, service.VaccinationInput{VaccineName: "MR", GivenOn: "2026-04"})
+	require.NoError(t, err)
+	require.Len(t, v.Files, 1)
 }

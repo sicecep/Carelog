@@ -107,8 +107,9 @@ func (s *HealthService) AddHealthFile(ctx context.Context, a HealthActor, p File
 		return nil
 	})
 	if err != nil {
-		// The upload landed but the row did not: queue it, never orphan it.
-		if qerr := s.Queries.QueueFileDeletion(ctx, store.QueueFileDeletionParams{
+		// The upload landed but the row did not: queue it, never orphan it —
+		// even when the client has gone and cancelled ctx.
+		if qerr := s.Queries.QueueFileDeletion(context.WithoutCancel(ctx), store.QueueFileDeletionParams{
 			WorkspaceID: a.WorkspaceID, ProviderFileID: pgtype.Text{String: stored.FileID, Valid: true},
 		}); qerr != nil {
 			slog.Error("health file upload orphaned", "workspace_id", a.WorkspaceID, "recipient_id", a.RecipientID, "error", qerr)
@@ -121,25 +122,14 @@ func (s *HealthService) AddHealthFile(ctx context.Context, a HealthActor, p File
 // lockParentAndCheckRoom confirms the parent record exists for this
 // recipient (locking it when q runs in a transaction) and has room.
 func lockParentAndCheckRoom(ctx context.Context, q *store.Queries, a HealthActor, p FileParent) error {
+	if err := lockParent(ctx, q, a, p); err != nil {
+		return err
+	}
 	var n int64
 	var err error
 	if p.VisitID != uuid.Nil {
-		_, err = q.LockHealthVisit(ctx, store.LockHealthVisitParams{ID: p.VisitID, RecipientID: a.RecipientID, WorkspaceID: a.WorkspaceID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrVisitNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("lock visit %s: %w", p.VisitID, err)
-		}
 		n, err = q.CountHealthFilesForVisit(ctx, optionalUUID(p.VisitID))
 	} else {
-		_, err = q.LockVaccination(ctx, store.LockVaccinationParams{ID: p.VaccinationID, RecipientID: a.RecipientID, WorkspaceID: a.WorkspaceID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrVaccinationNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("lock vaccination %s: %w", p.VaccinationID, err)
-		}
 		n, err = q.CountHealthFilesForVaccination(ctx, optionalUUID(p.VaccinationID))
 	}
 	if err != nil {
@@ -147,6 +137,30 @@ func lockParentAndCheckRoom(ctx context.Context, q *store.Queries, a HealthActor
 	}
 	if n >= int64(p.limit()) {
 		return ErrHealthFileLimit
+	}
+	return nil
+}
+
+// lockParent locks the visit or vaccine row in the caller's transaction.
+// Uploads and deletes both take it first, so a delete always sees every
+// committed photo and an upload never lands on a deleted record.
+func lockParent(ctx context.Context, q *store.Queries, a HealthActor, p FileParent) error {
+	if p.VisitID != uuid.Nil {
+		_, err := q.LockHealthVisit(ctx, store.LockHealthVisitParams{ID: p.VisitID, RecipientID: a.RecipientID, WorkspaceID: a.WorkspaceID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrVisitNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock visit %s: %w", p.VisitID, err)
+		}
+		return nil
+	}
+	_, err := q.LockVaccination(ctx, store.LockVaccinationParams{ID: p.VaccinationID, RecipientID: a.RecipientID, WorkspaceID: a.WorkspaceID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrVaccinationNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("lock vaccination %s: %w", p.VaccinationID, err)
 	}
 	return nil
 }
