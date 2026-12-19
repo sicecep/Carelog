@@ -22,10 +22,8 @@ type UploadResponse struct {
 }
 
 // handleUploadPhoto handles POST /api/v1/uploads (multipart form, field
-// "photo"). The browser compresses to ≤800KB before sending (PRD PERF-005);
-// the 5MB ceiling here is the server-side backstop. Content type is sniffed
-// from the bytes — never trusted from the header — and must be an allowed
-// image format. Returns the permanent URL to attach to an entry.
+// "photo", checked by readPhoto). Returns the permanent URL to attach to an
+// entry.
 func (h *UploadHandlers) handleUploadPhoto(w http.ResponseWriter, r *http.Request) error {
 	workspaceID := middleware.GetWorkspaceID(r.Context())
 	_, ok := middleware.UserIDFromContext(r.Context())
@@ -37,37 +35,9 @@ func (h *UploadHandlers) handleUploadPhoto(w http.ResponseWriter, r *http.Reques
 		return &UploaderError{Err: errors.New("no uploader configured")}
 	}
 
-	// 32MB form memory cap: photos up to 5MB must not spill to temp files,
-	// but a malformed request must not OOM the server either.
-	if err := r.ParseMultipartForm(media.MaxPhotoBytes); err != nil {
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: "invalid multipart form"}}}
-	}
-	file, _, err := r.FormFile("photo")
+	data, ext, err := readPhoto(r)
 	if err != nil {
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "photo field is required"}}}
-	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	// Read one byte past the cap so an oversized upload is detected, not
-	// silently truncated.
-	data, err := io.ReadAll(io.LimitReader(file, media.MaxPhotoBytes+1))
-	if err != nil {
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "could not read photo"}}}
-	}
-	if len(data) > media.MaxPhotoBytes {
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "photo exceeds 5MB limit"}}}
-	}
-	if len(data) == 0 {
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "photo is empty"}}}
-	}
-
-	// Sniff the actual bytes; the declared Content-Type is untrusted input.
-	mimeType := http.DetectContentType(data[:min(len(data), 512)])
-	ext, allowed := media.AllowedMIMETypes[mimeType]
-	if !allowed {
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "unsupported image format (use JPEG, PNG, WebP, or HEIC)"}}}
+		return err
 	}
 
 	url, err := h.Uploader.Upload(r.Context(), workspaceID, data, ext)
@@ -79,6 +49,45 @@ func (h *UploadHandlers) handleUploadPhoto(w http.ResponseWriter, r *http.Reques
 
 	Created(w, &UploadResponse{URL: url})
 	return nil
+}
+
+// readPhoto reads the multipart "photo" field, shared by entry photos and
+// health photos. The browser compresses to ≤800KB before sending (PRD
+// PERF-005); the 5MB ceiling here is the server-side backstop. The type is
+// sniffed from the bytes — never trusted from the header. It returns the
+// bytes and the file extension.
+func readPhoto(r *http.Request) ([]byte, string, error) {
+	// Form memory capped at the photo size: a malformed request must not
+	// OOM the server.
+	if err := r.ParseMultipartForm(media.MaxPhotoBytes); err != nil {
+		return nil, "", service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: "invalid multipart form"}}}
+	}
+	file, _, err := r.FormFile("photo")
+	if err != nil {
+		return nil, "", service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "photo field is required"}}}
+	}
+	defer func() {
+		_ = file.Close()
+	}()
+
+	// Read one byte past the cap so an oversized upload is detected, not
+	// silently truncated.
+	data, err := io.ReadAll(io.LimitReader(file, media.MaxPhotoBytes+1))
+	if err != nil {
+		return nil, "", service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "could not read photo"}}}
+	}
+	if len(data) > media.MaxPhotoBytes {
+		return nil, "", service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "photo exceeds 5MB limit"}}}
+	}
+	if len(data) == 0 {
+		return nil, "", service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "photo is empty"}}}
+	}
+	mimeType := http.DetectContentType(data[:min(len(data), 512)])
+	ext, allowed := media.AllowedMIMETypes[mimeType]
+	if !allowed {
+		return nil, "", service.ErrValidation{Errors: []service.RecipientError{{Field: "photo", Message: "unsupported image format (use JPEG, PNG, WebP, or HEIC)"}}}
+	}
+	return data, ext, nil
 }
 
 // UploaderError marks a storage-backend failure so mapError surfaces a 500

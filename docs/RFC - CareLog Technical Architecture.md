@@ -2242,7 +2242,7 @@ There is no service-role key and no anon key: the only credentials with database
 
 ## 21. Health Records
 
-**Status:** design approved 2026-12-17, not built. Implements PRD §6.12 (HRC-000 to HRC-006). No new dependency is needed.
+**Status:** design approved 2026-12-17. Steps 1–2 built 2026-12-18; step 3 API (private photos, doctor visits, vaccine photos, check-up reminder) built 2026-12-19, its web screens pending. Implements PRD §6.12 (HRC-000 to HRC-006). No new dependency is needed.
 
 ### 21.1 Approaches Considered
 
@@ -2388,6 +2388,19 @@ CREATE TABLE health_files (
 CREATE INDEX idx_health_files_visit ON health_files(visit_id);
 CREATE INDEX idx_health_files_vaccination ON health_files(vaccination_id);
 
+-- ImageKit files and folders still to delete (§21.6). No foreign keys, so a
+-- row outlives the workspace it came from.
+CREATE TABLE health_file_deletions (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id     UUID NOT NULL,
+    provider_file_id TEXT,
+    folder_path      TEXT,
+    attempts         INT NOT NULL DEFAULT 0,
+    next_attempt_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(provider_file_id, folder_path) = 1)
+);
+
 -- Step 4
 CREATE TABLE body_measurements (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -2448,8 +2461,8 @@ POST   /visits                    # owner
 PATCH  /visits/{id}               # owner
 DELETE /visits/{id}               # owner
 
-POST   /visits/{id}/files         # owner, multipart "photo"
-POST   /vaccinations/{id}/files   # owner, multipart "photo"
+POST   /visits/{id}/files         # owner, multipart "photo" → 201 {id, url, expires_at}
+POST   /vaccinations/{id}/files   # owner, multipart "photo" → 201 {id, url, expires_at}
 DELETE /files/{id}                # owner
 
 GET    /charts?metric=&range=     # all roles; range capped by plan
@@ -2458,13 +2471,15 @@ DELETE /measurements/{id}         # owner
 GET    /summary?from=&to=&sections=   # owner; Starter and Pro
 ```
 
+Visit and vaccination responses carry `files: [{id, url, expires_at}]`: a signed URL valid 15 minutes, never the stored path or the provider file ID. A record already at its photo limit (10 per visit, 5 per vaccine) answers 409 `health_file_limit`; a server without private storage answers 503 `health_storage_unavailable` on upload. Photos are checked like entry photos (5 MB, type sniffed from the bytes). Every health response sends `Cache-Control: no-store`.
+
 `POST`/`PUT` that store health data return 409 `health_consent_required` until consent is recorded. Dose recording does not need it again, since a plan cannot exist without it.
 
 ### 21.6 Private Photos
 
 `media.PhotoUploader` gets a second implementation path for private files: upload with `isPrivateFile=true` into `/workspaces/{workspace_id}/health/{recipient_id}/` and store the returned path and file ID. Uploads go straight to a visit or vaccination, so the client never sends a path and there are no orphans to clean up.
 
-Reads return an ImageKit signed URL (`ik-t` expiry, `ik-s` signature) valid for 15 minutes, created only after the role check. Files are also deleted at ImageKit. The database cascade would remove `provider_file_id` first, so the service reads the IDs before deleting a record and passes them to a retrying job. Deleting a recipient or workspace removes its whole `health/` folder instead.
+Reads return an ImageKit signed URL (`ik-t` expiry, `ik-s` signature) valid for 15 minutes, created only after the role check. Files are also deleted at ImageKit. The database cascade would remove `provider_file_id` first, so the transaction that deletes a record first copies its file IDs into `health_file_deletions`. A 15-minute sweep deletes them at ImageKit, retrying with backoff (15 minutes doubling, at most 24 hours), and never drops a row. A request never calls ImageKit's delete inline, and a delete that rolls back queues nothing. Deleting a workspace queues its whole `/workspaces/{id}/health/` folder in the same transaction. Recipients cannot be hard-deleted today, so there is no per-recipient folder delete.
 
 ### 21.7 Medication Logic
 

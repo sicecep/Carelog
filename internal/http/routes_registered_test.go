@@ -75,6 +75,13 @@ func TestRouter_AllRoutesRegistered(t *testing.T) {
 		"POST /api/v1/recipients/{recipientID}/health/medications/{planID}/stop",
 		"GET /api/v1/recipients/{recipientID}/health/doses",
 		"POST /api/v1/recipients/{recipientID}/health/doses",
+		"GET /api/v1/recipients/{recipientID}/health/visits",
+		"POST /api/v1/recipients/{recipientID}/health/visits",
+		"PATCH /api/v1/recipients/{recipientID}/health/visits/{visitID}",
+		"DELETE /api/v1/recipients/{recipientID}/health/visits/{visitID}",
+		"POST /api/v1/recipients/{recipientID}/health/visits/{visitID}/files",
+		"POST /api/v1/recipients/{recipientID}/health/vaccinations/{vaccinationID}/files",
+		"DELETE /api/v1/recipients/{recipientID}/health/files/{fileID}",
 
 		// CGR-008: photo upload (writer group).
 		"POST /api/v1/uploads",

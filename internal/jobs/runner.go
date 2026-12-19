@@ -51,6 +51,9 @@ type Runner struct {
 
 	// Medication runs the unrecorded-dose sweep when set (before Start).
 	Medication *MedicationSweepHandler
+	// Health runs the check-up reminder and photo deletion sweeps when set
+	// (before Start).
+	Health *HealthSweepHandler
 
 	client *asynq.Client
 	srv    *asynq.Server
@@ -86,6 +89,10 @@ func (r *Runner) Start() error {
 	if r.Medication != nil {
 		mux.Handle(TaskMedicationSweep, r.Medication)
 	}
+	if r.Health != nil {
+		mux.Handle(TaskCheckupSweep, r.Health)
+		mux.Handle(TaskFileDeletionSweep, r.Health)
+	}
 
 	srvDone := make(chan error, 1)
 	go func() { srvDone <- r.srv.Run(mux) }()
@@ -107,6 +114,10 @@ func (r *Runner) Start() error {
 	}
 	if r.Medication != nil {
 		go r.intervalLoop(srvDone, "medication sweep", NewMedicationSweepTask)
+	}
+	if r.Health != nil {
+		go r.intervalLoop(srvDone, "check-up sweep", NewCheckupSweepTask)
+		go r.intervalLoop(srvDone, "health file deletion sweep", NewFileDeletionSweepTask)
 	}
 
 	r.logger.Info("digest scheduler started",
@@ -130,7 +141,7 @@ func (r *Runner) Start() error {
 }
 
 // intervalLoop enqueues a sweep every OverdueSweepInterval: the TSK-003
-// overdue-task sweep and the medication sweep.
+// overdue-task sweep, the medication sweep and the health sweeps.
 //
 // It fires once immediately at startup so work that came due while the
 // process was down is picked up on boot rather than up to an interval later.

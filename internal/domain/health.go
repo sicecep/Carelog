@@ -91,6 +91,11 @@ const (
 	HealthOtherNotesMax  = 1000
 	VaccineDoseLabelMax  = 50
 	VaccineNoteMax       = 500
+	// Doctor visits (HRC-004). MaxVisits is a default chosen in step 3; the
+	// spec sets none.
+	MaxVisits      = 300
+	VisitReasonMax = 200
+	VisitTextMax   = 1000
 )
 
 // MedicationStatus is what happened to a scheduled dose (HRC-002). Unrecorded

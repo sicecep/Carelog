@@ -26,7 +26,17 @@ func TestCanAccessHealth(t *testing.T) {
 			}
 		}
 	}
-	require.False(t, service.CanAccessHealth(domain.RoleOwner, "visits", false), "unknown section")
+	require.False(t, service.CanAccessHealth(domain.RoleOwner, "charts", false), "unknown section")
+}
+
+// HRC-004 (5), confirmed 2026-12-18: doctor visits are the owner's alone.
+func TestCanAccessHealth_Visits(t *testing.T) {
+	for _, role := range []domain.Role{domain.RoleOwner, domain.RoleCaregiver, domain.RoleViewer, ""} {
+		for _, write := range []bool{false, true} {
+			got := service.CanAccessHealth(role, service.HealthSectionVisits, write)
+			require.Equal(t, role == domain.RoleOwner, got, "role=%q write=%v", role, write)
+		}
+	}
 }
 
 // HRC-002: owner and assigned caregiver record doses; nobody else does.

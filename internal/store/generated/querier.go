@@ -36,6 +36,8 @@ type Querier interface {
 	// Scoped by workspace_id + caregiver_id so a caregiver can only close their
 	// own shift, and only while it is still open.
 	CheckOutShift(ctx context.Context, arg CheckOutShiftParams) (Shift, error)
+	// Due rows, locked so a second sweep running at once skips them.
+	ClaimFileDeletions(ctx context.Context, arg ClaimFileDeletionsParams) ([]HealthFileDeletion, error)
 	CleanExpiredRefreshTokens(ctx context.Context) error
 	// Called after a successful verification, and by the owner's unlock: the
 	// account is back in good standing, so the backoff level resets too.
@@ -60,6 +62,9 @@ type Querier interface {
 	// How many of the given ids are active recipients of this workspace: the
 	// invite refuses ids from another tenant or archived profiles.
 	CountActiveRecipientsIn(ctx context.Context, arg CountActiveRecipientsInParams) (int64, error)
+	CountHealthFilesForVaccination(ctx context.Context, vaccinationID pgtype.UUID) (int64, error)
+	CountHealthFilesForVisit(ctx context.Context, visitID pgtype.UUID) (int64, error)
+	CountHealthVisits(ctx context.Context, arg CountHealthVisitsParams) (int64, error)
 	// NOT-002: the unread badge.
 	CountUnreadNotifications(ctx context.Context, arg CountUnreadNotificationsParams) (int64, error)
 	// Drives the pending badge count in the admin nav.
@@ -73,6 +78,12 @@ type Querier interface {
 	CountWorkspaceOwners(ctx context.Context, workspaceID uuid.UUID) (int64, error)
 	CreateCareRecipient(ctx context.Context, arg CreateCareRecipientParams) (CareRecipient, error)
 	CreateDailyReport(ctx context.Context, arg CreateDailyReportParams) (DailyReport, error)
+	// Health records step 3: private photos and their deletion outbox
+	// (PRD §6.12 HRC-000 (2), RFC §21.6).
+	CreateHealthFile(ctx context.Context, arg CreateHealthFileParams) (HealthFile, error)
+	// Health records step 3: doctor visits (PRD §6.12 HRC-004, RFC §21.3).
+	// The ID comes from Go: it is part of the encryption AAD.
+	CreateHealthVisit(ctx context.Context, arg CreateHealthVisitParams) (HealthVisit, error)
 	CreateIncident(ctx context.Context, arg CreateIncidentParams) (Incident, error)
 	// WRK-004: owner invites a caregiver. Only the SHA-256 hash of the token is
 	// stored (SEC-003) — the raw token exists only in the returned WhatsApp link.
@@ -127,6 +138,8 @@ type Querier interface {
 	// Retains a day past expiry so a user who clicks a stale link still gets the
 	// "this link expired" path rather than a bare "invalid".
 	DeleteExpiredMagicLinks(ctx context.Context) error
+	DeleteHealthFile(ctx context.Context, arg DeleteHealthFileParams) (int64, error)
+	DeleteHealthVisit(ctx context.Context, arg DeleteHealthVisitParams) (int64, error)
 	// Scoped by workspace_id for tenant safety.
 	DeleteIncident(ctx context.Context, arg DeleteIncidentParams) error
 	// 'standing' before 'daily'
@@ -143,6 +156,7 @@ type Querier interface {
 	// forever. Approval status is left untouched — demotion is not rejection.
 	DemoteSuperAdminsNotIn(ctx context.Context, emails []string) error
 	DenyPINReset(ctx context.Context, arg DenyPINResetParams) error
+	FinishFileDeletion(ctx context.Context, id uuid.UUID) error
 	// The caregiver's currently open shift (checked_out_at IS NULL), if any.
 	// Scoped by workspace_id for tenant safety.
 	GetActiveShift(ctx context.Context, arg GetActiveShiftParams) (Shift, error)
@@ -155,6 +169,8 @@ type Querier interface {
 	// Returns the report for the caller (workspace member) for the given recipient/date.
 	GetDailyReportByDateAndWorkspace(ctx context.Context, arg GetDailyReportByDateAndWorkspaceParams) (DailyReport, error)
 	GetHealthCard(ctx context.Context, arg GetHealthCardParams) (HealthCard, error)
+	GetHealthFile(ctx context.Context, arg GetHealthFileParams) (HealthFile, error)
+	GetHealthVisit(ctx context.Context, arg GetHealthVisitParams) (HealthVisit, error)
 	// Scoped by workspace_id for tenant safety.
 	GetIncident(ctx context.Context, arg GetIncidentParams) (Incident, error)
 	// Public lookup used by the claim page. Returns the row regardless of state so
@@ -254,6 +270,9 @@ type Querier interface {
 	// to the owner, not the caregiver who filed the report). Viewers are excluded
 	// pending OQ-011. Locale drives the ID/EN template choice.
 	ListDigestRecipientsForWorkspace(ctx context.Context, workspaceID uuid.UUID) ([]ListDigestRecipientsForWorkspaceRow, error)
+	ListHealthFilesForVaccinations(ctx context.Context, vaccinationIds []uuid.UUID) ([]HealthFile, error)
+	ListHealthFilesForVisits(ctx context.Context, visitIds []uuid.UUID) ([]HealthFile, error)
+	ListHealthVisits(ctx context.Context, arg ListHealthVisitsParams) ([]HealthVisit, error)
 	// Lists incidents for a workspace, filterable by date range.
 	ListIncidents(ctx context.Context, arg ListIncidentsParams) ([]ListIncidentsRow, error)
 	// RPT-001: Lists incidents for a specific recipient, pinned at the top of the timeline.
@@ -311,6 +330,8 @@ type Querier interface {
 	ListPendingInvitations(ctx context.Context, workspaceID uuid.UUID) ([]ListPendingInvitationsRow, error)
 	// Backs the owner's approval UI.
 	ListPendingPINResets(ctx context.Context, workspaceID uuid.UUID) ([]ListPendingPINResetsRow, error)
+	ListProviderFileIDsForVaccination(ctx context.Context, vaccinationID pgtype.UUID) ([]string, error)
+	ListProviderFileIDsForVisit(ctx context.Context, visitID pgtype.UUID) ([]string, error)
 	// NOT-001: caregiver 5 PM reminder queries.
 	//
 	// Every caregiver in every workspace who is eligible to receive a
@@ -348,6 +369,9 @@ type Querier interface {
 	// NULL due_time sorts LAST within a day (end-of-day sentinel).
 	ListTasksForRecipient(ctx context.Context, arg ListTasksForRecipientParams) ([]Task, error)
 	ListTrustedDevices(ctx context.Context, userID uuid.UUID) ([]TrustedDevice, error)
+	// Visits whose check-up is tomorrow in the workspace's timezone, once it is
+	// 09.00 or later there, for active recipients (the reminder sweep).
+	ListUpcomingCheckups(ctx context.Context, nowAt pgtype.Timestamptz) ([]ListUpcomingCheckupsRow, error)
 	// Backs the super-admin dashboard. Oldest first: the person who has been
 	// waiting longest should be the first one an admin sees.
 	ListUsersByApprovalStatus(ctx context.Context, arg ListUsersByApprovalStatusParams) ([]ListUsersByApprovalStatusRow, error)
@@ -371,6 +395,8 @@ type Querier interface {
 	// recipient work happens.
 	ListWorkspacesForDigest(ctx context.Context) ([]ListWorkspacesForDigestRow, error)
 	ListWorkspacesForUser(ctx context.Context, userID uuid.UUID) ([]ListWorkspacesForUserRow, error)
+	LockHealthVisit(ctx context.Context, arg LockHealthVisitParams) (uuid.UUID, error)
+	LockVaccination(ctx context.Context, arg LockVaccinationParams) (uuid.UUID, error)
 	MarkAllNotificationsRead(ctx context.Context, arg MarkAllNotificationsReadParams) error
 	// COALESCE keeps the original verification timestamp: clicking a second magic
 	// link months later is a login, not a re-verification.
@@ -385,6 +411,8 @@ type Querier interface {
 	// valid token both reach this statement, exactly one updates a row, and the
 	// loser is indistinguishable from a replay — which is the desired outcome.
 	MarkRefreshTokenRotated(ctx context.Context, tokenHash []byte) (RefreshToken, error)
+	// The earliest check-up on or after today; NULL when none is ahead.
+	NextHealthVisitOn(ctx context.Context, arg NextHealthVisitOnParams) (pgtype.Date, error)
 	// Archiving closes every open plan at the same moment an edit would: now, or
 	// just after the last recorded dose.
 	PauseMedicationPlansForArchive(ctx context.Context, arg PauseMedicationPlansForArchiveParams) error
@@ -394,6 +422,8 @@ type Querier interface {
 	// so an allow-listed operator can never be locked out by the very gate they
 	// are supposed to administer.
 	PromoteSuperAdminByEmail(ctx context.Context, email string) (User, error)
+	QueueFileDeletion(ctx context.Context, arg QueueFileDeletionParams) error
+	QueueFolderDeletion(ctx context.Context, arg QueueFolderDeletionParams) error
 	// Restores an archived recipient. The workspace_id predicate is the tenant
 	// guard: it makes restoring another workspace's recipient impossible even with
 	// a guessed ID.
@@ -419,6 +449,7 @@ type Querier interface {
 	// rather than deleted — the audit trail is the point.
 	RejectUser(ctx context.Context, arg RejectUserParams) (User, error)
 	RemoveWorkspaceMember(ctx context.Context, arg RemoveWorkspaceMemberParams) error
+	RetryFileDeletion(ctx context.Context, arg RetryFileDeletionParams) error
 	// Used when an owner removes a caregiver, or the caregiver resets their PIN:
 	// every previously enrolled device must stop being a valid possession factor.
 	RevokeAllTrustedDevices(ctx context.Context, userID uuid.UUID) error
@@ -467,6 +498,7 @@ type Querier interface {
 	// card changed since. updated_at comes from RETURNING, never a second read:
 	// a second read could return another device's newer version.
 	UpdateHealthCard(ctx context.Context, arg UpdateHealthCardParams) (pgtype.Timestamptz, error)
+	UpdateHealthVisit(ctx context.Context, arg UpdateHealthVisitParams) (HealthVisit, error)
 	// Scoped by workspace_id for tenant safety.
 	UpdateIncident(ctx context.Context, arg UpdateIncidentParams) (Incident, error)
 	UpdateReportEntry(ctx context.Context, arg UpdateReportEntryParams) (ReportEntry, error)

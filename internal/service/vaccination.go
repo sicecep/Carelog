@@ -34,6 +34,8 @@ type VaccinationInput struct {
 type Vaccination struct {
 	ID uuid.UUID `json:"id"`
 	VaccinationInput
+	// Files are photos of the KIA book or certificate (HRC-003 (6)).
+	Files []HealthFile `json:"files"`
 }
 
 // Vaccinations lists the history, newest first. No encryption key needed.
@@ -49,8 +51,19 @@ func (s *HealthService) Vaccinations(ctx context.Context, a HealthActor) ([]Vacc
 		return nil, fmt.Errorf("list vaccinations: %w", err)
 	}
 	out := make([]Vaccination, 0, len(rows))
+	ids := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toVaccination(r))
+		ids = append(ids, r.ID)
+	}
+	files, err := s.vaccinationFiles(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if f := files[out[i].ID]; f != nil {
+			out[i].Files = f
+		}
 	}
 	return out, nil
 }
@@ -110,7 +123,15 @@ func (s *HealthService) UpdateVaccination(ctx context.Context, a HealthActor, id
 	if err != nil {
 		return Vaccination{}, fmt.Errorf("update vaccination: %w", err)
 	}
-	return toVaccination(row), nil
+	v := toVaccination(row)
+	files, err := s.vaccinationFiles(ctx, []uuid.UUID{id})
+	if err != nil {
+		return Vaccination{}, err
+	}
+	if f, ok := files[id]; ok {
+		v.Files = f
+	}
+	return v, nil
 }
 
 // DeleteVaccination removes an entry. It does not need consent: removing
@@ -122,14 +143,26 @@ func (s *HealthService) DeleteVaccination(ctx context.Context, a HealthActor, id
 	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
 		return err
 	}
-	n, err := s.Queries.DeleteVaccination(ctx, store.DeleteVaccinationParams{ID: id, WorkspaceID: a.WorkspaceID, RecipientID: a.RecipientID})
-	if err != nil {
-		return fmt.Errorf("delete vaccination: %w", err)
-	}
-	if n == 0 {
-		return ErrVaccinationNotFound
-	}
-	return nil
+	return s.inTx(ctx, func(q *store.Queries) error {
+		if err := lockParent(ctx, q, a, FileParent{VaccinationID: id}); err != nil {
+			return err
+		}
+		ids, err := q.ListProviderFileIDsForVaccination(ctx, optionalUUID(id))
+		if err != nil {
+			return fmt.Errorf("list files of vaccination %s: %w", id, err)
+		}
+		if err := queueFiles(ctx, q, a.WorkspaceID, ids); err != nil {
+			return err
+		}
+		n, err := q.DeleteVaccination(ctx, store.DeleteVaccinationParams{ID: id, WorkspaceID: a.WorkspaceID, RecipientID: a.RecipientID})
+		if err != nil {
+			return fmt.Errorf("delete vaccination: %w", err)
+		}
+		if n == 0 {
+			return ErrVaccinationNotFound
+		}
+		return nil
+	})
 }
 
 // prepareVaccinationWrite runs the write checks in order (role, recipient,
@@ -221,5 +254,6 @@ func toVaccination(r store.Vaccination) Vaccination {
 			Place:       r.Place.String,
 			Note:        r.Note.String,
 		},
+		Files: []HealthFile{},
 	}
 }

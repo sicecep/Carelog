@@ -96,13 +96,21 @@ func main() {
 	// without IMAGEKIT_* config we fall back to deterministic dev URLs so
 	// the whole flow stays testable; production requires the real keys.
 	var uploader media.PhotoUploader
+	// Health photos go to private storage behind signed links. Without
+	// ImageKit only development gets a fake store; elsewhere uploads 503.
+	var healthFiles media.PrivateStore
 	if cfg.ImageKitPrivateKey != "" {
-		uploader = &media.ImageKitUploader{
+		imageKit := &media.ImageKitUploader{
 			PrivateKey: cfg.ImageKitPrivateKey,
 			Endpoint:   cfg.ImageKitURLEndpoint,
 		}
+		uploader = imageKit
+		healthFiles = imageKit
 		logger.Info("using ImageKit photo uploader", "endpoint", cfg.ImageKitURLEndpoint)
 	} else {
+		if cfg.AppEnv == "development" {
+			healthFiles = media.NewDevPrivateStore()
+		}
 		uploader = media.NewDevUploader()
 		logger.Info("using DEV photo uploader (no IMAGEKIT_* set) — photos are fake URLs")
 	}
@@ -147,6 +155,7 @@ func main() {
 		Logger:     logger,
 	}, logger)
 	digestRunner.Medication = &jobs.MedicationSweepHandler{Pool: dbpool, Logger: logger}
+	digestRunner.Health = &jobs.HealthSweepHandler{Pool: dbpool, Files: healthFiles, Logger: logger}
 	if err := digestRunner.Start(); err != nil {
 		logger.Error("digest runner start failed", "error", err)
 		os.Exit(1)
@@ -169,6 +178,7 @@ func main() {
 		Mailer:       mailer,
 		Uploader:     uploader,
 		HealthCipher: healthCipher,
+		HealthFiles:  healthFiles,
 		Limiter:      redisClient,
 		WebBaseURL:   cfg.WebBaseURL,
 		APIBaseURL:   cfg.AppBaseURL,
