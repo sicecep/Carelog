@@ -30,7 +30,7 @@ Follow [deploy.md](deploy.md) steps 1–4 with these choices:
   systemctl restart caddy
   ```
 
-  It has no `www` redirect and sends `X-Robots-Tag: noindex`.
+  It sends `X-Robots-Tag: noindex`.
 
 Add swap, so a memory spike doesn't get a process killed on 2 GB:
 

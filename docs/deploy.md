@@ -2,20 +2,22 @@
 
 CareLog runs in two environments, each on its own Tencent Cloud VPS. The
 `carelog.id` domain is registered at Hostinger, and its DNS is served by
-Cloudflare.
+Cloudflare. The app lives on `app.carelog.id`; the marketing website on
+`carelog.id` and `www.carelog.id` is a separate project hosted on Vercel or
+Netlify and is not covered here.
 
 This page covers what the two servers share: architecture, DNS, server
 setup, GitHub, and day-to-day operation. Each environment has its own page
 for everything else:
 
 - [Development server](deploy-development.md): `dev.carelog.id`
-- [Production server](deploy-production.md): `carelog.id`
+- [Production server](deploy-production.md): `app.carelog.id`
 
 ## Environments
 
 | | Development | Production |
 |---|---|---|
-| URL | `https://dev.carelog.id` | `https://carelog.id` (`www` redirects here) |
+| URL | `https://dev.carelog.id` | `https://app.carelog.id` |
 | Deploys from | every push to `development` | every push to `main` |
 | Workflow | `.github/workflows/deploy-staging.yml` | `.github/workflows/deploy.yml` |
 | GitHub environment | `staging` | `production` |
@@ -56,7 +58,7 @@ digests, caregiver reminders, overdue sweep), so AOF persistence stays on.
 ```
 feature branch ──PR──▶ development ──push──▶ CI ──▶ dev.carelog.id
                                                         │ check by hand
-                       development ──merge──▶ main ──▶ CI ──▶ (approval) ──▶ carelog.id
+                       development ──merge──▶ main ──▶ CI ──▶ (approval) ──▶ app.carelog.id
 ```
 
 Both deploys run the same `release.yml`, so every development deploy also
@@ -67,7 +69,7 @@ exercises the production deploy steps. Nothing is built on the servers.
 | File | Installed to | Purpose |
 |---|---|---|
 | `deploy/Caddyfile` | `/etc/caddy/Caddyfile` (production) | Reverse proxy, TLS, Cloudflare client IP |
-| `deploy/Caddyfile.staging` | `/etc/caddy/Caddyfile` (development) | Same, without `www` and not indexed |
+| `deploy/Caddyfile.staging` | `/etc/caddy/Caddyfile` (development) | Same, but not indexed |
 | `deploy/systemd/carelog-api.service` | `/etc/systemd/system/` | Go API unit |
 | `deploy/systemd/carelog-web.service` | `/etc/systemd/system/` | Next.js unit |
 | `deploy/systemd/carelog-pg-backup.{service,timer}` | `/etc/systemd/system/` (production) | Nightly backup |
@@ -138,7 +140,7 @@ RSA, validity 15 years, hostnames:
 
 | Server | Hostnames |
 |---|---|
-| Production | `carelog.id`, `www.carelog.id` |
+| Production | `app.carelog.id` |
 | Development | `dev.carelog.id` |
 
 Save the certificate and the private key right away. Cloudflare doesn't show
@@ -148,13 +150,15 @@ the key again. Step 4 installs them.
 
 | Type | Name | Content | Proxy |
 |---|---|---|---|
-| A | `carelog.id` (`@`) | production VPS public IP | Proxied |
-| CNAME | `www` | `carelog.id` | Proxied |
+| A | `app` | production VPS public IP | Proxied |
 | A | `dev` | development VPS public IP | Proxied |
+| A / CNAME | `@`, `www` | as given by Vercel or Netlify for the website | DNS only |
 | TXT / MX | as given by Resend | | DNS only |
 
-All web records must stay **Proxied** (orange cloud). The servers only
-accept HTTPS from Cloudflare, so a grey-clouded record stops working.
+The `app` and `dev` records must stay **Proxied** (orange cloud): the servers
+only accept HTTPS from Cloudflare, so a grey-clouded record stops working.
+The website records stay **DNS only**, as Vercel and Netlify ask, so they can
+issue their own certificates.
 
 ## 3. Create the Tencent Cloud VPS
 
@@ -304,7 +308,9 @@ ufw enable
 Cloudflare rarely changes these ranges. If it does, update both this rule set
 and the `trusted_proxies` line in both Caddyfiles.
 
-**SSH hardening.** In `/etc/ssh/sshd_config.d/99-carelog.conf`:
+**SSH hardening.** In `/etc/ssh/sshd_config.d/01-carelog.conf`. sshd keeps
+the first value it reads, and Tencent's image ships `50-cloud-init.conf` with
+`PasswordAuthentication yes`, so this file must sort before it:
 
 ```
 PasswordAuthentication no

@@ -192,7 +192,7 @@ node scripts/run-e2e.cjs login pin  # only scripts whose names match
 ## Deployment
 
 Two Tencent Cloud VPS behind Cloudflare, each running Caddy, the API, the web server, Redis and Postgres under systemd — see [docs/deploy.md](docs/deploy.md).
-`development` deploys to `dev.carelog.id` ([docs/deploy-development.md](docs/deploy-development.md)); `main` deploys to `carelog.id` ([docs/deploy-production.md](docs/deploy-production.md)).
+`development` deploys to `dev.carelog.id` ([docs/deploy-development.md](docs/deploy-development.md)); `main` deploys to `app.carelog.id` ([docs/deploy-production.md](docs/deploy-production.md)).
 
 ---
 
