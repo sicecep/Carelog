@@ -1,8 +1,8 @@
 # Development-server Caddyfile — installed to /etc/caddy/Caddyfile on the
 # development VPS (APP_ENV=staging). Setup: docs/deploy-development.md.
 #
-# Same as ./Caddyfile with two differences: no www redirect, and search engines
-# are told not to index the site.
+# Same as ./Caddyfile, except that search engines are told not to index the
+# site.
 #
 # CARELOG_DOMAIN comes from Caddy's environment (systemctl edit caddy →
 # Environment=CARELOG_DOMAIN=dev.carelog.id).

@@ -1,4 +1,4 @@
-# Production server (`carelog.id`)
+# Production server (`app.carelog.id`)
 
 Production serves real families and stores health records. Shared setup is
 in [deploy.md](deploy.md); this page covers sizing, the database, backups,
@@ -6,7 +6,7 @@ and the go-live checklist.
 
 | | |
 |---|---|
-| URL | `https://carelog.id` (`www.carelog.id` redirects here) |
+| URL | `https://app.carelog.id` (the website on `carelog.id` is hosted separately) |
 | Deploys | every push to `main`, after approval in the `production` environment |
 | `APP_ENV` | `production` |
 | GitHub environment | `production` |
@@ -21,14 +21,13 @@ is now the only live copy of the data, so the [backups](#4-backups) and the
 
 Follow [deploy.md](deploy.md) steps 1–4 with these choices:
 
-- Origin certificate for `carelog.id` and `www.carelog.id`.
-- Cloudflare DNS: `A @ → <production VPS IP>` and `CNAME www → carelog.id`,
-  both Proxied.
+- Origin certificate for `app.carelog.id`.
+- Cloudflare DNS: `A app → <production VPS IP>`, Proxied.
 - Caddy:
 
   ```bash
   cp /tmp/carelog-deploy/Caddyfile /etc/caddy/Caddyfile
-  systemctl edit caddy   # add: [Service]  Environment=CARELOG_DOMAIN=carelog.id
+  systemctl edit caddy   # add: [Service]  Environment=CARELOG_DOMAIN=app.carelog.id
   systemctl restart caddy
   ```
 
@@ -61,7 +60,7 @@ domain values; fill in the rest:
 | Variable | Production value |
 |---|---|
 | `APP_ENV` | `production` |
-| `APP_BASE_URL`, `WEB_BASE_URL` | `https://carelog.id` |
+| `APP_BASE_URL`, `WEB_BASE_URL` | `https://app.carelog.id` |
 | `COOKIE_DOMAIN` | empty |
 | `DATABASE_URL` | `postgres://carelog_app:<password>@127.0.0.1:5432/carelog?sslmode=disable` |
 | `REDIS_URL` | `redis://:<redis password>@127.0.0.1:6379/0` |
@@ -211,20 +210,19 @@ Create the `production` environment with the four `DEPLOY_*` secrets
 - **Resend:** add `carelog.id` as a sending domain, and add the records it
   gives you in Cloudflare as **DNS only**. Wait for "Verified" before launch.
 - **ImageKit:** use a production account, separate from the dev one.
-- **Google OAuth:** in the production client, add `https://carelog.id` as an
+- **Google OAuth:** in the production client, add `https://app.carelog.id` as an
   authorized JavaScript origin. Publish the OAuth consent screen.
-- **Uptime monitoring:** an HTTP check on `https://carelog.id/readyz` every
+- **Uptime monitoring:** an HTTP check on `https://app.carelog.id/readyz` every
   minute (UptimeRobot, Better Stack, or similar) that alerts the team.
 
 ## Go-live checklist
 
-- [ ] `https://carelog.id/readyz` returns 200; `https://www.carelog.id`
-      redirects to the apex.
+- [ ] `https://app.carelog.id/readyz` returns 200.
 - [ ] `curl -kI https://<prod-ip>` from your laptop times out (443 is open to
       Cloudflare only).
 - [ ] `/var/log/caddy/carelog.log` shows real visitor IPs in
       `request.client_ip`, not Cloudflare ones.
-- [ ] Sign-in by email works; the magic link points at `https://carelog.id`.
+- [ ] Sign-in by email works; the magic link points at `https://app.carelog.id`.
 - [ ] A photo upload lands in the production ImageKit account.
 - [ ] A backup ran, appears in COS, and the [restore drill](#5-restore-drill)
       passed.
