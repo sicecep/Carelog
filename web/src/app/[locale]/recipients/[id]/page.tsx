@@ -435,6 +435,7 @@ export default async function RecipientDetailPage({
                 workspaceId={workspaceId ?? ""}
                 viewerId={currentUserId}
                 timezone={workspaceTimezone}
+                isOwner={isOwner}
               />
             )}
 

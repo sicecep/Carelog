@@ -5,6 +5,8 @@
 import { api } from "./api-client";
 import type { AllergyStatus, BloodType, DatePrecision, Rhesus } from "./constants.generated";
 import type { MedicationSummary } from "./medication";
+import type { HealthFile } from "./health-files";
+import type { VisitSummary } from "./visits";
 
 export interface Allergy {
   name: string;
@@ -65,6 +67,8 @@ export interface HealthOverview {
   allergies: Allergy[];
   vaccination_count: number;
   medication: MedicationSummary;
+  /** Owner only; null for caregivers. */
+  visits: VisitSummary | null;
   /** Caregivers only, and only when the owner has a phone. */
   owner: OwnerContact | null;
 }
@@ -80,6 +84,8 @@ export interface VaccinationInput {
 
 export interface Vaccination extends VaccinationInput {
   id: string;
+  /** Photos of the KIA book, signed; caregivers see them too. */
+  files: HealthFile[];
 }
 
 export const EMPTY_HEALTH_CARD: HealthCard = {

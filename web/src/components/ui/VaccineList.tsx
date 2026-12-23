@@ -1,12 +1,16 @@
 "use client";
 
-// Riwayat vaksin list (docs/design/health-records.md §4, mockup 6). Owner
-// rows open the edit sheet; caregiver rows are plain text.
+// Riwayat vaksin list (docs/design/health-records.md §4 and §5, mockups 6
+// and 21). Owner rows open the edit sheet; caregiver rows are plain text.
+// A row with photos shows the first as a thumbnail beside the row, outside
+// its button, which opens the viewer (read-only for caregivers).
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Plus, Syringe } from "lucide-react";
 import { formatPartialDate, type Vaccination } from "@/lib/health";
+import { PHOTO_LIMITS } from "@/lib/health-files";
+import { HealthPhotos } from "./HealthPhotos";
 import { VaccineSheet, type VaccineSheetProps } from "./VaccineSheet";
 
 interface VaccineListProps extends Omit<VaccineSheetProps, "open" | "onClose" | "vaccination"> {
@@ -18,7 +22,9 @@ export function VaccineList({ vaccinations, canEdit, ...sheet }: VaccineListProp
   const t = useTranslations("health");
   const locale = useLocale();
   // undefined = closed, null = new record.
-  const [editing, setEditing] = useState<Vaccination | null | undefined>(undefined);
+  // An ID, not a copy: the sheet reads the current record, whose photo links a
+  // refresh has re-signed.
+  const [editing, setEditing] = useState<string | null | undefined>(undefined);
 
   return (
     <div className="space-y-4">
@@ -48,23 +54,29 @@ export function VaccineList({ vaccinations, canEdit, ...sheet }: VaccineListProp
                 </span>
               </>
             );
+            const thumbs = v.files.length > 0 && (
+              <div className="shrink-0 py-3 pr-4">
+                <HealthPhotos files={v.files} limit={PHOTO_LIMITS.vaccination} editable={false} idPrefix={`vaccine-${i}`} size="sm" maxThumbs={1} />
+              </div>
+            );
             return (
-              <li key={v.id}>
+              <li key={v.id} className="flex items-center">
                 {canEdit ? (
                   <button
                     type="button"
-                    onClick={() => setEditing(v)}
+                    onClick={() => setEditing(v.id)}
                     data-testid={`vaccine-row-${i}`}
-                    className="flex min-h-[72px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-hover)]"
+                    className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-hover)]"
                   >
                     {body}
-                    <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
+                    {!thumbs && <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />}
                   </button>
                 ) : (
-                  <div data-testid={`vaccine-row-${i}`} className="flex min-h-[72px] items-center gap-3 px-4 py-3">
+                  <div data-testid={`vaccine-row-${i}`} className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 px-4 py-3">
                     {body}
                   </div>
                 )}
+                {thumbs}
               </li>
             );
           })}
@@ -78,7 +90,13 @@ export function VaccineList({ vaccinations, canEdit, ...sheet }: VaccineListProp
         </button>
       )}
 
-      <VaccineSheet {...sheet} open={editing !== undefined} vaccination={editing ?? undefined} onClose={() => setEditing(undefined)} />
+      <VaccineSheet
+        {...sheet}
+        open={editing !== undefined}
+        vaccination={editing ? vaccinations.find((v) => v.id === editing) : undefined}
+        onSaved={setEditing}
+        onClose={() => setEditing(undefined)}
+      />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { Bell, Clock, Lock, Pill, Smartphone, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, CalendarCheck, Clock, Lock, Pill, Smartphone, UserRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { notificationApi, APIError, type Notification } from "@/lib/api-client";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -19,6 +19,7 @@ const TYPE_STYLE: Record<string, { icon: LucideIcon; tone: string }> = {
   // Warning, never error: an unrecorded dose is not an emergency (PRD §6.12).
   medication_unrecorded: { icon: Pill, tone: "bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]" },
   medication_not_given: { icon: Pill, tone: "bg-[var(--color-warning-soft)] text-[var(--color-warning-ink)]" },
+  health_visit_upcoming: { icon: CalendarCheck, tone: "bg-[var(--color-success-soft)] text-[var(--color-success-ink)]" },
 };
 const FALLBACK_STYLE = { icon: Bell, tone: "bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]" };
 
@@ -126,6 +127,9 @@ export function NotificationBell({
       };
       return n.type === "medication_unrecorded" ? t("medicationUnrecordedBody", values) : t("medicationNotGivenBody", values);
     }
+    if (n.type === "health_visit_upcoming") {
+      return t("visitUpcomingBody", { recipient: n.payload.recipient_name ?? "" });
+    }
     if (n.type === "task_overdue") {
       const due = n.payload.due_time
         ? `${n.payload.due_date} ${n.payload.due_time}`
@@ -153,6 +157,8 @@ export function NotificationBell({
         return t("medicationUnrecordedTitle");
       case "medication_not_given":
         return t("medicationNotGivenTitle");
+      case "health_visit_upcoming":
+        return t("visitUpcomingTitle");
       default:
         return n.type;
     }
@@ -170,6 +176,8 @@ export function NotificationBell({
       case "medication_unrecorded":
       case "medication_not_given":
         return n.payload.recipient_id ? `/${locale}/recipients/${n.payload.recipient_id}?tab=health` : null;
+      case "health_visit_upcoming":
+        return n.payload.recipient_id ? `/${locale}/recipients/${n.payload.recipient_id}/health/visits` : null;
       case "username_changed":
         return `/${locale}/settings`;
       default:
