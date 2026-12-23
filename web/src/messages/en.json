@@ -849,7 +849,9 @@
     "medicationUnrecordedTitle": "Medicine not recorded",
     "medicationUnrecordedBody": "{medicine} for {recipient}, due {time}, has not been recorded.",
     "medicationNotGivenTitle": "Medicine not given",
-    "medicationNotGivenBody": "{medicine} for {recipient}, due {time}, was not given. See the note."
+    "medicationNotGivenBody": "{medicine} for {recipient}, due {time}, was not given. See the note.",
+    "visitUpcomingTitle": "Check-up tomorrow",
+    "visitUpcomingBody": "{recipient} has a doctor's check-up tomorrow."
   },
   "pin": {
     "phoneLabel": "Phone number",
@@ -1606,6 +1608,29 @@
     "visitDelete": "Delete visit",
     "visitDeleteTitle": "Delete this visit?",
     "visitDeleteBody": "{n, plural, =0 {The visit on {date} will be deleted.} one {The visit on {date} and its photo will be deleted.} other {The visit on {date} and its # photos will be deleted.}} This cannot be undone.",
-    "visitDeleted": "Visit deleted"
+    "visitDeleted": "Visit deleted",
+    "photosVisit": "Prescription or lab photos",
+    "photosVisitAdd": "Add a prescription or lab photo",
+    "photosVaccine": "KIA book photos",
+    "photosVaccineAdd": "Add a KIA book photo",
+    "photosCount": "{n} of {max}",
+    "photosMax": "At most {max} photos",
+    "photosFailed": "{n, plural, one {# photo} other {# photos}} failed to upload.",
+    "photoUploading": "Photo uploading",
+    "photoFailedTile": "Photo failed to upload",
+    "photoRemovePending": "Remove photo",
+    "photoOpen": "Open photo {i}",
+    "photoViewerTitle": "Photo {i} of {n}",
+    "photoPrev": "Previous",
+    "photoNext": "Next",
+    "photoDelete": "Delete photo",
+    "photoDeleteTitle": "Delete this photo?",
+    "photoDeleteBody": "The photo will be deleted and cannot be restored.",
+    "photoDeleted": "Photo deleted",
+    "photoBroken": "The photo cannot be opened yet",
+    "photoLimitReached": "There are already {max} photos, the maximum.",
+    "photoStorageUnavailable": "Photos cannot be stored right now. Try again later.",
+    "photoInvalid": "This photo cannot be used. Choose a JPEG, PNG, WebP or HEIC photo under 5 MB.",
+    "photoUploadFailed": "The photo failed to upload."
   }
 }

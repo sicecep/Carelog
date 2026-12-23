@@ -13,9 +13,11 @@ import { CircleAlert, Loader2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { APIError } from "@/lib/api-client";
 import { apiErrorField, healthApi } from "@/lib/health";
+import { healthFilesApi, type HealthFile } from "@/lib/health-files";
 import { dayAfter, formatVisitDay, VISIT_LIMITS, visitsApi, type Visit, type VisitInput } from "@/lib/visits";
 import { BottomSheet } from "./BottomSheet";
 import { HealthConsent } from "./HealthConsent";
+import { HealthPhotos, usePendingPhotos } from "./HealthPhotos";
 
 export interface VisitSheetProps {
   open: boolean;
@@ -44,13 +46,20 @@ export function VisitSheet(props: VisitSheetProps) {
   return <VisitForm {...props} />;
 }
 
-function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate, today, visit, consentRequired }: VisitSheetProps) {
+function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate, today, visit: initial, consentRequired }: VisitSheetProps) {
   const t = useTranslations("health");
   const locale = useLocale();
   const router = useRouter();
-  const start: VisitInput = visit
-    ? { visited_on: visit.visited_on, next_visit_on: visit.next_visit_on, reason: visit.reason, doctor: visit.doctor, result: visit.result, advice: visit.advice }
-    : { ...EMPTY, visited_on: today };
+  // Becomes the saved visit after a first save whose photos did not all
+  // upload: the sheet stays open as an edit, and "Coba lagi" retries them.
+  const [visit, setVisit] = useState<Visit | undefined>(initial);
+  const [files, setFiles] = useState<HealthFile[]>(initial?.files ?? []);
+  const photos = usePendingPhotos(workspaceId, recipientId);
+  const [start, setStart] = useState<VisitInput>(() =>
+    initial
+      ? Object.fromEntries(FIELDS.map((f) => [f, initial[f]])) as unknown as VisitInput
+      : { ...EMPTY, visited_on: today }
+  );
   const [draft, setDraft] = useState<VisitInput>(start);
   // Adding asks for consent up front. Editing opens the form so a delete
   // never needs consent; a save that does comes back as
@@ -62,7 +71,7 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
   const [consentError, setConsentError] = useState<string | null>(null);
 
   const set = (field: Field) => (value: string) => setDraft((d) => ({ ...d, [field]: value }));
-  const isChanged = FIELDS.some((f) => draft[f] !== start[f]);
+  const isChanged = FIELDS.some((f) => draft[f] !== start[f]) || photos.pending.length > 0;
   const title = visit ? t("visitEditTitle") : t("visitAddTitle");
 
   const done = (message: string) => {
@@ -107,8 +116,21 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
     setFailed(null);
     const input = Object.fromEntries(FIELDS.map((f) => [f, draft[f].trim()])) as unknown as VisitInput;
     try {
-      if (visit) await visitsApi.update(workspaceId, recipientId, visit.id, input);
-      else await visitsApi.add(workspaceId, recipientId, input);
+      const res = visit
+        ? await visitsApi.update(workspaceId, recipientId, visit.id, input)
+        : await visitsApi.add(workspaceId, recipientId, input);
+      const saved = res.data;
+      if (saved && photos.pending.length > 0) {
+        setVisit(saved);
+        const failedCount = await uploadPending(saved.id);
+        if (failedCount > 0) {
+          // The visit is saved; the sheet stays open on the failed photos.
+          setDraft(input);
+          setStart(input);
+          router.refresh();
+          return;
+        }
+      }
       done(t("visitSaved"));
     } catch (err) {
       if (err instanceof APIError && err.code === "health_consent_required") {
@@ -124,6 +146,22 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
     } finally {
       setBusy(false);
     }
+  };
+
+  const uploadPending = (visitId: string) =>
+    photos.uploadAll({ visitId }, (file) => setFiles((prev) => [...prev, file]));
+
+  const pick = (list: FileList) => {
+    photos.add(list, VISIT_LIMITS.photos - files.length - photos.pending.length);
+    // A saved visit takes photos at once; a new one waits for "Simpan".
+    if (visit) void uploadPending(visit.id).then(() => router.refresh());
+  };
+
+  const removeSaved = async (id: string) => {
+    await healthFilesApi.remove(workspaceId, recipientId, id);
+    setFiles((prev) => prev.filter((f) => f.id !== id));
+    toast.success(t("photoDeleted"));
+    router.refresh();
   };
 
   const remove = async () => {
@@ -191,7 +229,7 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
       >
         <p className="pb-1 text-base text-[var(--color-text-muted)]">
           {del
-            ? t("visitDeleteBody", { date: formatVisitDay(visit?.visited_on ?? today, locale), n: visit?.files.length ?? 0 })
+            ? t("visitDeleteBody", { date: formatVisitDay(visit?.visited_on ?? today, locale), n: files.length })
             : t("discardBody")}
         </p>
       </BottomSheet>
@@ -279,6 +317,20 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
         {field("result", t("visitResult"), { max: VISIT_LIMITS.result, multiline: true })}
         {field("advice", t("visitAdvice"), { max: VISIT_LIMITS.advice, multiline: true })}
         {field("next_visit_on", t("visitNextLabel"), { type: "date", min: draft.visited_on ? dayAfter(draft.visited_on) : undefined })}
+
+        <HealthPhotos
+          files={files}
+          limit={VISIT_LIMITS.photos}
+          editable
+          pending={photos.pending}
+          onPick={pick}
+          onRemoveSaved={removeSaved}
+          onRemovePending={photos.remove}
+          onRetry={visit ? () => void uploadPending(visit.id).then(() => router.refresh()) : undefined}
+          label={t("photosVisit")}
+          addLabel={t("photosVisitAdd")}
+          idPrefix="visit"
+        />
 
         {visit && (
           <button

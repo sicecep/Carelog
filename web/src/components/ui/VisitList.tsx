@@ -5,9 +5,13 @@
 // photos) sit outside that button, so each is its own target.
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Lock, Plus, Stethoscope } from "lucide-react";
-import { formatVisitDay, type Visit } from "@/lib/visits";
+import { healthFilesApi } from "@/lib/health-files";
+import { formatVisitDay, VISIT_LIMITS, type Visit } from "@/lib/visits";
+import { HealthPhotos } from "./HealthPhotos";
 import { VisitSheet, type VisitSheetProps } from "./VisitSheet";
 
 interface VisitListProps extends Omit<VisitSheetProps, "open" | "onClose" | "visit"> {
@@ -17,8 +21,15 @@ interface VisitListProps extends Omit<VisitSheetProps, "open" | "onClose" | "vis
 export function VisitList({ visits, ...sheet }: VisitListProps) {
   const t = useTranslations("health");
   const locale = useLocale();
+  const router = useRouter();
   // undefined = closed, null = new visit.
   const [editing, setEditing] = useState<Visit | null | undefined>(undefined);
+
+  const removeFile = async (id: string) => {
+    await healthFilesApi.remove(sheet.workspaceId, sheet.recipientId, id);
+    toast.success(t("photoDeleted"));
+    router.refresh();
+  };
 
   return (
     <div className="space-y-4">
@@ -64,6 +75,17 @@ export function VisitList({ visits, ...sheet }: VisitListProps) {
                 </span>
                 <ChevronRight size={20} aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-text-muted)]" />
               </button>
+              {v.files.length > 0 && (
+                <div className="px-4 pb-4">
+                  <HealthPhotos
+                    files={v.files}
+                    limit={VISIT_LIMITS.photos}
+                    editable={false}
+                    onRemoveSaved={removeFile}
+                    idPrefix={`visit-${i}`}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

@@ -849,7 +849,9 @@
     "medicationUnrecordedTitle": "Obat belum dicatat",
     "medicationUnrecordedBody": "{medicine} untuk {recipient} jadwal {time} belum dicatat.",
     "medicationNotGivenTitle": "Obat tidak diberikan",
-    "medicationNotGivenBody": "{medicine} untuk {recipient} jadwal {time} tidak diberikan. Lihat catatannya."
+    "medicationNotGivenBody": "{medicine} untuk {recipient} jadwal {time} tidak diberikan. Lihat catatannya.",
+    "visitUpcomingTitle": "Jadwal kontrol besok",
+    "visitUpcomingBody": "Besok ada jadwal kontrol untuk {recipient}."
   },
   "pin": {
     "phoneLabel": "Nomor HP",
@@ -1606,6 +1608,29 @@
     "visitDelete": "Hapus kunjungan",
     "visitDeleteTitle": "Hapus kunjungan ini?",
     "visitDeleteBody": "{n, plural, =0 {Kunjungan {date} akan dihapus.} other {Kunjungan {date} dan # fotonya akan dihapus.}} Ini tidak bisa dibatalkan.",
-    "visitDeleted": "Kunjungan dihapus"
+    "visitDeleted": "Kunjungan dihapus",
+    "photosVisit": "Foto resep atau hasil lab",
+    "photosVisitAdd": "Tambah foto resep atau hasil lab",
+    "photosVaccine": "Foto buku KIA",
+    "photosVaccineAdd": "Tambah foto buku KIA",
+    "photosCount": "{n} dari {max}",
+    "photosMax": "Maksimal {max} foto",
+    "photosFailed": "{n} foto gagal diunggah.",
+    "photoUploading": "Foto sedang diunggah",
+    "photoFailedTile": "Foto gagal diunggah",
+    "photoRemovePending": "Batalkan foto",
+    "photoOpen": "Buka foto {i}",
+    "photoViewerTitle": "Foto {i} dari {n}",
+    "photoPrev": "Sebelumnya",
+    "photoNext": "Berikutnya",
+    "photoDelete": "Hapus foto",
+    "photoDeleteTitle": "Hapus foto ini?",
+    "photoDeleteBody": "Foto akan dihapus dan tidak bisa dikembalikan.",
+    "photoDeleted": "Foto dihapus",
+    "photoBroken": "Foto belum bisa dibuka",
+    "photoLimitReached": "Sudah ada {max} foto, batas maksimum.",
+    "photoStorageUnavailable": "Foto belum bisa disimpan saat ini. Coba lagi nanti.",
+    "photoInvalid": "Foto ini tidak bisa dipakai. Pilih foto JPEG, PNG, WebP atau HEIC di bawah 5 MB.",
+    "photoUploadFailed": "Foto gagal diunggah."
   }
 }

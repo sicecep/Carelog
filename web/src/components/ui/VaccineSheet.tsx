@@ -1,7 +1,7 @@
 "use client";
 
-// Catatan vaksin (docs/design/health-records.md §4.1, mockup 7 without the
-// photo button). Only the name and the date are required; the date may be
+// Catatan vaksin (docs/design/health-records.md §4.1 and §5, mockups 7 and
+// 21). Only the name and the date are required; the date may be
 // known to the day, the month or only the year. The consent step comes first
 // when adding while consent is missing. Editing adds a confirmed delete.
 
@@ -14,8 +14,10 @@ import { cn } from "@/lib/utils";
 import { APIError } from "@/lib/api-client";
 import { DATE_PRECISIONS, type DatePrecision } from "@/lib/constants.generated";
 import { apiErrorField, HEALTH_LIMITS, healthApi, partialDatePrecision, type Vaccination } from "@/lib/health";
+import { healthFilesApi, PHOTO_LIMITS, type HealthFile } from "@/lib/health-files";
 import { BottomSheet } from "./BottomSheet";
 import { HealthConsent } from "./HealthConsent";
+import { HealthPhotos, usePendingPhotos } from "./HealthPhotos";
 import { CHIP, CHIP_ON } from "./sheet-fields";
 
 export const VACCINE_SUGGESTIONS = ["BCG", "Polio", "DPT", "MR", "PCV", "Influenza", "Hepatitis B", "COVID-19"] as const;
@@ -60,13 +62,18 @@ function VaccineForm({
   recipientName,
   birthDate,
   today,
-  vaccination,
+  vaccination: initial,
   consentRequired,
 }: VaccineSheetProps) {
   const t = useTranslations("health");
   const locale = useLocale();
   const router = useRouter();
-  const start = initialDate(vaccination);
+  // Becomes the saved record after a first save whose photos did not all
+  // upload: the sheet stays open as an edit, and "Coba lagi" retries them.
+  const [vaccination, setVaccination] = useState<Vaccination | undefined>(initial);
+  const [files, setFiles] = useState<HealthFile[]>(initial?.files ?? []);
+  const photos = usePendingPhotos(workspaceId, recipientId);
+  const start = initialDate(initial);
   const [name, setName] = useState(vaccination?.vaccine_name ?? "");
   const [precision, setPrecision] = useState<DatePrecision>(start.precision);
   const [date, setDate] = useState(start.date);
@@ -94,8 +101,8 @@ function VaccineForm({
   const hasInput = Boolean(name.trim() || givenOn || dose.trim() || place.trim() || note.trim());
   const isChanged = vaccination
     ? name !== vaccination.vaccine_name || givenOn !== vaccination.given_on || dose !== vaccination.dose_label ||
-      place !== vaccination.place || note !== vaccination.note
-    : hasInput;
+      place !== vaccination.place || note !== vaccination.note || photos.pending.length > 0
+    : hasInput || photos.pending.length > 0;
   const title = vaccination ? t("vaccineEditTitle") : t("vaccineTitle");
 
   const done = (message: string) => {
@@ -139,8 +146,18 @@ function VaccineForm({
     setFailed(null);
     const input = { vaccine_name: name.trim(), given_on: givenOn, dose_label: dose.trim(), place: place.trim(), note: note.trim() };
     try {
-      if (vaccination) await healthApi.updateVaccination(workspaceId, recipientId, vaccination.id, input);
-      else await healthApi.addVaccination(workspaceId, recipientId, input);
+      const res = vaccination
+        ? await healthApi.updateVaccination(workspaceId, recipientId, vaccination.id, input)
+        : await healthApi.addVaccination(workspaceId, recipientId, input);
+      const saved = res.data;
+      if (saved && photos.pending.length > 0) {
+        setVaccination({ ...saved, ...input });
+        if ((await uploadPending(saved.id)) > 0) {
+          // The record is saved; the sheet stays open on the failed photos.
+          router.refresh();
+          return;
+        }
+      }
       done(t("vaccineSaved"));
     } catch (err) {
       if (err instanceof APIError && err.code === "health_consent_required") {
@@ -157,6 +174,22 @@ function VaccineForm({
     } finally {
       setBusy(false);
     }
+  };
+
+  const uploadPending = (vaccinationId: string) =>
+    photos.uploadAll({ vaccinationId }, (file) => setFiles((prev) => [...prev, file]));
+
+  const pick = (list: FileList) => {
+    photos.add(list, PHOTO_LIMITS.vaccination - files.length - photos.pending.length);
+    // A saved record takes photos at once; a new one waits for "Simpan".
+    if (vaccination) void uploadPending(vaccination.id).then(() => router.refresh());
+  };
+
+  const removeSaved = async (id: string) => {
+    await healthFilesApi.remove(workspaceId, recipientId, id);
+    setFiles((prev) => prev.filter((f) => f.id !== id));
+    toast.success(t("photoDeleted"));
+    router.refresh();
   };
 
   const remove = async () => {
@@ -383,6 +416,20 @@ function VaccineForm({
           />
           {errorLine("note")}
         </div>
+
+        <HealthPhotos
+          files={files}
+          limit={PHOTO_LIMITS.vaccination}
+          editable
+          pending={photos.pending}
+          onPick={pick}
+          onRemoveSaved={removeSaved}
+          onRemovePending={photos.remove}
+          onRetry={vaccination ? () => void uploadPending(vaccination.id).then(() => router.refresh()) : undefined}
+          label={t("photosVaccine")}
+          addLabel={t("photosVaccineAdd")}
+          idPrefix="vaccine"
+        />
 
         {vaccination && (
           <button
