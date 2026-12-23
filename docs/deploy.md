@@ -3,8 +3,8 @@
 CareLog runs in two environments, each on its own Tencent Cloud VPS. The
 `carelog.id` domain is registered at Hostinger, and its DNS is served by
 Cloudflare. The app lives on `app.carelog.id`; the marketing website on
-`carelog.id` and `www.carelog.id` is a separate project hosted on Vercel or
-Netlify and is not covered here.
+`carelog.id` and `www.carelog.id` is a separate project on Cloudflare Pages
+and is not covered here.
 
 This page covers what the two servers share: architecture, DNS, server
 setup, GitHub, and day-to-day operation. Each environment has its own page
@@ -152,13 +152,13 @@ the key again. Step 4 installs them.
 |---|---|---|---|
 | A | `app` | production VPS public IP | Proxied |
 | A | `dev` | development VPS public IP | Proxied |
-| A / CNAME | `@`, `www` | as given by Vercel or Netlify for the website | DNS only |
+| CNAME | `@`, `www` | created by Cloudflare Pages (Custom domains tab) | Proxied |
 | TXT / MX | as given by Resend | | DNS only |
 
 The `app` and `dev` records must stay **Proxied** (orange cloud): the servers
 only accept HTTPS from Cloudflare, so a grey-clouded record stops working.
-The website records stay **DNS only**, as Vercel and Netlify ask, so they can
-issue their own certificates.
+Don't create the website records by hand: adding `carelog.id` and
+`www.carelog.id` under the Pages project's **Custom domains** creates them.
 
 ## 3. Create the Tencent Cloud VPS
 
