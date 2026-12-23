@@ -17,6 +17,7 @@ import (
 
 	"github.com/sicecep/carelog/internal/domain"
 	"github.com/sicecep/carelog/internal/healthcrypto"
+	"github.com/sicecep/carelog/internal/media"
 	store "github.com/sicecep/carelog/internal/store/generated"
 )
 
@@ -29,7 +30,10 @@ type HealthService struct {
 	// Cipher is nil in development without HEALTH_DATA_KEYS; card and
 	// overview then answer ErrHealthUnavailable.
 	Cipher *healthcrypto.Cipher
-	Now    func() time.Time
+	// Files stores health photos privately; nil refuses uploads with
+	// ErrHealthStorageUnavailable (RFC §21.6).
+	Files media.PrivateStore
+	Now   func() time.Time
 }
 
 // Allergy is one allergy on the card.
@@ -93,6 +97,8 @@ type HealthOverview struct {
 	Allergies        []Allergy            `json:"allergies"`
 	VaccinationCount int64                `json:"vaccination_count"`
 	Medication       MedicationSummary    `json:"medication"`
+	// Visits is set for owners only (HRC-004 (5)).
+	Visits *VisitSummary `json:"visits"`
 	// Owner is set for caregivers only, and only when the owner has a phone.
 	Owner *OwnerContact `json:"owner"`
 }
@@ -386,6 +392,12 @@ func (s *HealthService) Overview(ctx context.Context, a HealthActor) (HealthOver
 	ov.Medication, err = s.medicationSummary(ctx, a)
 	if err != nil {
 		return HealthOverview{}, err
+	}
+	if CanAccessHealth(a.Role, HealthSectionVisits, false) {
+		ov.Visits, err = s.visitSummary(ctx, a)
+		if err != nil {
+			return HealthOverview{}, err
+		}
 	}
 	if a.Role == domain.RoleCaregiver {
 		ov.Owner, err = s.ownerContact(ctx, a)

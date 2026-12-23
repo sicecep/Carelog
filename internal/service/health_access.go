@@ -22,12 +22,18 @@ const (
 	HealthSectionVaccines HealthSection = "vaccines"
 	// HealthSectionMedication covers plans; recording a dose is CanRecordDose.
 	HealthSectionMedication HealthSection = "medication"
+	// HealthSectionVisits is doctor visits and their photos: owner only
+	// (HRC-004 (5), confirmed 2026-12-18).
+	HealthSectionVisits HealthSection = "visits"
 )
 
 // CanAccessHealth is the single access rule for health data (RFC §21.4):
 // the owner reads and writes, a caregiver reads, nobody else sees anything.
 // Caregivers additionally pass RequireAssignmentAccess in the router.
 func CanAccessHealth(role domain.Role, section HealthSection, write bool) bool {
+	if section == HealthSectionVisits {
+		return role == domain.RoleOwner
+	}
 	switch section {
 	case HealthSectionOverview, HealthSectionCard, HealthSectionVaccines, HealthSectionMedication:
 	default:

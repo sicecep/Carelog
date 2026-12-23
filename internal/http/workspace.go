@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sicecep/carelog/internal/http/middleware"
 	"github.com/sicecep/carelog/internal/service"
@@ -15,6 +16,9 @@ import (
 // WorkspaceHandlers owns the workspace settings endpoints.
 type WorkspaceHandlers struct {
 	Queries *store.Queries
+	// Pool runs the workspace delete in one transaction with the health
+	// folder's deletion queue entry.
+	Pool *pgxpool.Pool
 }
 
 // RegisterWorkspaceRoutes mounts the settings endpoints on the authenticated,
@@ -116,7 +120,7 @@ func (h *WorkspaceHandlers) handleDeleteWorkspace(w http.ResponseWriter, r *http
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: "invalid JSON"}}}
 	}
 
-	if err := service.DeleteWorkspace(r.Context(), h.Queries, workspaceID, role, req.ConfirmName); err != nil {
+	if err := service.DeleteWorkspace(r.Context(), h.Pool, workspaceID, role, req.ConfirmName); err != nil {
 		return err
 	}
 

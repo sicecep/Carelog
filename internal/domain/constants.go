@@ -617,6 +617,9 @@ const (
 	// NotificationMedicationNotGiven: a dose recorded as refused or skipped
 	// (HRC-002 criterion 8).
 	NotificationMedicationNotGiven NotificationType = "medication_not_given"
+	// NotificationHealthVisitUpcoming: a doctor's check-up is tomorrow
+	// (HRC-004). Sent to owners from 09.00 workspace time the day before.
+	NotificationHealthVisitUpcoming NotificationType = "health_visit_upcoming"
 )
 
 // NotificationTypes lists every valid NotificationType.
@@ -627,6 +630,7 @@ var NotificationTypes = []NotificationType{
 	NotificationUsernameChanged,
 	NotificationMedicationUnrecorded,
 	NotificationMedicationNotGiven,
+	NotificationHealthVisitUpcoming,
 }
 
 func (n NotificationType) String() string { return string(n) }
