@@ -100,3 +100,18 @@ type="month">`); **Dosis** (boleh kosong); **Tempat** (boleh kosong); **Catatan*
 
 Editing adds "Hapus catatan" under the form. It opens a confirm step "Hapus catatan vaksin
 {name}?" with "Batal" (focused) and "Hapus".
+
+## 5. Step 3: doctor visits and health photos (mockups 16–22)
+
+Approved 2026-12-23 without changes ([step3.html](health-mockups/step3.html),
+[step3-screens.png](health-mockups/step3-screens.png)). PRD §6.12 HRC-003 (6) and HRC-004.
+
+| # | Screen | Rules |
+|---|---|---|
+| 16 | Kunjungan dokter (`/recipients/[id]/health/visits`, owner only) | Next check-up card ("Kontrol berikutnya", date) when there is one. Visit cards newest first: date (muted), reason (heading), doctor or clinic, "Kata dokter". A 72px thumbnail strip: a thumbnail opens the viewer (19); the rest of the card opens the edit sheet (18). Footer: lock icon + "Hanya pengelola yang bisa melihat ini." and "Tambah kunjungan". |
+| 17 | Tambah kunjungan sheet | Tanggal and Alasan required; Dokter atau klinik, Kata dokter, Saran and "Kontrol berikutnya (boleh kosong)" optional. Photos ("Foto resep atau hasil lab", counter "{n} dari 10") can be picked before saving; they upload once the visit exists. "Simpan kunjungan". |
+| 18 | Ubah kunjungan | Same sheet; saved photos each carry a remove button with a 48px target. "Simpan perubahan", then "Hapus kunjungan" → "Hapus kunjungan ini?" "Kunjungan {date} dan {n} fotonya akan dihapus. Ini tidak bisa dibatalkan." with "Batal" focused. |
+| 19 | Photo viewer | Full screen, "Tutup" and "{i} dari {n}". Owner only: "Hapus foto" → "Hapus foto ini?" with "Batal" focused. |
+| 20 | Upload states | Uploading tile with a spinner; a failed tile plus "1 foto gagal diunggah." and "Coba lagi"; at the limit the add button is disabled and reads "Maksimal 10 foto" (vaccines: 5); an expired link reloads the page once, then the tile reads "Foto belum bisa dibuka" with "Coba lagi". |
+| 21 | Vaccines | The vaccine sheet (§4.1) gains "Foto buku KIA" ("{n} dari 5") and "Tambah foto buku KIA". Rows with photos show a 56px thumbnail; caregivers see and open photos but cannot add or remove them. |
+| 22 | Bell | "Besok ada jadwal kontrol untuk {name}." Opens Kunjungan dokter. Owners only. |
