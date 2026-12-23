@@ -13,7 +13,7 @@ import { CircleAlert, Loader2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { APIError } from "@/lib/api-client";
 import { apiErrorField, healthApi } from "@/lib/health";
-import { healthFilesApi, type HealthFile } from "@/lib/health-files";
+import { healthFilesApi, mergeFiles, type HealthFile } from "@/lib/health-files";
 import { dayAfter, formatVisitDay, VISIT_LIMITS, visitsApi, type Visit, type VisitInput } from "@/lib/visits";
 import { BottomSheet } from "./BottomSheet";
 import { HealthConsent } from "./HealthConsent";
@@ -29,8 +29,10 @@ export interface VisitSheetProps {
   birthDate?: string;
   /** The workspace's today, YYYY-MM-DD; the latest visit date offered. */
   today: string;
-  /** Set when editing. */
+  /** Set when editing; the list's current copy, so photo links stay fresh. */
   visit?: Visit;
+  /** A new visit was saved but the sheet stays open (photos left to retry). */
+  onSaved?: (id: string) => void;
   consentRequired: boolean;
 }
 
@@ -46,18 +48,21 @@ export function VisitSheet(props: VisitSheetProps) {
   return <VisitForm {...props} />;
 }
 
-function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate, today, visit: initial, consentRequired }: VisitSheetProps) {
+function VisitForm({ onClose, onSaved, workspaceId, recipientId, recipientName, birthDate, today, visit: current, consentRequired }: VisitSheetProps) {
   const t = useTranslations("health");
   const locale = useLocale();
   const router = useRouter();
-  // Becomes the saved visit after a first save whose photos did not all
-  // upload: the sheet stays open as an edit, and "Coba lagi" retries them.
-  const [visit, setVisit] = useState<Visit | undefined>(initial);
-  const [files, setFiles] = useState<HealthFile[]>(initial?.files ?? []);
+  // The saved visit after a first save whose photos did not all upload: the
+  // sheet stays open as an edit, and "Coba lagi" retries them.
+  const [saved, setSaved] = useState<Visit | undefined>();
+  const visit = current ?? saved;
   const photos = usePendingPhotos(workspaceId, recipientId);
+  const [uploaded, setUploaded] = useState<HealthFile[]>([]);
+  const [deleted, setDeleted] = useState<string[]>([]);
+  const files = mergeFiles(visit?.files ?? [], uploaded, deleted);
   const [start, setStart] = useState<VisitInput>(() =>
-    initial
-      ? Object.fromEntries(FIELDS.map((f) => [f, initial[f]])) as unknown as VisitInput
+    current
+      ? Object.fromEntries(FIELDS.map((f) => [f, current[f]])) as unknown as VisitInput
       : { ...EMPTY, visited_on: today }
   );
   const [draft, setDraft] = useState<VisitInput>(start);
@@ -119,14 +124,15 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
       const res = visit
         ? await visitsApi.update(workspaceId, recipientId, visit.id, input)
         : await visitsApi.add(workspaceId, recipientId, input);
-      const saved = res.data;
-      if (saved && photos.pending.length > 0) {
-        setVisit(saved);
-        const failedCount = await uploadPending(saved.id);
+      const stored = res.data;
+      if (stored && photos.pending.length > 0) {
+        setSaved(stored);
+        const failedCount = await uploadPending(stored.id);
         if (failedCount > 0) {
           // The visit is saved; the sheet stays open on the failed photos.
           setDraft(input);
           setStart(input);
+          onSaved?.(stored.id);
           router.refresh();
           return;
         }
@@ -149,7 +155,7 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
   };
 
   const uploadPending = (visitId: string) =>
-    photos.uploadAll({ visitId }, (file) => setFiles((prev) => [...prev, file]));
+    photos.uploadAll({ visitId }, (file) => setUploaded((prev) => [...prev, file]));
 
   const pick = (list: FileList) => {
     photos.add(list, VISIT_LIMITS.photos - files.length - photos.pending.length);
@@ -159,7 +165,7 @@ function VisitForm({ onClose, workspaceId, recipientId, recipientName, birthDate
 
   const removeSaved = async (id: string) => {
     await healthFilesApi.remove(workspaceId, recipientId, id);
-    setFiles((prev) => prev.filter((f) => f.id !== id));
+    setDeleted((prev) => [...prev, id]);
     toast.success(t("photoDeleted"));
     router.refresh();
   };

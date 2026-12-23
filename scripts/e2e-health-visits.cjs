@@ -233,6 +233,12 @@ async function main() {
       if (req.headers()["rsc"] === "1" && req.url().includes("/health/visits")) refreshes++;
     };
     page.on("request", countRefresh);
+    // Records whether "Foto belum bisa dibuka" ever appears on the page.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector("[data-testid$='-broken'], [data-testid$='-thumb-broken']")) window.__sawBroken = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
     await page.goto(`${base}/health/visits`, { waitUntil: "networkidle" });
     await page.waitForFunction(
       () => {
@@ -250,6 +256,7 @@ async function main() {
     const loaded = await page.locator("[data-testid='visit-0-thumb-0'] img").evaluate((img) => img.complete && img.naturalWidth > 0).catch(() => false);
     check("6a. photo shows after the refresh", loaded && (await page.locator("[data-testid='visit-0-broken']").count()) === 0, `hits ${imageHits}`);
     check("6b. exactly one refresh", refreshes === 1, String(refreshes));
+    check("6c. no broken notice during the silent refresh", !(await page.evaluate(() => window.__sawBroken === true)));
 
     // ── 7. Reminder in the bell ─────────────────────────────────────────
     const payload = JSON.stringify({ recipient_id: rec, recipient_name: OMA, next_visit_on: nextVisit });
@@ -324,6 +331,73 @@ async function main() {
       widths.push(await p.evaluate(() => document.documentElement.scrollWidth));
     }
     check("10b. no horizontal scroll at 360px", widths.every((w) => w <= VIEWPORT.width), widths.join(","));
+
+    // ── 11. Expired links in the viewer and the sheet ───────────────────
+    // Every URL signed for the first load expires; a refresh signs new ones.
+    for (const i of [2, 3]) await upload(page, `/vaccinations/${vacId}/files`, i);
+    const expireAfterLoad = async (open) => {
+      let expired = false;
+      let loadMark = 0;
+      const signedAt = (url) => Number(new URL(url).searchParams.get("ik-t") || 0);
+      await page.route(IMAGE_HOST, async (r) => {
+        const t = signedAt(r.request().url());
+        if (!expired) loadMark = Math.max(loadMark, t);
+        if (expired && t <= loadMark) return r.fulfill({ status: 401, body: "expired" });
+        return r.fulfill({ status: 200, contentType: "image/png", body: PNG });
+      });
+      await page.goto(`${base}/health/vaccines`, { waitUntil: "networkidle" });
+      loadMark = Math.max(loadMark, ...(await page.$$eval("[data-testid='vaccine-list'] img", (els) => els.map((e) => e.src))).map(signedAt));
+      await page.waitForTimeout(EXPIRED_DELAY_MS);
+      expired = true;
+      await open();
+      await page.waitForTimeout(3000);
+    };
+    const imagesLoaded = (sel) =>
+      page.$$eval(sel, (els) => els.length > 0 && els.every((e) => e.complete && e.naturalWidth > 0));
+
+    await expireAfterLoad(async () => {
+      await page.click("[data-testid='vaccine-0-thumb-0']");
+      await page.waitForSelector("[data-testid='photo-viewer']");
+      await page.click("[data-testid='photo-next']");
+    });
+    check("11a. viewer re-signs an expired photo", await imagesLoaded("[data-testid='photo-viewer'] img"));
+    await page.keyboard.press("Escape");
+    await page.unroute(IMAGE_HOST);
+    await serveImages(page);
+
+    await expireAfterLoad(async () => {
+      await page.click("[data-testid='vaccine-row-0']");
+      await page.waitForSelector("[data-testid='vaccine-sheet']");
+    });
+    const sheetThumbs = "[data-testid='vaccine-thumbs'] img";
+    check("11b. sheet re-signs expired photos", (await page.locator(sheetThumbs).count()) === 3 && (await imagesLoaded(sheetThumbs)) &&
+      (await page.locator("[data-testid='vaccine-broken']").count()) === 0);
+    await page.keyboard.press("Escape");
+    await page.unroute(IMAGE_HOST);
+    await serveImages(page);
+
+    // ── 12. Picking while an upload runs ────────────────────────────────
+    // Holds each upload so a second pick lands mid-flight.
+    await page.route("**/health/visits/*/files", async (r) => {
+      await new Promise((res) => setTimeout(res, 1500));
+      await r.continue();
+    });
+    const savedBefore = Number(sql(`SELECT count(*) FROM health_files WHERE visit_id='${visitId}'`)[0][0]);
+    await page.goto(`${base}/health/visits`, { waitUntil: "networkidle" });
+    await page.click("[data-testid='visit-row-0']");
+    await page.waitForSelector("[data-testid='visit-sheet']");
+    await page.setInputFiles("#visit-photo-input", [photoFile("a"), photoFile("b")]);
+    await page.waitForSelector("[data-testid='visit-pending-uploading']");
+    await page.setInputFiles("#visit-photo-input", [photoFile("c"), photoFile("d")]);
+    // Takes back the last photo while it still waits.
+    await page.locator("[data-testid='visit-pending-waiting'] button").last().click();
+    await page.waitForFunction(() => !document.querySelector("[data-testid^='visit-pending-']"), null, { timeout: 20000 }).catch(() => {});
+    await page.unroute("**/health/visits/*/files");
+    const savedAfter = Number(sql(`SELECT count(*) FROM health_files WHERE visit_id='${visitId}'`)[0][0]);
+    check("12a. each kept photo uploads once, the removed one never", savedAfter === savedBefore + 3, `${savedBefore}→${savedAfter}`);
+    check("12b. the sheet shows them all", (await page.locator("[data-testid='visit-thumbs'] img").count()) === savedAfter);
+    await page.keyboard.press("Escape");
+
     check("10c. no page errors", pageErrors.length === 0, pageErrors.join(" | "));
   } catch (e) {
     check("FATAL: run completed without throwing", false, String(e).slice(0, 400));

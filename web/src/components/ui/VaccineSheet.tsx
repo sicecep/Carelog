@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { APIError } from "@/lib/api-client";
 import { DATE_PRECISIONS, type DatePrecision } from "@/lib/constants.generated";
 import { apiErrorField, HEALTH_LIMITS, healthApi, partialDatePrecision, type Vaccination } from "@/lib/health";
-import { healthFilesApi, PHOTO_LIMITS, type HealthFile } from "@/lib/health-files";
+import { healthFilesApi, mergeFiles, PHOTO_LIMITS, type HealthFile } from "@/lib/health-files";
 import { BottomSheet } from "./BottomSheet";
 import { HealthConsent } from "./HealthConsent";
 import { HealthPhotos, usePendingPhotos } from "./HealthPhotos";
@@ -35,8 +35,10 @@ export interface VaccineSheetProps {
   birthDate?: string;
   /** The workspace's today, YYYY-MM-DD; the latest date offered. */
   today: string;
-  /** Set when editing. */
+  /** Set when editing; the list's current copy, so photo links stay fresh. */
   vaccination?: Vaccination;
+  /** A new record was saved but the sheet stays open (photos left to retry). */
+  onSaved?: (id: string) => void;
   consentRequired: boolean;
 }
 
@@ -57,23 +59,29 @@ function initialDate(v?: Vaccination) {
 
 function VaccineForm({
   onClose,
+  onSaved,
   workspaceId,
   recipientId,
   recipientName,
   birthDate,
   today,
-  vaccination: initial,
+  vaccination: current,
   consentRequired,
 }: VaccineSheetProps) {
   const t = useTranslations("health");
   const locale = useLocale();
   const router = useRouter();
-  // Becomes the saved record after a first save whose photos did not all
+  // The record as last saved here, after a save whose photos did not all
   // upload: the sheet stays open as an edit, and "Coba lagi" retries them.
-  const [vaccination, setVaccination] = useState<Vaccination | undefined>(initial);
-  const [files, setFiles] = useState<HealthFile[]>(initial?.files ?? []);
+  // Its fields are the baseline for "changed"; photos come from the list's
+  // current copy, whose links a refresh re-signs.
+  const [saved, setSaved] = useState<Vaccination | undefined>();
+  const vaccination = saved ?? current;
   const photos = usePendingPhotos(workspaceId, recipientId);
-  const start = initialDate(initial);
+  const [uploaded, setUploaded] = useState<HealthFile[]>([]);
+  const [deleted, setDeleted] = useState<string[]>([]);
+  const files = mergeFiles((current ?? saved)?.files ?? [], uploaded, deleted);
+  const start = initialDate(current);
   const [name, setName] = useState(vaccination?.vaccine_name ?? "");
   const [precision, setPrecision] = useState<DatePrecision>(start.precision);
   const [date, setDate] = useState(start.date);
@@ -149,11 +157,12 @@ function VaccineForm({
       const res = vaccination
         ? await healthApi.updateVaccination(workspaceId, recipientId, vaccination.id, input)
         : await healthApi.addVaccination(workspaceId, recipientId, input);
-      const saved = res.data;
-      if (saved && photos.pending.length > 0) {
-        setVaccination({ ...saved, ...input });
-        if ((await uploadPending(saved.id)) > 0) {
+      const stored = res.data;
+      if (stored && photos.pending.length > 0) {
+        setSaved({ ...stored, ...input });
+        if ((await uploadPending(stored.id)) > 0) {
           // The record is saved; the sheet stays open on the failed photos.
+          onSaved?.(stored.id);
           router.refresh();
           return;
         }
@@ -177,7 +186,7 @@ function VaccineForm({
   };
 
   const uploadPending = (vaccinationId: string) =>
-    photos.uploadAll({ vaccinationId }, (file) => setFiles((prev) => [...prev, file]));
+    photos.uploadAll({ vaccinationId }, (file) => setUploaded((prev) => [...prev, file]));
 
   const pick = (list: FileList) => {
     photos.add(list, PHOTO_LIMITS.vaccination - files.length - photos.pending.length);
@@ -187,7 +196,7 @@ function VaccineForm({
 
   const removeSaved = async (id: string) => {
     await healthFilesApi.remove(workspaceId, recipientId, id);
-    setFiles((prev) => prev.filter((f) => f.id !== id));
+    setDeleted((prev) => [...prev, id]);
     toast.success(t("photoDeleted"));
     router.refresh();
   };

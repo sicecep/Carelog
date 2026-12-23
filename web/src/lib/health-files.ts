@@ -22,6 +22,16 @@ export interface FileParent {
 
 const base = (recipientId: string) => `/api/v1/recipients/${recipientId}/health`;
 
+/**
+ * A sheet's photos: the record's saved files (re-signed on every refresh),
+ * plus ones uploaded in the sheet that the record does not list yet, minus
+ * ones deleted in the sheet.
+ */
+export function mergeFiles(saved: HealthFile[], uploaded: HealthFile[], deleted: string[]): HealthFile[] {
+  const known = new Set(saved.map((f) => f.id));
+  return [...saved, ...uploaded.filter((f) => !known.has(f.id))].filter((f) => !deleted.includes(f.id));
+}
+
 export const healthFilesApi = {
   /** Compress first (lib/photo.ts); the server caps a photo at 5MB. */
   upload: (workspaceId: string, recipientId: string, parent: FileParent, photo: Blob) => {

@@ -22,8 +22,9 @@ export function VisitList({ visits, ...sheet }: VisitListProps) {
   const t = useTranslations("health");
   const locale = useLocale();
   const router = useRouter();
-  // undefined = closed, null = new visit.
-  const [editing, setEditing] = useState<Visit | null | undefined>(undefined);
+  // undefined = closed, null = new visit. An ID, not a copy: the sheet reads
+  // the current visit, whose photo links a refresh has re-signed.
+  const [editing, setEditing] = useState<string | null | undefined>(undefined);
 
   const removeFile = async (id: string) => {
     await healthFilesApi.remove(sheet.workspaceId, sheet.recipientId, id);
@@ -45,7 +46,7 @@ export function VisitList({ visits, ...sheet }: VisitListProps) {
             <li key={v.id} className="card p-0" data-testid={`visit-card-${i}`}>
               <button
                 type="button"
-                onClick={() => setEditing(v)}
+                onClick={() => setEditing(v.id)}
                 data-testid={`visit-row-${i}`}
                 className="flex min-h-[72px] w-full items-start gap-3 rounded-[inherit] p-4 text-left transition-colors hover:bg-[var(--color-surface-hover)]"
               >
@@ -100,7 +101,13 @@ export function VisitList({ visits, ...sheet }: VisitListProps) {
         {t("visitAdd")}
       </button>
 
-      <VisitSheet {...sheet} open={editing !== undefined} visit={editing ?? undefined} onClose={() => setEditing(undefined)} />
+      <VisitSheet
+        {...sheet}
+        open={editing !== undefined}
+        visit={editing ? visits.find((v) => v.id === editing) : undefined}
+        onSaved={setEditing}
+        onClose={() => setEditing(undefined)}
+      />
     </div>
   );
 }

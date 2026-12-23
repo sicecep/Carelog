@@ -5,7 +5,7 @@
 // that expire after 15 minutes; photos picked before the record exists wait
 // as previews and upload one by one once it is saved.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, CircleAlert, ImageOff, ImagePlus, Loader2, RefreshCw, Trash2, X } from "lucide-react";
@@ -41,6 +41,68 @@ function claimRefresh(pathname: string): boolean {
 /** "Coba lagi" refreshes on request and restarts the guard window. */
 function forceRefresh(pathname: string) {
   refreshedAt.set(pathname, Date.now());
+}
+
+// True while a refresh for expired links is in flight, shared by every photo
+// strip on the page: a photo failing then waits for the new links instead of
+// showing "Foto belum bisa dibuka".
+let resigning = false;
+const resignListeners = new Set<() => void>();
+function setResigning(value: boolean) {
+  resigning = value;
+  resignListeners.forEach((listener) => listener());
+}
+function subscribeResigning(listener: () => void) {
+  resignListeners.add(listener);
+  return () => {
+    resignListeners.delete(listener);
+  };
+}
+
+/**
+ * Signed links and their failures. onError refreshes once per guard window
+ * for new links; a photo still failing after that is broken.
+ */
+function useSignedImages() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [broken, setBroken] = useState<Set<string>>(new Set());
+  const [isPending, startTransition] = useTransition();
+  const owns = useRef(false);
+  const waiting = useSyncExternalStore(subscribeResigning, () => resigning, () => false);
+
+  const refresh = useCallback(() => {
+    owns.current = true;
+    setResigning(true);
+    startTransition(() => router.refresh());
+  }, [router]);
+
+  useEffect(() => {
+    if (!isPending && owns.current) {
+      owns.current = false;
+      setResigning(false);
+    }
+  }, [isPending]);
+  useEffect(
+    () => () => {
+      if (owns.current) setResigning(false);
+    },
+    []
+  );
+
+  const onError = (url: string) => {
+    if (claimRefresh(pathname)) refresh();
+    // Keyed by URL: a refresh brings a new URL, which renders again.
+    setBroken((prev) => new Set(prev).add(url));
+  };
+  const retry = () => {
+    forceRefresh(pathname);
+    setBroken(new Set());
+    refresh();
+  };
+  /** "waiting" while new links are on their way; "broken" after that. */
+  const status = (url: string): "ok" | "waiting" | "broken" => (!broken.has(url) ? "ok" : waiting ? "waiting" : "broken");
+  return { onError, retry, status };
 }
 
 function uploadError(err: unknown): string {
@@ -88,25 +150,37 @@ export function usePendingPhotos(workspaceId: string, recipientId: string) {
     [setPending]
   );
 
-  /** Uploads every waiting or failed photo; returns how many failed. */
+  // The one upload loop in flight. A pick or "Coba lagi" while it runs only
+  // queues photos; the loop takes each photo once, at the moment it starts it,
+  // so a photo is never uploaded twice and a removed one never at all.
+  const running = useRef<Promise<number> | null>(null);
+
+  /** Uploads every waiting or failed photo; resolves to how many failed. */
   const uploadAll = useCallback(
-    async (parent: FileParent, onUploaded: (file: HealthFile) => void): Promise<number> => {
-      let failed = 0;
-      for (const photo of ref.current.filter((p) => p.status !== "uploading")) {
-        setPending((prev) => prev.map((p) => (p.key === photo.key ? { ...p, status: "uploading", error: undefined } : p)));
-        try {
-          const blob = await compressPhoto(photo.file);
-          const res = await healthFilesApi.upload(workspaceId, recipientId, parent, blob);
-          if (!res.data) throw new Error("upload: empty response");
-          onUploaded(res.data);
-          remove(photo.key);
-        } catch (err) {
-          failed++;
-          const error = uploadError(err);
-          setPending((prev) => prev.map((p) => (p.key === photo.key ? { ...p, status: "failed", error } : p)));
+    (parent: FileParent, onUploaded: (file: HealthFile) => void): Promise<number> => {
+      setPending((prev) => prev.map((p) => (p.status === "failed" ? { ...p, status: "waiting", error: undefined } : p)));
+      if (running.current) return running.current;
+      running.current = (async () => {
+        let failed = 0;
+        for (let photo = ref.current.find((p) => p.status === "waiting"); photo; photo = ref.current.find((p) => p.status === "waiting")) {
+          const key = photo.key;
+          setPending((prev) => prev.map((p) => (p.key === key ? { ...p, status: "uploading" } : p)));
+          try {
+            const blob = await compressPhoto(photo.file);
+            const res = await healthFilesApi.upload(workspaceId, recipientId, parent, blob);
+            if (!res.data) throw new Error("upload: empty response");
+            onUploaded(res.data);
+            remove(key);
+          } catch (err) {
+            failed++;
+            const error = uploadError(err);
+            setPending((prev) => prev.map((p) => (p.key === key ? { ...p, status: "failed", error } : p)));
+          }
         }
-      }
-      return failed;
+        running.current = null;
+        return failed;
+      })();
+      return running.current;
     },
     [workspaceId, recipientId, remove, setPending]
   );
@@ -155,27 +229,15 @@ export function HealthPhotos({
   maxThumbs,
 }: HealthPhotosProps) {
   const t = useTranslations("health");
-  const router = useRouter();
-  const pathname = usePathname();
+  const images = useSignedImages();
   // [index, confirming] while the viewer is open.
   const [viewing, setViewing] = useState<{ index: number; confirm: boolean } | null>(null);
-  const [broken, setBroken] = useState<Set<string>>(new Set());
   const count = files.length + pending.length;
   const full = count >= limit;
   const failed = pending.filter((p) => p.status === "failed");
   const thumb = size === "md" ? "h-18 w-18" : "h-14 w-14";
 
-  const onImageError = (file: HealthFile) => {
-    if (claimRefresh(pathname)) router.refresh();
-    // Keyed by URL: a refresh brings a new URL, which renders again.
-    setBroken((prev) => new Set(prev).add(file.url));
-  };
-  const retryBroken = () => {
-    forceRefresh(pathname);
-    setBroken(new Set());
-    router.refresh();
-  };
-  const anyBroken = files.some((f) => broken.has(f.url));
+  const anyBroken = files.some((f) => images.status(f.url) === "broken");
   const shown = maxThumbs ? files.slice(0, maxThumbs) : files;
   const hidden = files.length - shown.length;
 
@@ -205,13 +267,16 @@ export function HealthPhotos({
                 data-testid={`${idPrefix}-thumb-${i}`}
                 className={cn("block overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface-hover)]", thumb)}
               >
-                {broken.has(f.url) ? (
+                {images.status(f.url) === "broken" ? (
                   <span className="flex h-full w-full items-center justify-center text-[var(--color-text-muted)]" data-testid={`${idPrefix}-thumb-broken`}>
                     <ImageOff size={24} aria-hidden="true" />
                   </span>
+                ) : images.status(f.url) === "waiting" ? (
+                  // New links are on their way; an empty tile, not a broken image.
+                  <span className="block h-full w-full" />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived private URLs; next/image would cache them.
-                  <img src={f.url} alt="" onError={() => onImageError(f)} className="h-full w-full object-cover" />
+                  <img src={f.url} alt="" onError={() => images.onError(f.url)} className="h-full w-full object-cover" />
                 )}
                 {hidden > 0 && i === shown.length - 1 && (
                   <span className="absolute inset-0 flex items-center justify-center rounded-md bg-[var(--color-overlay)] font-semibold text-[var(--color-text-inverse)]">
@@ -266,7 +331,7 @@ export function HealthPhotos({
       {anyBroken && (
         <div className="mt-3 flex items-center gap-3 text-base" data-testid={`${idPrefix}-broken`}>
           <span className="min-w-0 flex-1 font-semibold text-[var(--color-text)]">{t("photoBroken")}</span>
-          <button type="button" onClick={retryBroken} className="btn-base btn-secondary touch-target shrink-0 text-base">
+          <button type="button" onClick={images.retry} className="btn-base btn-secondary touch-target shrink-0 text-base">
             <RefreshCw size={20} aria-hidden="true" />
             {t("retry")}
           </button>
@@ -306,6 +371,7 @@ export function HealthPhotos({
       {viewing && files[viewing.index] && (
         <PhotoViewer
           files={files}
+          images={images}
           index={viewing.index}
           confirm={viewing.confirm}
           onConfirm={(confirm) => setViewing({ ...viewing, confirm })}
@@ -339,6 +405,7 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 /** Full-height viewer (mockup 19). Delete is the owner's, behind a confirm. */
 function PhotoViewer({
   files,
+  images,
   index,
   confirm,
   onConfirm,
@@ -347,6 +414,7 @@ function PhotoViewer({
   onDelete,
 }: {
   files: HealthFile[];
+  images: ReturnType<typeof useSignedImages>;
   index: number;
   confirm: boolean;
   onConfirm: (confirm: boolean) => void;
@@ -416,8 +484,26 @@ function PhotoViewer({
             {t("deleteFailed")}
           </p>
         )}
-        {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived private URL */}
-        <img src={file.url} alt={t("photoOpen", { i: index + 1 })} className="max-h-full min-h-0 w-full flex-1 rounded-md object-contain" />
+        {images.status(file.url) === "broken" ? (
+          <div className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center" data-testid="photo-viewer-broken">
+            <ImageOff size={36} aria-hidden="true" className="text-[var(--color-text-muted)]" />
+            <p className="text-base font-semibold text-[var(--color-text)]">{t("photoBroken")}</p>
+            <button type="button" onClick={images.retry} className="btn-base btn-secondary touch-target text-base">
+              <RefreshCw size={20} aria-hidden="true" />
+              {t("retry")}
+            </button>
+          </div>
+        ) : images.status(file.url) === "waiting" ? (
+          <Loader2 size={32} aria-hidden="true" className="flex-1 animate-spin text-[var(--color-text-muted)]" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived private URL
+          <img
+            src={file.url}
+            alt={t("photoViewerTitle", { i: index + 1, n: files.length })}
+            onError={() => images.onError(file.url)}
+            className="max-h-full min-h-0 w-full flex-1 rounded-md object-contain"
+          />
+        )}
         {files.length > 1 && (
           <div className="grid w-full grid-cols-2 gap-3">
             <button

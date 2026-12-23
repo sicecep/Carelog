@@ -22,7 +22,9 @@ export function VaccineList({ vaccinations, canEdit, ...sheet }: VaccineListProp
   const t = useTranslations("health");
   const locale = useLocale();
   // undefined = closed, null = new record.
-  const [editing, setEditing] = useState<Vaccination | null | undefined>(undefined);
+  // An ID, not a copy: the sheet reads the current record, whose photo links a
+  // refresh has re-signed.
+  const [editing, setEditing] = useState<string | null | undefined>(undefined);
 
   return (
     <div className="space-y-4">
@@ -62,7 +64,7 @@ export function VaccineList({ vaccinations, canEdit, ...sheet }: VaccineListProp
                 {canEdit ? (
                   <button
                     type="button"
-                    onClick={() => setEditing(v)}
+                    onClick={() => setEditing(v.id)}
                     data-testid={`vaccine-row-${i}`}
                     className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-hover)]"
                   >
@@ -88,7 +90,13 @@ export function VaccineList({ vaccinations, canEdit, ...sheet }: VaccineListProp
         </button>
       )}
 
-      <VaccineSheet {...sheet} open={editing !== undefined} vaccination={editing ?? undefined} onClose={() => setEditing(undefined)} />
+      <VaccineSheet
+        {...sheet}
+        open={editing !== undefined}
+        vaccination={editing ? vaccinations.find((v) => v.id === editing) : undefined}
+        onSaved={setEditing}
+        onClose={() => setEditing(undefined)}
+      />
     </div>
   );
 }
