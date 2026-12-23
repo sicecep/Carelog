@@ -1,54 +1,220 @@
 # Deploying CareLog
 
-Production runs on a single VPS (Ubuntu 24.04 LTS, ap-southeast-1 / Singapore), with managed
-Postgres next to it. This follows RFC §19.2, with one correction: Redis is
-**not** ephemeral. It holds the asynq job queue (daily digests, caregiver
-reminders, overdue sweep), so run it with persistence turned on.
+CareLog runs in two environments, each on its own Tencent Cloud VPS. The
+`carelog.id` domain is registered at Hostinger, and its DNS is served by
+Cloudflare.
+
+This page covers what the two servers share: architecture, DNS, server
+setup, GitHub, and day-to-day operation. Each environment has its own page
+for everything else:
+
+- [Development server](deploy-development.md): `dev.carelog.id`
+- [Production server](deploy-production.md): `carelog.id`
+
+## Environments
+
+| | Development | Production |
+|---|---|---|
+| URL | `https://dev.carelog.id` | `https://carelog.id` (`www` redirects here) |
+| Deploys from | every push to `development` | every push to `main` |
+| Workflow | `.github/workflows/deploy-staging.yml` | `.github/workflows/deploy.yml` |
+| GitHub environment | `staging` | `production` |
+| `APP_ENV` | `staging` | `production` |
+| Caddyfile | `deploy/Caddyfile.staging` | `deploy/Caddyfile` |
+| VPS | 2 vCPU, 2 GB RAM, 40 GB SSD | 2 vCPU, 4 GB RAM, 80 GB SSD (minimum) |
+| Postgres | on the VPS | on the VPS, nightly encrypted backup to Tencent COS |
+| Data | test data, can be wiped | real users and health records |
+
+**About the names.** The development server runs with `APP_ENV=staging`, and
+its GitHub environment is called `staging`. `APP_ENV=development` is for
+local machines only: it lets the API start without secrets and allows
+`AUTH_DEV_EXPOSE_LINK`. ⚠️ Never set `APP_ENV=development` on a server that is
+reachable from the internet.
+
+## Architecture
 
 ```
-Cloudflare (DNS, WAF, SSL "Full (strict)")
-   │
-VPS
-   ├── Caddy        :443  deploy/Caddyfile — TLS, /api/* /healthz /readyz → :8080, rest → :3000
+Browser
+   │  HTTPS
+Cloudflare  (DNS for carelog.id, proxy + WAF, SSL "Full (strict)")
+   │  HTTPS, Cloudflare Origin CA certificate, port 443 open to Cloudflare only
+Tencent Cloud VPS  (Ubuntu 24.04, x86_64) — one per environment
+   ├── Caddy        :443  TLS, /api/* /healthz /readyz → :8080, rest → :3000
    ├── carelog-api  :8080 Go binary + in-process asynq workers (systemd)
    ├── carelog-web  :3000 Next.js standalone server (systemd)
-   └── Redis 7      :6379 localhost only, AOF on, password set
-Managed Postgres 15+ (PITR on)
-ImageKit · Resend · Google OAuth (hosted)
+   ├── Redis 7      :6379 localhost only, AOF on, password set
+   └── Postgres 16  :5432 localhost only
+Production only: carelog-pg-backup.timer → age-encrypted dump → Tencent COS
+External: ImageKit · Resend · Google OAuth
 ```
+
+Redis is **not** a throwaway cache. It holds the asynq job queue (daily
+digests, caregiver reminders, overdue sweep), so AOF persistence stays on.
+
+## How a change reaches production
+
+```
+feature branch ──PR──▶ development ──push──▶ CI ──▶ dev.carelog.id
+                                                        │ check by hand
+                       development ──merge──▶ main ──▶ CI ──▶ (approval) ──▶ carelog.id
+```
+
+Both deploys run the same `release.yml`, so every development deploy also
+exercises the production deploy steps. Nothing is built on the servers.
 
 ## What lives where
 
 | File | Installed to | Purpose |
 |---|---|---|
-| `deploy/Caddyfile` | `/etc/caddy/Caddyfile` | Reverse proxy and TLS |
-| `deploy/Caddyfile.staging` | `/etc/caddy/Caddyfile` (staging) | Same, without `www` and not indexed |
+| `deploy/Caddyfile` | `/etc/caddy/Caddyfile` (production) | Reverse proxy, TLS, Cloudflare client IP |
+| `deploy/Caddyfile.staging` | `/etc/caddy/Caddyfile` (development) | Same, without `www` and not indexed |
 | `deploy/systemd/carelog-api.service` | `/etc/systemd/system/` | Go API unit |
 | `deploy/systemd/carelog-web.service` | `/etc/systemd/system/` | Next.js unit |
+| `deploy/systemd/carelog-pg-backup.{service,timer}` | `/etc/systemd/system/` (production) | Nightly backup |
+| `deploy/backup/carelog-pg-backup.sh` | `/usr/local/bin/carelog-pg-backup` (production) | Dump, encrypt, upload |
 | `deploy/env/api.env.example` | `/etc/carelog/api.env` | API secrets and config |
 | `deploy/env/web.env.example` | `/etc/carelog/web.env` | Web server config |
+| `deploy/env/backup.env.example` | `/etc/carelog/backup.env` (production) | Backup config |
 | `deploy/release.sh` | uploaded per deploy | Migrate, switch, restart, health-check, roll back |
 | `.github/workflows/ci.yml` | — | Go tests (Postgres and Redis services) plus web lint and build |
 | `.github/workflows/release.yml` | — | Build artifact → SSH deploy; shared by the two below |
 | `.github/workflows/deploy.yml` | — | CI → release to production, on push to `main` |
-| `.github/workflows/deploy-staging.yml` | — | CI → release to staging, on push to `development` |
+| `.github/workflows/deploy-staging.yml` | — | CI → release to development, on push to `development` |
 
 A release tarball contains `bin/server`, `bin/goose`, `migrations/`, and
-`web/`, which is the standalone server plus `public/` and `.next/static`. Each
-release is unpacked to `/opt/carelog/releases/<timestamp>-<sha>`, and
+`web/` (the standalone server plus `public/` and `.next/static`). Each release
+is unpacked to `/opt/carelog/releases/<timestamp>-<sha>`, and
 `/opt/carelog/current` is a symlink to the live one.
 
-## One-time VPS setup
+## Setup order
 
-Run as root, or with sudo.
+Do these once, in order. Steps 1–2 are shared; the rest repeat per server.
+
+1. [Move DNS to Cloudflare](#1-move-dns-from-hostinger-to-cloudflare)
+2. [Configure Cloudflare](#2-configure-cloudflare)
+3. [Create the VPS](#3-create-the-tencent-cloud-vps)
+4. [Prepare the server](#4-prepare-the-server)
+5. Environment-specific setup: [development](deploy-development.md) or
+   [production](deploy-production.md)
+6. [Connect GitHub](#6-connect-github) and deploy
+
+---
+
+## 1. Move DNS from Hostinger to Cloudflare
+
+The domain stays registered (and renewed) at Hostinger. Only the nameservers
+change.
+
+1. Create a free Cloudflare account and **Add a domain** → `carelog.id`, Free
+   plan. Cloudflare scans the existing records.
+2. Compare the imported records with Hostinger's DNS zone (hPanel → Domains →
+   `carelog.id` → DNS / Nameservers). Copy anything missing, especially
+   **MX** and **TXT** records if you use Hostinger email. Mail records are
+   always **DNS only** (grey cloud).
+3. If DNSSEC is on at Hostinger, turn it off first. A DNSSEC record that
+   points at Hostinger's keys breaks resolution after the switch.
+4. In hPanel → Domains → `carelog.id` → **Nameservers** → **Change
+   nameservers**, enter the two nameservers Cloudflare shows you.
+5. Wait until Cloudflare marks the domain **Active** (minutes to 24 hours for
+   `.id` domains). Check with `dig NS carelog.id +short`.
+6. Optional: turn DNSSEC back on from Cloudflare (DNS → Settings), then add
+   the DS record it gives you in hPanel.
+
+## 2. Configure Cloudflare
+
+**SSL/TLS**
+
+- Overview → encryption mode **Full (strict)**.
+- Edge Certificates → **Always Use HTTPS** on, **Minimum TLS Version** 1.2.
+
+**Origin certificates.** Caddy serves a Cloudflare Origin CA certificate
+rather than requesting one from Let's Encrypt, because ACME challenges don't
+pass reliably through the Cloudflare proxy. Browsers never see this
+certificate; only Cloudflare does.
+
+Create one certificate per server, so a leaked development key can't
+impersonate production: SSL/TLS → Origin Server → **Create Certificate** →
+RSA, validity 15 years, hostnames:
+
+| Server | Hostnames |
+|---|---|
+| Production | `carelog.id`, `www.carelog.id` |
+| Development | `dev.carelog.id` |
+
+Save the certificate and the private key right away. Cloudflare doesn't show
+the key again. Step 4 installs them.
+
+**DNS records** (add each after its VPS exists):
+
+| Type | Name | Content | Proxy |
+|---|---|---|---|
+| A | `carelog.id` (`@`) | production VPS public IP | Proxied |
+| CNAME | `www` | `carelog.id` | Proxied |
+| A | `dev` | development VPS public IP | Proxied |
+| TXT / MX | as given by Resend | | DNS only |
+
+All web records must stay **Proxied** (orange cloud). The servers only
+accept HTTPS from Cloudflare, so a grey-clouded record stops working.
+
+## 3. Create the Tencent Cloud VPS
+
+Create one instance per environment, sized as in [Environments](#environments).
+
+- **Product:** Lighthouse is enough and bundles bandwidth. CVM works too.
+- **Region:** Jakarta (`ap-jakarta`), close to users in Indonesia. Use
+  Singapore if Jakarta isn't offered for your plan. Put the production VPS and
+  its backup bucket in the same region.
+- **Image:** Ubuntu Server 24.04 LTS, **x86_64**. CI builds `linux/amd64`
+  binaries, so ARM instances won't run them.
+- **Login:** an SSH key pair, not a password. Tencent's Ubuntu images log in
+  as `ubuntu`.
+- **Firewall** (Lighthouse → Firewall, or a CVM security group):
+
+  | Port | Source | Why |
+  |---|---|---|
+  | 22/tcp | `0.0.0.0/0` (see below) | SSH, for you and GitHub Actions |
+  | 443/tcp | `0.0.0.0/0` here; `ufw` narrows it to Cloudflare in step 4 | HTTPS from Cloudflare |
+
+  Leave 80, 5432, 6379, 3000 and 8080 closed. GitHub-hosted runners deploy
+  over SSH from changing IPs, so SSH can't be locked to one address. Keep key
+  login only and fail2ban on instead.
+- **Snapshots:** turn on automatic snapshots (Lighthouse → Snapshots, or a
+  CVM snapshot policy). They are a second line of defence, not the backup.
+
+## 4. Prepare the server
+
+Run as root (`sudo -i`) on each new VPS.
+
+**Base system**
 
 ```bash
-# Base packages: Node 22 (NodeSource), Caddy (official apt repo), Redis.
-# Follow each project's install page for the apt repo lines.
-apt install -y curl redis-server
-node --version   # must be v22.x
+apt update && apt full-upgrade -y
+apt install -y curl ufw fail2ban unattended-upgrades redis-server postgresql
+dpkg-reconfigure -plow unattended-upgrades   # answer "Yes"
+```
 
-# Service user (runs the apps) and deploy user (CI logs in as this one).
+**Node 22** (NodeSource):
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+apt install -y nodejs
+node --version   # must be v22.x; carelog-web.service runs /usr/bin/node
+```
+
+**Caddy** (official stable repository):
+
+```bash
+apt install -y debian-keyring debian-archive-keyring apt-transport-https
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+apt update && apt install -y caddy
+```
+
+**Users and directories.** `carelog` runs the apps; `deploy` is the account
+GitHub Actions logs in as.
+
+```bash
 useradd --system --home /opt/carelog --shell /usr/sbin/nologin carelog
 useradd --create-home --shell /bin/bash deploy
 usermod -aG carelog deploy
@@ -56,102 +222,142 @@ usermod -aG carelog deploy
 install -d -o deploy -g carelog -m 755 /opt/carelog /opt/carelog/releases
 install -d -o carelog -g carelog -m 750 /var/cache/carelog-web
 install -d -o root -g carelog -m 750 /etc/carelog
-```
 
-Allow the deploy user to restart only the two services:
-
-```bash
 cat >/etc/sudoers.d/carelog-deploy <<'EOF'
 deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart carelog-api, /usr/bin/systemctl restart carelog-web
 EOF
 chmod 440 /etc/sudoers.d/carelog-deploy
 ```
 
-Set up Redis in `/etc/redis/redis.conf`:
+**Redis.** In `/etc/redis/redis.conf` set the following, then run
+`systemctl restart redis-server`:
 
 ```
 bind 127.0.0.1 ::1
-requirepass <long random password>
+requirepass <openssl rand -hex 32>
 appendonly yes
 ```
 
-Then run `systemctl restart redis-server`.
-
-Create the environment files from the examples and fill in the real values.
-The deploy user must be able to read `api.env`, because `release.sh` reads
-`DATABASE_URL` from it to run migrations.
+**Postgres.** Ubuntu 24.04 ships Postgres 16, listening on localhost only.
+Keep it that way.
 
 ```bash
-cp deploy/env/api.env.example /etc/carelog/api.env
-cp deploy/env/web.env.example /etc/carelog/web.env
+openssl rand -hex 24               # the role's password; hex needs no URL escaping
+sudo -u postgres createuser --pwprompt carelog_app
+sudo -u postgres createdb --owner=carelog_app carelog
+```
+
+The app role is not a superuser. ⚠️ RFC §5.1 describes separate
+`carelog_app` and `carelog_job` roles and a `DATABASE_URL_JOBS`. Neither the
+migrations nor `internal/config` implement them yet, so one role runs both the
+API and the migrations.
+
+**Origin certificate** from step 2 (Caddy runs as the `caddy` user):
+
+```bash
+install -d -o root -g caddy -m 750 /etc/caddy/certs
+nano /etc/caddy/certs/origin.pem   # paste the certificate
+nano /etc/caddy/certs/origin.key   # paste the private key
+chown root:caddy /etc/caddy/certs/* && chmod 640 /etc/caddy/certs/*
+```
+
+**Environment files.** Copy the repo's `deploy/` directory to the server
+(`scp -r deploy ubuntu@<ip>:/tmp/carelog-deploy`), then:
+
+```bash
+cd /tmp/carelog-deploy
+cp env/api.env.example /etc/carelog/api.env
+cp env/web.env.example /etc/carelog/web.env
 chown root:carelog /etc/carelog/*.env && chmod 640 /etc/carelog/*.env
 ```
 
-Install the services and Caddy:
+Fill in the values from the environment's page. The `deploy` user must be
+able to read `api.env`: `release.sh` reads `DATABASE_URL` from it to run
+migrations.
+
+**Services and Caddy:**
 
 ```bash
-cp deploy/systemd/*.service /etc/systemd/system/
+cp systemd/carelog-api.service systemd/carelog-web.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable carelog-api carelog-web   # they start on the first deploy
 
-cp deploy/Caddyfile /etc/caddy/Caddyfile
-systemctl edit caddy   # add: [Service]\nEnvironment=CARELOG_DOMAIN=carelog.app
-systemctl reload caddy
+cp <Caddyfile for this environment> /etc/caddy/Caddyfile
+systemctl edit caddy   # add: [Service]  Environment=CARELOG_DOMAIN=<domain>
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl restart caddy
 ```
 
-Lock down the firewall: `ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable`.
-Turn off SSH password login.
+**Firewall: HTTPS from Cloudflare only.** Combined with the
+`trusted_proxies` list in the Caddyfile, this stops anyone from bypassing the
+WAF or faking their client IP by calling the server directly.
 
-## Database
+```bash
+ufw default deny incoming
+ufw allow OpenSSH
+for range in $(curl -fsS https://www.cloudflare.com/ips-v4) $(curl -fsS https://www.cloudflare.com/ips-v6); do
+  ufw allow proto tcp from "$range" to any port 443
+done
+ufw enable
+```
 
-- Create the database and a **non-superuser** application role, then use that
-  role in `DATABASE_URL` with `sslmode=require`.
-- ⚠️ RFC §5.1 describes separate `carelog_app` and `carelog_job` roles and a
-  `DATABASE_URL_JOBS`. Neither the migrations nor `internal/config` implement
-  them yet, so today a single role runs both the API and the migrations. Do
-  not use the provider's superuser or `postgres` role.
-- Turn on PITR and automated backups at the provider.
-- Every migration must work with the binary that is already running.
-  `release.sh` migrates **before** it switches code and never rolls a
-  migration back.
+Cloudflare rarely changes these ranges. If it does, update both this rule set
+and the `trusted_proxies` line in both Caddyfiles.
 
-## GitHub setup
+**SSH hardening.** In `/etc/ssh/sshd_config.d/99-carelog.conf`:
 
-1. Create a `production` environment under Settings → Environments. Add
-   required reviewers if you want a manual gate before each deploy.
-2. Add these environment secrets:
+```
+PasswordAuthentication no
+PermitRootLogin no
+```
 
-   | Secret | Value |
-   |---|---|
-   | `DEPLOY_HOST` | VPS IP or hostname |
-   | `DEPLOY_USER` | `deploy` |
-   | `DEPLOY_SSH_KEY` | Private key of a dedicated ed25519 keypair. Put the public key in `~deploy/.ssh/authorized_keys`. |
-   | `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan -t ed25519 <host>` |
+Run `systemctl restart ssh`, and check that a new session still logs in
+before closing the current one.
 
-3. Deploy by merging `development` into `main`, or by running **Deploy** from
-   the Actions tab.
+**Deploy key for GitHub.** On your laptop, create a separate key per server:
 
-## External services
+```bash
+ssh-keygen -t ed25519 -N '' -C 'github-deploy-<env>' -f carelog-deploy-<env>
+```
 
-- **Cloudflare:** add proxied A/AAAA records for the apex domain and `www`. Set
-  SSL to "Full (strict)".
-- **Resend:** verify the sending domain, then set `RESEND_FROM` to an address on it.
-- **ImageKit:** use a production account, separate from the dev sandbox.
-- **Google OAuth:** add `https://<domain>` as an authorized origin and the
-  API callback URL as a redirect URI.
-- **Super-admins:** `SUPER_ADMIN_EMAILS`. The admin UI is at `/id/admin`.
+Put the `.pub` file into `/home/deploy/.ssh/authorized_keys` on the server
+(directory mode 700, file mode 600, owned by `deploy`). The private key goes
+into GitHub in step 6.
+
+## 6. Connect GitHub
+
+Under Settings → Environments, create the environment (`staging` for
+development, `production` for production) with these secrets:
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | VPS public IP. Not the domain: it resolves to Cloudflare. |
+| `DEPLOY_USER` | `deploy` |
+| `DEPLOY_SSH_KEY` | private key `carelog-deploy-<env>` |
+| `DEPLOY_KNOWN_HOSTS` | output of `ssh-keyscan -t ed25519 <VPS IP>` |
+
+The environment pages list the extra settings each one needs. Then push to
+the branch, or run the workflow from the Actions tab, and check
+`curl -fsS https://<domain>/readyz`.
+
+---
 
 ## Operating it
 
 ```bash
 journalctl -u carelog-api -f           # API and job logs
 journalctl -u carelog-web -f
+tail -f /var/log/caddy/carelog.log     # access log, real client IPs
 curl -fsS https://<domain>/readyz      # Postgres and Redis reachable
 ls -1 /opt/carelog/releases            # last 5 releases are kept
 ```
 
-**Rollback.** `release.sh` already rolls back on its own when the health
-checks fail. To roll back by hand, run these as the deploy user:
+**Migrations.** Every migration must work with the binary that is already
+running. `release.sh` migrates **before** it switches code and never rolls a
+migration back.
+
+**Rollback.** `release.sh` rolls back on its own when the health checks fail.
+To roll back by hand, run as the deploy user:
 
 ```bash
 ln -sfn /opt/carelog/releases/<previous> /opt/carelog/current
@@ -162,12 +368,11 @@ sudo systemctl restart carelog-web
 **Rotating `JWT_ED25519_SEED`** signs every user out.
 
 **`HEALTH_DATA_KEYS`** encrypts health details (allergies, conditions,
-emergency contacts). The API refuses to start without it outside development,
-so set it before deploying a release that includes health records.
+emergency contacts). The API refuses to start without it outside development.
 
 - Generate one: `printf 'k1:%s\n' "$(head -c 32 /dev/urandom | base64)"`.
-- Store a copy somewhere other than the database backups (a password
-  manager). A stolen backup alone must not reveal health data.
+- Store a copy in the password manager, apart from database backups. A stolen
+  backup alone must not reveal health data.
 - ⚠️ Losing every copy of the key means losing the health data. There is no
   recovery.
 - To rotate, put the new key first and keep the old one:
@@ -180,108 +385,6 @@ so set it before deploying a release that includes health records.
   WHERE convert_from(substring(details_enc FROM 2 FOR get_byte(details_enc, 0)), 'UTF8') = 'k1';
   ```
 
-## Staging
-
-Staging runs everything on **one VPS**: the same Caddy, API, web and Redis
-setup as production, plus Postgres on the same machine instead of a managed
-one. Use a separate server from production. The ports, paths and service names
-are identical, so the two can't share a box.
-
-**Size:** 2 vCPU, 2 GB RAM, 40 GB SSD, **x86_64** (CI builds `linux/amd64`, so
-ARM servers won't work), Ubuntu 24.04. Nothing is built on the server.
-
-Pushes to `development` deploy to staging through
-`.github/workflows/deploy-staging.yml`. It calls the same `release.yml` as
-production, so a staging deploy also tests the production deploy steps.
-
-### 1. Prepare the server
-
-Follow [One-time VPS setup](#one-time-vps-setup) with the changes below.
-
-Add swap first, so a memory spike doesn't get a process killed:
-
-```bash
-fallocate -l 2G /swapfile && chmod 600 /swapfile
-mkswap /swapfile && swapon /swapfile
-echo '/swapfile none swap sw 0 0' >> /etc/fstab
-```
-
-Install the staging Caddyfile instead of the production one. It has no `www`
-redirect and tells search engines not to index the site:
-
-```bash
-cp deploy/Caddyfile.staging /etc/caddy/Caddyfile
-systemctl edit caddy   # add: [Service]\nEnvironment=CARELOG_DOMAIN=staging.carelog.app
-systemctl restart caddy
-```
-
-### 2. Create the database
-
-```bash
-apt install -y postgresql          # Ubuntu 24.04 ships Postgres 16
-openssl rand -hex 24               # password; hex needs no URL escaping
-sudo -u postgres createuser --pwprompt carelog_app
-sudo -u postgres createdb --owner=carelog_app carelog
-```
-
-Postgres listens on localhost only by default. Keep it that way, and don't
-open port 5432 in the firewall.
-
-### 3. Fill in the environment files
-
-Start from the same examples as production. These values differ in
-`/etc/carelog/api.env`:
-
-| Variable | Staging value |
-|---|---|
-| `APP_ENV` | `staging` |
-| `APP_BASE_URL`, `WEB_BASE_URL` | `https://staging.carelog.app` |
-| `COOKIE_DOMAIN` | empty, so cookies stay on the staging host |
-| `DATABASE_URL` | `postgres://carelog_app:<password>@127.0.0.1:5432/carelog?sslmode=disable` (traffic never leaves the server) |
-| `JWT_ED25519_SEED` | a new seed, never production's |
-| `HEALTH_DATA_KEYS` | a new key, never production's |
-| `IMAGEKIT_*` | the dev account, or empty for placeholder photo URLs |
-| `RESEND_API_KEY` | empty to send no email, or a separate key to test real delivery |
-| `GOOGLE_OAUTH_*` | a separate client with the staging URLs, or empty |
-
-⚠️ Never copy production data or secrets to staging. The production database
-holds health records.
-
-⚠️ If staging is a subdomain of the production domain, leave production's
-`COOKIE_DOMAIN` empty too. With `.carelog.app`, browsers also send production
-session cookies to `staging.carelog.app`.
-
-### 4. Connect GitHub and DNS
-
-1. Add a proxied `staging` A record in Cloudflare.
-2. Create a `staging` environment under Settings → Environments, with the same
-   four `DEPLOY_*` secrets as production. Use the staging server's values and
-   a separate SSH key.
-3. Add a **repository** variable (not an environment one) named
-   `STAGING_ENABLED` with the value `true`, under Settings → Secrets and
-   variables → Actions → Variables. Until it is set, the workflow runs CI and
-   skips the deploy.
-4. Push to `development`, or run **Deploy staging** from the Actions tab.
-   GitHub shows that button only once the workflow file is on the default
-   branch.
-
-Check the result with `curl -fsS https://staging.carelog.app/readyz`.
-
-### Using staging
-
-- **Testing a branch:** run **Deploy staging** by hand and pick the branch.
-  The next push to `development` replaces it, but the branch's migrations stay
-  applied. If they clash with later ones, reset the database.
-- **E2E suite:** run `scripts/run-e2e.cjs` locally, not against staging. The
-  sign-in helper needs `AUTH_DEV_EXPOSE_LINK`, which the API refuses outside
-  development, and the scripts write straight to Postgres and Redis. Check
-  staging by hand before you merge `development` into `main`.
-- **Resetting the data:** this permanently deletes everything on staging. Run
-  it as root on the staging server, then deploy again to rebuild the schema:
-
-  ```bash
-  systemctl stop carelog-api carelog-web
-  sudo -u postgres dropdb carelog
-  sudo -u postgres createdb --owner=carelog_app carelog
-  redis-cli --askpass FLUSHALL
-  ```
+**OS updates.** `unattended-upgrades` installs security patches. Reboot when
+`/var/run/reboot-required` exists, in a quiet hour. All services start on
+boot.

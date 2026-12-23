@@ -1,7 +1,7 @@
 name: Deploy
 
 # Production deploys run on every push to main, or by hand from the Actions tab.
-# Setup (VPS, secrets, env files) is in docs/deploy.md.
+# Setup (VPS, secrets, env files) is in docs/deploy-production.md.
 on:
   push:
     branches: [main]
