@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ChevronRight, CircleAlert, HeartPulse, Pill, Syringe } from "lucide-react";
+import { ChevronRight, CircleAlert, HeartPulse, Pill, Stethoscope, Syringe } from "lucide-react";
 import { HealthAllergyBanner } from "@/components/ui/HealthAllergyBanner";
 import { DoseList } from "@/components/ui/DoseList";
 import type { HealthOverview } from "@/lib/health";
 import type { DoseView } from "@/lib/medication";
+import { formatVisitDay } from "@/lib/visits";
 import { RetryButton } from "./retry-button";
 
 interface HealthSectionProps {
@@ -17,14 +18,16 @@ interface HealthSectionProps {
   workspaceId: string;
   viewerId: string;
   timezone: string;
+  /** Doctor visits are the owner's alone (HRC-004). */
+  isOwner: boolean;
 }
 
 /**
  * Kesehatan tab (docs/design/health-records.md §2): the allergy banner, then
- * one row per health page: the card, the medication schedule and the vaccine
- * history.
+ * one row per health page: the card, the medication schedule, the vaccine
+ * history and, for the owner, doctor visits.
  */
-export async function HealthSection({ locale, recipientId, overview, doses, workspaceId, viewerId, timezone }: HealthSectionProps) {
+export async function HealthSection({ locale, recipientId, overview, doses, workspaceId, viewerId, timezone, isOwner }: HealthSectionProps) {
   const t = await getTranslations({ locale, namespace: "health" });
   const base = `/${locale}/recipients/${recipientId}/health`;
 
@@ -71,6 +74,16 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
           }
           testId="health-row-vaccines"
         />
+        {isOwner && (
+          <HealthRow
+            href={`${base}/visits`}
+            icon={<Stethoscope size={22} aria-hidden="true" />}
+            tone="bg-[var(--color-success-soft)] text-[var(--color-success-ink)]"
+            title={t("visitsTitle")}
+            detail={overview?.visits ? visitsDetail(overview.visits, locale, t) : ""}
+            testId="health-row-visits"
+          />
+        )}
       </ul>
 
       {(doses === null || doses.length > 0) && (
@@ -101,6 +114,16 @@ function medicationDetail(overview: HealthOverview, t: (key: string, values?: Re
   const m = overview.medication;
   if (m.doses_today > 0) return t("medsRowToday", { recorded: m.recorded_today, total: m.doses_today });
   return m.active_plans > 0 ? t("medsRowNoDoses") : t("medsRowNone");
+}
+
+/** "Kontrol berikutnya 29 Des 2026", "3 kunjungan" or "Belum ada catatan". */
+function visitsDetail(
+  v: NonNullable<HealthOverview["visits"]>,
+  locale: string,
+  t: (key: string, values?: Record<string, string | number>) => string
+): string {
+  if (v.next_checkup_on) return t("visitsRowNext", { date: formatVisitDay(v.next_checkup_on, locale) });
+  return v.count > 0 ? t("visitsRowCount", { n: v.count }) : t("visitsRowNone");
 }
 
 /**

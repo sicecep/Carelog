@@ -14,11 +14,16 @@ export interface HealthPageContext {
 
 /**
  * Shared start of the health subpages: session, role and recipient.
- * Redirects to login on 401 and back to the recipient page for viewers or a
- * recipient that cannot be opened. Returns "failed" when the API could not be
+ * Redirects to login on 401 and back to the recipient page for viewers, for
+ * caregivers on an ownerOnly page, or for a recipient that cannot be opened.
+ * Returns "failed" when the API could not be
  * reached, so the page shows a load error instead of a misleading empty state.
  */
-export async function loadHealthPage(locale: string, recipientId: string): Promise<HealthPageContext | "failed"> {
+export async function loadHealthPage(
+  locale: string,
+  recipientId: string,
+  options: { ownerOnly?: boolean } = {}
+): Promise<HealthPageContext | "failed"> {
   const forwarded = { Cookie: (await cookies()).toString() };
   let target: string | null = null;
   let result: HealthPageContext | "failed" = "failed";
@@ -31,6 +36,9 @@ export async function loadHealthPage(locale: string, recipientId: string): Promi
     } else if (workspace.role !== "owner" && workspace.role !== "caregiver") {
       // Viewers have no health access (PRD §6.12).
       target = `/${locale}/recipients/${recipientId}`;
+    } else if (options.ownerOnly && workspace.role !== "owner") {
+      // Doctor visits are the owner's alone (HRC-004).
+      target = `/${locale}/recipients/${recipientId}?tab=health`;
     } else {
       const [recipientRes, wsRes] = await Promise.allSettled([
         recipientApi.get(workspace.id, recipientId, forwarded),
