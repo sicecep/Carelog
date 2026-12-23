@@ -1,0 +1,14 @@
+# Nightly encrypted Postgres backup (production only).
+# Installed to /etc/systemd/system/; triggered by carelog-pg-backup.timer.
+[Unit]
+Description=CareLog Postgres backup to Tencent COS
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/carelog/backup.env
+Environment=RCLONE_CONFIG=/etc/carelog/rclone.conf
+ExecStart=/usr/local/bin/carelog-pg-backup
+Nice=10
+IOSchedulingClass=idle

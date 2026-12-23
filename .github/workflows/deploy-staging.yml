@@ -1,7 +1,7 @@
 name: Deploy staging
 
 # Staging deploys run on every push to development, or by hand from the Actions
-# tab (pick any branch). Setup is in docs/deploy.md, "Staging".
+# tab (pick any branch). Setup is in docs/deploy-development.md.
 on:
   push:
     branches: [development]

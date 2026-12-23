@@ -1,12 +1,24 @@
-# Staging Caddyfile — installed to /etc/caddy/Caddyfile on the staging VPS.
-# Same routing as ./Caddyfile, with two differences: no www redirect (there is
-# no www.staging DNS record to get a certificate for), and search engines are
-# told not to index the site.
+# Development-server Caddyfile — installed to /etc/caddy/Caddyfile on the
+# development VPS (APP_ENV=staging). Setup: docs/deploy-development.md.
+#
+# Same as ./Caddyfile with two differences: no www redirect, and search engines
+# are told not to index the site.
 #
 # CARELOG_DOMAIN comes from Caddy's environment (systemctl edit caddy →
-# Environment=CARELOG_DOMAIN=staging.carelog.app).
+# Environment=CARELOG_DOMAIN=dev.carelog.id).
+
+{
+	servers {
+		# Cloudflare edge ranges: https://www.cloudflare.com/ips (checked 2026-12).
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		# Cloudflare sets this to the visitor's IP. X-Forwarded-For is not used:
+		# a client can prepend fake entries to it and Cloudflare keeps them.
+		client_ip_headers CF-Connecting-IP
+	}
+}
 
 {$CARELOG_DOMAIN} {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
 	encode zstd gzip
 
 	header {
@@ -19,14 +31,20 @@
 	}
 
 	# Go API (liveness/readiness included so uptime checks hit the API).
+	# The API rate-limits on the first X-Forwarded-For entry, so overwrite it
+	# with the client IP Caddy resolved above.
 	@api path /api/* /healthz /readyz
 	handle @api {
-		reverse_proxy 127.0.0.1:8080
+		reverse_proxy 127.0.0.1:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	# Everything else is the Next.js standalone server.
 	handle {
-		reverse_proxy 127.0.0.1:3000
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	log {
