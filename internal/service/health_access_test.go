@@ -59,7 +59,7 @@ func TestCanRecordDose(t *testing.T) {
 // adds measurements; the summary is the owner's.
 func TestCanAccessHealth_Step4(t *testing.T) {
 	for _, tc := range []struct {
-		role                                domain.Role
+		role                                 domain.Role
 		chartsRead, chartsWrite, summaryRead bool
 	}{
 		{domain.RoleOwner, true, true, true},
