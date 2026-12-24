@@ -10,7 +10,8 @@
 //      owner has one medication_not_given notification
 //   6. The owner edits the dose to "2 tablet"; the recorded dose keeps "1 tablet"
 //   7. The owner stops the plan; it moves to "Sudah berhenti", history stays
-//   8. Viewer: 403 on medications and doses, no tab, sees the dose on the timeline
+//   8. Viewer: 403 on medications and doses, a health tab with charts only
+//      (step 4), sees the dose on the timeline
 //   9. 56px targets, no horizontal scroll at 360px, no page errors
 //  10. A failed doses load shows an error on Hari Ini, never an empty day
 //
@@ -258,7 +259,9 @@ async function main() {
       check(`8a. viewer ${p} API is 403`, res.status() === 403, String(res.status()));
     }
     await vp.goto(`${base}?tab=health`, { waitUntil: "networkidle" });
-    check("8b. no tab for the viewer", (await vp.locator("[data-testid='recipient-tab-health']").count()) === 0);
+    const vrows = await vp.locator("[data-testid^='health-row-']").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    check("8b. viewer's health tab has charts only, no medicines", JSON.stringify(vrows) === JSON.stringify(["health-row-charts"]), JSON.stringify(vrows));
+    await vp.goto(base, { waitUntil: "networkidle" });
     check("8c. viewer sees the dose on the timeline", (await vp.locator(`[data-testid='timeline-entry-${kept[0][0]}']`).count()) === 1);
     await vp.goto(`${base}/health/medications`, { waitUntil: "networkidle" });
     check("8d. viewer opening the page is sent back", !vp.url().includes("/health/"), vp.url());
