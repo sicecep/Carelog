@@ -646,6 +646,8 @@ type PlanLimit struct {
 	HistoryDays    *int `json:"historyDays"`
 	StorageMB      *int `json:"storageMB"`
 	MaxBackfillDay int  `json:"maxBackfillDays"`
+	// HealthSummary unlocks the health summary for the doctor (PRD §6.12).
+	HealthSummary bool `json:"healthSummary"`
 }
 
 // PlanLimits mirrors the seeded rows of the plan_configs table. The database
@@ -665,6 +667,7 @@ var PlanLimits = map[Plan]PlanLimit{
 		HistoryDays:    intPtr(90),
 		StorageMB:      intPtr(5120),
 		MaxBackfillDay: 3,
+		HealthSummary:  true,
 	},
 	PlanPro: {
 		MaxRecipients:  nil,
@@ -672,6 +675,7 @@ var PlanLimits = map[Plan]PlanLimit{
 		HistoryDays:    nil,
 		StorageMB:      intPtr(20480),
 		MaxBackfillDay: 7,
+		HealthSummary:  true,
 	},
 }
 

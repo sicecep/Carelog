@@ -527,80 +527,108 @@ func (h *RecipientHandlers) handleUpdateRecipient(w http.ResponseWriter, r *http
 		return service.ErrValidation{Errors: []service.RecipientError{{Field: "body", Message: "invalid JSON"}}}
 	}
 
-	// Get existing
-	existing, err := h.Queries.GetCareRecipient(r.Context(), store.GetCareRecipientParams{
-		ID:          recipientID,
-		WorkspaceID: workspaceID,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return service.ErrRecipientNotFound
+	// merge builds the update from the row as it is inside the transaction.
+	merge := func(existing store.CareRecipient) (store.UpdateCareRecipientParams, error) {
+		// Merge fields
+		fullName := req.FullName
+		if fullName == "" {
+			fullName = existing.FullName
 		}
-		return fmt.Errorf("get recipient: %w", err)
+		displayName := mergeDisplayName(req.DisplayName, existing.DisplayName)
+		careType := req.CareType
+		if careType == "" {
+			careType = existing.CareType
+		} else if !domain.IsValidCareType(careType) {
+			return store.UpdateCareRecipientParams{}, service.ErrValidation{Errors: []service.RecipientError{{Field: "care_type", Message: "invalid care type"}}}
+		}
+		profile, err := mergeProfileDetails(req, existing, time.Now())
+		if err != nil {
+			return store.UpdateCareRecipientParams{}, err
+		}
+		photoURL := pgTextFrom(existing.PhotoUrl)
+		if req.PhotoURL != nil {
+			photoURL = strings.TrimSpace(*req.PhotoURL)
+			if photoURL != "" && !service.ValidPhotoURL(photoURL, photoBase(h.Uploader)) {
+				return store.UpdateCareRecipientParams{}, service.ErrValidation{Errors: []service.RecipientError{{Field: "photo_url", Message: "invalid photo URL"}}}
+			}
+		}
+		notes := req.Notes
+		if notes == "" {
+			notes = pgTextFrom(existing.Notes)
+		}
+		enabledModules := req.EnabledModules
+		if enabledModules == nil {
+			var m []string
+			_ = json.Unmarshal(existing.EnabledModules, &m)
+			enabledModules = m
+		} else {
+			mods := make([]domain.Module, len(enabledModules))
+			for i, m := range enabledModules {
+				mods[i] = domain.Module(m)
+			}
+			if errs := service.ValidateModules(mods); len(errs) > 0 {
+				return store.UpdateCareRecipientParams{}, service.ErrValidation{Errors: errs}
+			}
+		}
+
+		modsJSON, _ := json.Marshal(enabledModules)
+
+		params := store.UpdateCareRecipientParams{
+			ID:              recipientID,
+			FullName:        fullName,
+			DisplayName:     pgText(displayName),
+			CareType:        careType,
+			DateOfBirth:     profile.DateOfBirth,
+			Gender:          profile.Gender,
+			PhotoUrl:        pgText(photoURL),
+			Notes:           pgText(notes),
+			// Not editable here (HRC-000); carried over so an edit never erases it.
+			MedicalNotes:    existing.MedicalNotes,
+			EnabledModules:  modsJSON,
+			WorkspaceID:     workspaceID,
+			WeightKg:        profile.WeightKg,
+			HeightCm:        profile.HeightCm,
+		}
+		return params, nil
 	}
 
-	// Merge fields
-	fullName := req.FullName
-	if fullName == "" {
-		fullName = existing.FullName
-	}
-	displayName := mergeDisplayName(req.DisplayName, existing.DisplayName)
-	careType := req.CareType
-	if careType == "" {
-		careType = existing.CareType
-	} else if !domain.IsValidCareType(careType) {
-		return service.ErrValidation{Errors: []service.RecipientError{{Field: "care_type", Message: "invalid care type"}}}
-	}
-	profile, err := mergeProfileDetails(req, existing, time.Now())
+	userID, _ := middleware.UserIDFromContext(r.Context())
+	var updated store.CareRecipient
+	// The row is locked and read inside the transaction, so a measurement
+	// written meanwhile (which takes the same lock) is merged, not undone.
+	// A changed weight or height is also a measurement dated today, so the
+	// chart has it (RFC §21.3).
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
+		if _, err := q.LockCareRecipient(r.Context(), store.LockCareRecipientParams{ID: recipientID, WorkspaceID: workspaceID}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return service.ErrRecipientNotFound
+			}
+			return fmt.Errorf("lock recipient: %w", err)
+		}
+		existing, err := q.GetCareRecipient(r.Context(), store.GetCareRecipientParams{ID: recipientID, WorkspaceID: workspaceID})
+		if err != nil {
+			return fmt.Errorf("get recipient: %w", err)
+		}
+		params, err := merge(existing)
+		if err != nil {
+			return err
+		}
+		updated, err = q.UpdateCareRecipient(r.Context(), params)
+		if err != nil {
+			return fmt.Errorf("update recipient: %w", err)
+		}
+		return service.AddProfileMeasurement(r.Context(), q, time.Now(), service.ProfileMeasurement{
+			WorkspaceID: workspaceID,
+			RecipientID: recipientID,
+			UserID:      userID,
+			OldWeight:   floatFromNumeric(existing.WeightKg),
+			NewWeight:   floatFromNumeric(params.WeightKg),
+			OldHeight:   floatFromNumeric(existing.HeightCm),
+			NewHeight:   floatFromNumeric(params.HeightCm),
+		})
+	})
 	if err != nil {
 		return err
-	}
-	photoURL := pgTextFrom(existing.PhotoUrl)
-	if req.PhotoURL != nil {
-		photoURL = strings.TrimSpace(*req.PhotoURL)
-		if photoURL != "" && !service.ValidPhotoURL(photoURL, photoBase(h.Uploader)) {
-			return service.ErrValidation{Errors: []service.RecipientError{{Field: "photo_url", Message: "invalid photo URL"}}}
-		}
-	}
-	notes := req.Notes
-	if notes == "" {
-		notes = pgTextFrom(existing.Notes)
-	}
-	enabledModules := req.EnabledModules
-	if enabledModules == nil {
-		var m []string
-		_ = json.Unmarshal(existing.EnabledModules, &m)
-		enabledModules = m
-	} else {
-		mods := make([]domain.Module, len(enabledModules))
-		for i, m := range enabledModules {
-			mods[i] = domain.Module(m)
-		}
-		if errs := service.ValidateModules(mods); len(errs) > 0 {
-			return service.ErrValidation{Errors: errs}
-		}
-	}
-
-	modsJSON, _ := json.Marshal(enabledModules)
-
-	updated, err := h.Queries.UpdateCareRecipient(r.Context(), store.UpdateCareRecipientParams{
-		ID:              recipientID,
-		FullName:        fullName,
-		DisplayName:     pgText(displayName),
-		CareType:        careType,
-		DateOfBirth:     profile.DateOfBirth,
-		Gender:          profile.Gender,
-		PhotoUrl:        pgText(photoURL),
-		Notes:           pgText(notes),
-		// Not editable here (HRC-000); carried over so an edit never erases it.
-		MedicalNotes:    existing.MedicalNotes,
-		EnabledModules:  modsJSON,
-		WorkspaceID:     workspaceID,
-		WeightKg:        profile.WeightKg,
-		HeightCm:        profile.HeightCm,
-	})
-	if err != nil {
-		return fmt.Errorf("update recipient: %w", err)
 	}
 
 	OK(w, ptr(toRecipientResponse(updated)))

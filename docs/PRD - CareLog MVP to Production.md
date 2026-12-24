@@ -517,7 +517,7 @@ Indonesian credit card penetration is approximately 6-7%. CareLog must support t
 
 ### 6.12 Health Records (P1)
 
-*Added 2026-12-17. Mockups approved 2026-12-17. Step 1 (tab, health card, vaccines) built 2026-12-18; step 2 (medication schedule and dose recording) built 2026-12-18; step 3 (doctor visits, vaccine photos, private photo storage) API built 2026-12-19, screens built 2026-12-23 (`scripts/e2e-health-visits.cjs`); charts and the doctor summary are not built yet. Plans: `docs/superpowers/plans/2026-12-17-health-records-step-1.md`, `docs/superpowers/plans/2026-12-18-health-records-step-2.md`, `docs/superpowers/plans/2026-12-18-health-records-step-3.md`. Technical design: RFC §21. Mockups: `docs/design/health-mockups/`.*
+*Added 2026-12-17. Mockups approved 2026-12-17. Step 1 (tab, health card, vaccines) built 2026-12-18; step 2 (medication schedule and dose recording) built 2026-12-18; step 3 (doctor visits, vaccine photos, private photo storage) API built 2026-12-19, screens built 2026-12-23 (`scripts/e2e-health-visits.cjs`); step 4 (growth and vitals charts, body measurements, the doctor summary) API built 2026-12-24, screens not built yet. Plans: `docs/superpowers/plans/2026-12-17-health-records-step-1.md`, `docs/superpowers/plans/2026-12-18-health-records-step-2.md`, `docs/superpowers/plans/2026-12-18-health-records-step-3.md`, `docs/superpowers/plans/2026-12-24-health-records-step-4.md`. Technical design: RFC §21. Mockups: `docs/design/health-mockups/`.*
 
 **Problem.** CareLog records what happened today. It has no place for health facts that last: allergies, past vaccines, doctor visits, or which doses are due. Daily entries only accept today's date, and the profile keeps only the current weight and height.
 

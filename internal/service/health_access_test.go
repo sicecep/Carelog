@@ -26,7 +26,7 @@ func TestCanAccessHealth(t *testing.T) {
 			}
 		}
 	}
-	require.False(t, service.CanAccessHealth(domain.RoleOwner, "charts", false), "unknown section")
+	require.False(t, service.CanAccessHealth(domain.RoleOwner, "nope", false), "unknown section")
 }
 
 // HRC-004 (5), confirmed 2026-12-18: doctor visits are the owner's alone.
@@ -52,5 +52,25 @@ func TestCanRecordDose(t *testing.T) {
 		{"admin", false},
 	} {
 		require.Equal(t, tc.want, service.CanRecordDose(tc.role), "role=%q", tc.role)
+	}
+}
+
+// PRD §6.12: everyone who sees the recipient reads charts; only the owner
+// adds measurements; the summary is the owner's.
+func TestCanAccessHealth_Step4(t *testing.T) {
+	for _, tc := range []struct {
+		role                                 domain.Role
+		chartsRead, chartsWrite, summaryRead bool
+	}{
+		{domain.RoleOwner, true, true, true},
+		{domain.RoleCaregiver, true, false, false},
+		{domain.RoleViewer, true, false, false},
+		{"", false, false, false},
+		{"admin", false, false, false},
+	} {
+		require.Equal(t, tc.chartsRead, service.CanAccessHealth(tc.role, service.HealthSectionCharts, false), "role=%q charts read", tc.role)
+		require.Equal(t, tc.chartsWrite, service.CanAccessHealth(tc.role, service.HealthSectionCharts, true), "role=%q charts write", tc.role)
+		require.Equal(t, tc.summaryRead, service.CanAccessHealth(tc.role, service.HealthSectionSummary, false), "role=%q summary", tc.role)
+		require.False(t, service.CanAccessHealth(tc.role, service.HealthSectionSummary, true), "role=%q summary write", tc.role)
 	}
 }

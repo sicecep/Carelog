@@ -38,6 +38,7 @@ func registerHealthRoutes(r chi.Router, h *HealthHandlers) {
 		r.Delete("/vaccinations/{vaccinationID}", HandlerFunc(h.handleDeleteVaccination).Wrap())
 		registerMedicationRoutes(r, h)
 		registerVisitRoutes(r, h)
+		registerChartRoutes(r, h)
 	})
 }
 

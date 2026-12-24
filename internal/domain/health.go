@@ -162,3 +162,27 @@ const (
 	// DoseHistoryDays is how many past days an owner can list doses for.
 	DoseHistoryDays = 7
 )
+
+// MaxMeasurements bounds owner-added weight and height rows per recipient.
+// Their ranges are RecipientWeight and RecipientHeight, as on the profile.
+const MaxMeasurements = 1000
+
+// ChartMetric is one growth or vitals chart (PRD §6.12 HRC-005).
+type ChartMetric string
+
+const (
+	ChartMetricWeight        ChartMetric = "weight"
+	ChartMetricHeight        ChartMetric = "height"
+	ChartMetricBloodPressure ChartMetric = "blood_pressure"
+	ChartMetricTemperature   ChartMetric = "temperature"
+	ChartMetricSpO2          ChartMetric = "spo2"
+)
+
+// ChartMetrics lists every ChartMetric in display order.
+var ChartMetrics = []ChartMetric{
+	ChartMetricWeight, ChartMetricHeight, ChartMetricBloodPressure,
+	ChartMetricTemperature, ChartMetricSpO2,
+}
+
+// Valid reports whether m is a known chart metric.
+func (m ChartMetric) Valid() bool { return isValid(ChartMetrics, string(m)) }

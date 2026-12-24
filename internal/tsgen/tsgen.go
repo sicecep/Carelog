@@ -47,6 +47,7 @@ func Render() []byte {
 	writeEnum(&b, "Rhesus", "RHESUSES", toStrings(domain.Rhesuses))
 	writeEnum(&b, "DatePrecision", "DATE_PRECISIONS", toStrings(domain.DatePrecisions))
 	writeEnum(&b, "MedicationStatus", "MEDICATION_STATUSES", toStrings(domain.MedicationStatuses))
+	writeEnum(&b, "ChartMetric", "CHART_METRICS", toStrings(domain.ChartMetrics))
 	writeEnum(&b, "MealInstruction", "MEAL_INSTRUCTIONS", toStrings(domain.MealInstructions))
 
 	writeDefaultModules(&b)
@@ -92,18 +93,20 @@ func writePlanLimits(b *strings.Builder) {
 	b.WriteString("  historyDays: number | null;\n")
 	b.WriteString("  storageMB: number | null;\n")
 	b.WriteString("  maxBackfillDays: number;\n")
+	b.WriteString("  healthSummary: boolean;\n")
 	b.WriteString("}\n")
 
 	b.WriteString("\nexport const PLAN_LIMITS = {\n")
 	for _, p := range domain.Plans {
 		l, _ := domain.LimitsFor(p)
-		fmt.Fprintf(b, "  %s: { maxRecipients: %s, maxCaregivers: %s, historyDays: %s, storageMB: %s, maxBackfillDays: %d },\n",
+		fmt.Fprintf(b, "  %s: { maxRecipients: %s, maxCaregivers: %s, historyDays: %s, storageMB: %s, maxBackfillDays: %d, healthSummary: %t },\n",
 			p.String(),
 			nullableInt(l.MaxRecipients),
 			nullableInt(l.MaxCaregivers),
 			nullableInt(l.HistoryDays),
 			nullableInt(l.StorageMB),
 			l.MaxBackfillDay,
+			l.HealthSummary,
 		)
 	}
 	b.WriteString("} as const satisfies Record<Plan, PlanLimit>;\n")

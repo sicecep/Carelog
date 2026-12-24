@@ -2465,11 +2465,14 @@ POST   /visits/{id}/files         # owner, multipart "photo" → 201 {id, url, e
 POST   /vaccinations/{id}/files   # owner, multipart "photo" → 201 {id, url, expires_at}
 DELETE /files/{id}                # owner
 
-GET    /charts?metric=&range=     # all roles; range capped by plan
-POST   /measurements              # owner
-DELETE /measurements/{id}         # owner
-GET    /summary?from=&to=&sections=   # owner; Starter and Pro
+GET    /charts                    # owner, caregiver, viewer: {metrics: [{metric, count, latest}], ranges, locked_ranges}
+GET    /charts?metric=&range=     # owner, caregiver, viewer: {metric, range, unit, points: [{at, date_only, values, source, id, logged_by, logged_by_name}]}
+POST   /measurements              # owner: {measured_on, weight_kg, height_cm} → 201
+DELETE /measurements/{id}         # owner → 204
+GET    /summary?from=&to=&sections=card,medication,visits,vaccines,charts&insurance=1   # owner; Starter and Pro
 ```
+
+Charts: `metric` is `weight | height | blood_pressure | temperature | spo2`; `range` is `7 | 30 | 90` local days, or `all` for weight and height. A range longer than the plan's history answers 403 `upgrade_required`. `values` holds `value`, or `systolic` and `diastolic`; measurements are `date_only` at local midnight. The summary answers 403 `upgrade_required` on Free; it returns `recipient {name, age_years}`, `from`, `to`, `created_on`, `sections` in canonical order, and `card` (insurance only with `insurance=1`), `medication`, `visits`, `vaccines`, `charts`. Sections not requested are `null`; requested sections without data are empty. An unreadable card or visit fails the whole summary with its 500 error rather than leaving a section out.
 
 Visit and vaccination responses carry `files: [{id, url, expires_at}]`: a signed URL valid 15 minutes, never the stored path or the provider file ID. A record already at its photo limit (10 per visit, 5 per vaccine) answers 409 `health_file_limit`; a server without private storage answers 503 `health_storage_unavailable` on upload. Photos are checked like entry photos (5 MB, type sniffed from the bytes). Every health response sends `Cache-Control: no-store`.
 
@@ -2516,6 +2519,10 @@ Entries linked to a dose cannot be edited, only undone by their author on the sa
 - Weight merges `body_measurements` with `report_entries` (health / weight); other vitals come from `report_entries`. Entry-based points follow the plan's history limit; `body_measurements` do not.
 - Charts are Server Component SVG with a small client part for tapping a point, plus a list of values. Systolic and diastolic differ by line style and label, not only colour.
 - The summary is a page at `/recipients/[id]/health/summary` with print styles (A4). Nothing is saved on the server.
+- Viewers get the Kesehatan tab with only the Grafik row; they read charts and nothing else in health.
+- Range chips beyond the plan show a lock and "Paket Starter"; the API answers 403 `upgrade_required` for them. Free opens 7 days, Starter 7/30/90, Pro all.
+- Profile sync: a new measurement updates `care_recipients.weight_kg`/`height_cm` only when no newer measurement of that field exists and (an earlier one exists, the profile value is empty, or it is dated today). Deleting the latest measurement falls back to the next newest; deleting the only one leaves the profile value. Editing the profile adds a measurement for today.
+- Summary period: `to` ≤ workspace today, `from` ≤ `to`. On Starter `from` stays inside its 90-day history window; on Pro the period is at most 366 days. Vaccines are the full history; medication is one row per name and dose text across plan versions, counted by `due_at` in local days.
 
 ### 21.9 Testing and Rollout
 
