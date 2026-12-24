@@ -376,14 +376,16 @@ type Querier interface {
 	// row in the owner's history list.
 	ListShiftsForWorkspace(ctx context.Context, arg ListShiftsForWorkspaceParams) ([]ListShiftsForWorkspaceRow, error)
 	// Plans of active recipients whose window overlaps [from, to), with what the
-	// sweep needs to compute due times and word the notification.
+	// sweep needs to compute due times and word the notification. Only plans
+	// with health records are swept (plan gating, 2026-12-24).
 	ListSweepMedicationPlans(ctx context.Context, arg ListSweepMedicationPlansParams) ([]ListSweepMedicationPlansRow, error)
 	// Owner/viewer view: everything for one recipient in date/time order.
 	// NULL due_time sorts LAST within a day (end-of-day sentinel).
 	ListTasksForRecipient(ctx context.Context, arg ListTasksForRecipientParams) ([]Task, error)
 	ListTrustedDevices(ctx context.Context, userID uuid.UUID) ([]TrustedDevice, error)
 	// Visits whose check-up is tomorrow in the workspace's timezone, once it is
-	// 09.00 or later there, for active recipients (the reminder sweep).
+	// 09.00 or later there, for active recipients on a plan with health
+	// records (the reminder sweep).
 	ListUpcomingCheckups(ctx context.Context, nowAt pgtype.Timestamptz) ([]ListUpcomingCheckupsRow, error)
 	// Backs the super-admin dashboard. Oldest first: the person who has been
 	// waiting longest should be the first one an admin sees.

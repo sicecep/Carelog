@@ -280,3 +280,53 @@ func TestPlanConfigs_HealthRecordsAndProCap(t *testing.T) {
 	require.NotNil(t, caps["pro"])
 	require.Equal(t, 10, *caps["pro"])
 }
+
+// Free workspaces get no "Belum dicatat" rows or notifications; the same
+// plan on Starter is swept as before.
+func TestSweep_SkipsFreeWorkspaces(t *testing.T) {
+	f, _, plan := doseFixture(t, "20:00")
+	ctx := context.Background()
+	due := mustTime(t, due20)
+	f.setPlan(t, "free")
+	_, err := service.SweepUnrecordedDoses(ctx, f.pool, due.Add(61*time.Minute))
+	require.NoError(t, err)
+	require.Empty(t, doseStatus(t, f, plan.ID, due))
+	require.Zero(t, countNotifications(t, f, domain.NotificationMedicationUnrecorded))
+
+	f.setPlan(t, "starter")
+	_, err = service.SweepUnrecordedDoses(ctx, f.pool, due.Add(61*time.Minute))
+	require.NoError(t, err)
+	require.Equal(t, "unrecorded", doseStatus(t, f, plan.ID, due))
+}
+
+func TestCheckupSweep_SkipsFree(t *testing.T) {
+	f := newHealthFixture(t)
+	ctx := context.Background()
+	insertCheckup(t, f, "2027-01-08")
+	f.setPlan(t, "free")
+	_, err := service.SweepCheckupReminders(ctx, f.svc.Queries, at(t, "Asia/Jakarta", "2027-01-07 09:30"))
+	require.NoError(t, err)
+	require.Zero(t, countNotifications(t, f, domain.NotificationHealthVisitUpcoming))
+
+	f.setPlan(t, "starter")
+	_, err = service.SweepCheckupReminders(ctx, f.svc.Queries, at(t, "Asia/Jakarta", "2027-01-07 09:30"))
+	require.NoError(t, err)
+	require.NotZero(t, countNotifications(t, f, domain.NotificationHealthVisitUpcoming))
+}
+
+// Hari Ini shows nothing on Free, never an error.
+func TestDoses_FreeReturnsEmpty(t *testing.T) {
+	f, _, _ := doseFixture(t, "08:00", "20:00")
+	ctx := context.Background()
+	f.setPlan(t, "free")
+	for _, a := range []service.HealthActor{f.owner(), f.caregiver()} {
+		doses, err := f.svc.Doses(ctx, a, "")
+		require.NoError(t, err)
+		require.NotNil(t, doses)
+		require.Empty(t, doses)
+	}
+	f.setPlan(t, "starter")
+	doses, err := f.svc.Doses(ctx, f.owner(), "")
+	require.NoError(t, err)
+	require.NotEmpty(t, doses)
+}

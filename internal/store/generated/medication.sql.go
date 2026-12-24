@@ -488,6 +488,7 @@ SELECT
 FROM medication_plans p
 JOIN care_recipients r ON r.id = p.recipient_id AND r.is_active
 JOIN workspaces w ON w.id = p.workspace_id
+JOIN plan_configs pc ON pc.plan = w.plan AND pc.health_records
 WHERE p.effective_from < $1
   AND (p.effective_until IS NULL OR p.effective_until > $2)
 `
@@ -519,7 +520,8 @@ type ListSweepMedicationPlansRow struct {
 }
 
 // Plans of active recipients whose window overlaps [from, to), with what the
-// sweep needs to compute due times and word the notification.
+// sweep needs to compute due times and word the notification. Only plans
+// with health records are swept (plan gating, 2026-12-24).
 func (q *Queries) ListSweepMedicationPlans(ctx context.Context, arg ListSweepMedicationPlansParams) ([]ListSweepMedicationPlansRow, error) {
 	rows, err := q.db.Query(ctx, listSweepMedicationPlans, arg.ToAt, arg.FromAt)
 	if err != nil {
