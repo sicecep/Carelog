@@ -96,12 +96,14 @@ func TestPlanLimits(t *testing.T) {
 	require.False(t, free.HealthSummary, "the summary is Starter and Pro (PRD §6.12)")
 	require.False(t, free.HealthRecords, "Free keeps only allergies and emergency contacts")
 	require.False(t, free.Shifts, "shifts are Pro only")
+	require.False(t, free.TimelineExport, "the Linimasa PDF is Starter and Pro")
 
 	starter, ok := domain.LimitsFor(domain.PlanStarter)
 	require.True(t, ok)
 	require.True(t, starter.HealthSummary)
 	require.True(t, starter.HealthRecords)
 	require.False(t, starter.Shifts, "shifts are Pro only")
+	require.True(t, starter.TimelineExport)
 
 	pro, ok := domain.LimitsFor(domain.PlanPro)
 	require.True(t, ok)
@@ -112,6 +114,7 @@ func TestPlanLimits(t *testing.T) {
 	require.True(t, pro.HealthSummary)
 	require.True(t, pro.HealthRecords)
 	require.True(t, pro.Shifts)
+	require.True(t, pro.TimelineExport)
 
 	_, ok = domain.LimitsFor(domain.Plan("mystery"))
 	require.False(t, ok)
@@ -279,7 +282,7 @@ func TestIsValidLogSubcategoryFor(t *testing.T) {
 	require.True(t, domain.IsValidLogSubcategoryFor(domain.LogCategoryMeal, "breakfast"))
 	require.True(t, domain.IsValidLogSubcategoryFor(domain.LogCategoryMeal, "lunch"))
 	require.False(t, domain.IsValidLogSubcategoryFor(domain.LogCategoryMeal, "dinner_time")) // invalid
-	require.False(t, domain.IsValidLogSubcategoryFor(domain.LogCategoryMeal, "wet")) // wrong category
+	require.False(t, domain.IsValidLogSubcategoryFor(domain.LogCategoryMeal, "wet"))         // wrong category
 	require.True(t, domain.IsValidLogSubcategoryFor(domain.LogCategoryDiaper, "wet"))
 	require.False(t, domain.IsValidLogSubcategoryFor(domain.LogCategoryDiaper, "breakfast"))
 
@@ -325,6 +328,7 @@ func TestGenders(t *testing.T) {
 func TestMaxNoteLength(t *testing.T) {
 	require.Equal(t, 500, domain.MaxNoteLength)
 }
+
 // TestChartMetrics pins the chart order (PRD §6.12 HRC-005 (1)).
 func TestChartMetrics(t *testing.T) {
 	require.Equal(t, []domain.ChartMetric{

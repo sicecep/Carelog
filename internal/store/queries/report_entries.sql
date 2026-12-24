@@ -82,3 +82,28 @@ SELECT
 FROM report_entries e
 JOIN daily_reports r ON r.id = e.report_id
 WHERE e.id = $1 AND r.workspace_id = $2 AND r.recipient_id = $3;
+
+-- name: ListReportEntriesForRecipientRange :many
+-- Linimasa PDF export: every entry for a recipient over report days
+-- from_day..to_day. contributor_name is the name or username only, never
+-- email or phone: the file leaves the app.
+SELECT
+    e.id,
+    e.category,
+    e.subcategory,
+    e.value_text,
+    e.value_number,
+    e.value_json,
+    e.photo_urls,
+    e.occurred_at,
+    e.is_summary,
+    r.report_date,
+    r.contributor_id,
+    r.contributor_role,
+    COALESCE(u.full_name, u.username) AS contributor_name
+FROM report_entries e
+JOIN daily_reports r ON r.id = e.report_id
+JOIN users u ON u.id = r.contributor_id
+WHERE r.workspace_id = sqlc.arg(workspace_id) AND r.recipient_id = sqlc.arg(recipient_id)
+  AND r.report_date BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
+ORDER BY r.report_date, e.occurred_at;

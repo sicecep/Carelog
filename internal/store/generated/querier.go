@@ -288,6 +288,9 @@ type Querier interface {
 	// RPT-001: Lists incidents for a specific recipient, pinned at the top of the timeline.
 	// The day is the workspace's local day (the timeline's day), not the UTC day.
 	ListIncidentsByRecipient(ctx context.Context, arg ListIncidentsByRecipientParams) ([]ListIncidentsByRecipientRow, error)
+	// Linimasa PDF export: a recipient's incidents over workspace-local days
+	// from_day..to_day. Name or username only, never email or phone.
+	ListIncidentsForRecipientRange(ctx context.Context, arg ListIncidentsForRecipientRangeParams) ([]ListIncidentsForRecipientRangeRow, error)
 	// The claim page's "Anda akan merawat {name}": names and photos of the
 	// invite's recipients that are still active, nothing else.
 	ListInvitationPreviewRecipients(ctx context.Context, invitationID uuid.UUID) ([]ListInvitationPreviewRecipientsRow, error)
@@ -370,11 +373,19 @@ type Querier interface {
 	// RPT-001: Gets ALL entries from ALL contributors' reports for a recipient on a specific date.
 	// Joins through daily_reports to get contributor attribution (contributor_id, contributor_role, contributor name).
 	ListReportEntriesByRecipientAndDate(ctx context.Context, arg ListReportEntriesByRecipientAndDateParams) ([]ListReportEntriesByRecipientAndDateRow, error)
+	// Linimasa PDF export: every entry for a recipient over report days
+	// from_day..to_day. contributor_name is the name or username only, never
+	// email or phone: the file leaves the app.
+	ListReportEntriesForRecipientRange(ctx context.Context, arg ListReportEntriesForRecipientRangeParams) ([]ListReportEntriesForRecipientRangeRow, error)
 	// SFT-004: owner's shift history, filterable by caregiver and date range.
 	// sqlc.narg lets each filter be optional independently. Same COALESCE
 	// treatment as above — a phone-only caregiver must not appear as a nameless
 	// row in the owner's history list.
 	ListShiftsForWorkspace(ctx context.Context, arg ListShiftsForWorkspaceParams) ([]ListShiftsForWorkspaceRow, error)
+	// Linimasa PDF export: the workspace's shifts checked in on workspace-local
+	// days from_day..to_day (the on-screen Linimasa shows the day's workspace
+	// shifts). Name or username only, never email or phone.
+	ListShiftsForWorkspaceRange(ctx context.Context, arg ListShiftsForWorkspaceRangeParams) ([]ListShiftsForWorkspaceRangeRow, error)
 	// Plans of active recipients whose window overlaps [from, to), with what the
 	// sweep needs to compute due times and word the notification. Only plans
 	// with health records are swept (plan gating, 2026-12-24).

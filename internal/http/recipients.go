@@ -70,6 +70,13 @@ func RegisterRecipientRoutes(r chi.Router, h *RecipientHandlers) {
 				r.Patch("/entries/{entryID}", HandlerFunc(h.Reports.handleUpdateEntry).Wrap())
 				r.Delete("/entries/{entryID}", HandlerFunc(h.Reports.handleDeleteEntry).Wrap())
 				r.Get("/timeline", HandlerFunc(h.Reports.handleGetTimeline).Wrap())
+				// Linimasa PDF export: heavier than a JSON read, so it has
+				// its own per-user budget.
+				exportLimit := h.Reports.ExportLimit
+				if exportLimit == nil {
+					exportLimit = func(next http.Handler) http.Handler { return next }
+				}
+				r.With(exportLimit).Get("/timeline/export", HandlerFunc(h.Reports.handleExportTimeline).Wrap())
 				r.Get("/summary", HandlerFunc(h.Reports.handleGetWhatsAppSummary).Wrap())
 				// CGR-007: day-end count-based summary (same path as the
 				// read-side GET, different method).

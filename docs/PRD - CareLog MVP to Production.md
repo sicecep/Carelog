@@ -384,6 +384,7 @@ Caregiving in Indonesian households sits at the intersection of intimate trust a
 | RPT-005 | **Cross-contributor visibility for caregivers** | Caregiver | **Objective:** Incoming shift caregiver must have awareness of what was logged earlier in the day so that care is continuous and nothing is duplicated. **Acceptance Criteria:** (1) A caregiver can see all entries logged by other contributors (caregivers and owner) for the same recipient on the same day. (2) Read access is granted to any workspace member who has an active or completed shift for the recipient that day. (3) Entries from other contributors are visually differentiated (lighter background, contributor attribution shown). (4) Caregiver cannot edit or delete another contributor's entries. | P0 |
 | RPT-006 | **Weekly summary (paid)** | Owner | **Acceptance Criteria:** (1) 7-day aggregate view: meals per day, vitamin adherence, total sleep hours, mood distribution, diaper count. (2) Highlights anomalies (e.g., "Vitamins missed 3 of 5 days"). (3) Navigation by week. | P1 |
 | RPT-007 | **Daily email digest at 5 PM WIB** | System | **Acceptance Criteria:** (1) Email sent to owner at 17:00 WIB daily. (2) Includes: date, profile name, summary counts per category, shift times, incident summary. (3) Sent even on days with no logs (states "No entries today"). (4) Deep link back to full report. | P0 |
+| RPT-008 | **Linimasa PDF export (Unduh PDF)** | Owner | **Acceptance Criteria:** (1) Owner picks Dari and Sampai on the Linimasa (default: the last 7 days) and gets a downloaded PDF file, not a print dialog. (2) At most 31 days per file, inside the plan's history window; checked in the app and by the API. (3) Every day in the range, in order, as on the Linimasa: Pagi/Siang/Sore/Malam groups, day-end summary groups, incidents in full and shift start/end, with time, category, note text and who logged it; days without records say "Tidak ada catatan". (4) Names are name or username only, never an email or phone number. (5) Photos are not included ("1 foto"). (6) CareLog keeps no copy. (7) Caregivers and viewers do not see it; the API answers 403. Spec: `docs/superpowers/specs/2026-12-24-timeline-pdf-export-design.md`, page: `docs/design/timeline-export.md`. | P1. Starter and Pro |
 
 ---
 
@@ -674,7 +675,7 @@ The MVP must answer: **"Will a caregiver in Indonesia log care data daily if we 
 | Multi-viewer access | P1 |
 | Smart / custom reminders | P1 |
 | Incident acknowledgment & comments | P1 |
-| PDF export of care history (the health summary is P1, HRC-006) | P2 |
+| PDF export of care history (the health summary is P1, HRC-006; the Linimasa PDF is P1, RPT-008, built 2026-12-24) | P2 |
 | Health records (§6.12) | P1 |
 | AI daily summary | P2 |
 | AI risk detection | P2 |
@@ -722,7 +723,7 @@ The MVP must answer: **"Will a caregiver in Indonesia log care data daily if we 
 | AI risk detection | Pattern detection: missed meds, reduced food intake, irregular sleep, vital trends | P2 |
 | Caregiver performance dashboard | Log completeness, shift punctuality, task completion rate (framed as coaching, not surveillance) | P2 |
 | Native mobile apps | React Native iOS + Android; background push, biometric auth, offline-first with WatermelonDB | P2 |
-| PDF export | Full daily care history export; paid feature. The health summary for doctors moved to P1 (HRC-006) | P2 |
+| PDF export | Full daily care history export; paid feature. The health summary for doctors moved to P1 (HRC-006); the Linimasa PDF for a date range moved to P1 (RPT-008) | P2 |
 | Organization accounts | Daycare centers, home care agencies — multi-caregiver, multi-family, admin dashboard | P2 |
 | Customizable templates | Owner configures which log categories appear; custom activity types | P2 |
 | Offline mode (PWA) | Service Worker + IndexedDB offline log capture; sync on reconnect with conflict resolution | P2 |

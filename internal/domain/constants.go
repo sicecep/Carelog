@@ -202,10 +202,10 @@ const (
 	// Activity
 	SubcategoryActivityOutdoor     LogSubcategory = "outdoor_play"
 	SubcategoryActivityIndoor      LogSubcategory = "indoor_play"
-	SubcategoryActivityReading      LogSubcategory = "reading"
-	SubcategoryActivityTV           LogSubcategory = "tv"
-	SubcategoryActivityBath         LogSubcategory = "bath"
-	SubcategoryActivityWalk         LogSubcategory = "walk"
+	SubcategoryActivityReading     LogSubcategory = "reading"
+	SubcategoryActivityTV          LogSubcategory = "tv"
+	SubcategoryActivityBath        LogSubcategory = "bath"
+	SubcategoryActivityWalk        LogSubcategory = "walk"
 	SubcategoryActivityEducational LogSubcategory = "educational_toy"
 	SubcategoryActivityDrawing     LogSubcategory = "drawing"
 	SubcategoryActivitySinging     LogSubcategory = "singing"
@@ -224,9 +224,9 @@ const (
 	// Mood
 	SubcategoryMoodHappy     LogSubcategory = "happy"
 	SubcategoryMoodCalm      LogSubcategory = "calm"
-	SubcategoryMoodFussy      LogSubcategory = "fussy"
-	SubcategoryMoodCrying     LogSubcategory = "crying"
-	SubcategoryMoodSleepy     LogSubcategory = "sleepy"
+	SubcategoryMoodFussy     LogSubcategory = "fussy"
+	SubcategoryMoodCrying    LogSubcategory = "crying"
+	SubcategoryMoodSleepy    LogSubcategory = "sleepy"
 	SubcategoryMoodIrritable LogSubcategory = "irritable"
 
 	// Health
@@ -655,6 +655,8 @@ type PlanLimit struct {
 	// Shifts unlocks shift check-in and check-out, the handoff and the
 	// shift history (Pro only, 2026-12-24).
 	Shifts bool `json:"shifts"`
+	// TimelineExport unlocks the Linimasa PDF export.
+	TimelineExport bool `json:"timelineExport"`
 }
 
 // PlanLimits mirrors the seeded rows of the plan_configs table. The database
@@ -676,6 +678,7 @@ var PlanLimits = map[Plan]PlanLimit{
 		MaxBackfillDay: 3,
 		HealthSummary:  true,
 		HealthRecords:  true,
+		TimelineExport: true,
 	},
 	PlanPro: {
 		MaxRecipients:  intPtr(10),
@@ -686,6 +689,7 @@ var PlanLimits = map[Plan]PlanLimit{
 		HealthSummary:  true,
 		HealthRecords:  true,
 		Shifts:         true,
+		TimelineExport: true,
 	},
 }
 

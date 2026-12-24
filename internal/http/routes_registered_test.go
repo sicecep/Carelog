@@ -58,6 +58,7 @@ func TestRouter_AllRoutesRegistered(t *testing.T) {
 		// Reports nested in the same group.
 		"POST /api/v1/recipients/{recipientID}/entries",
 		"GET /api/v1/recipients/{recipientID}/timeline",
+		"GET /api/v1/recipients/{recipientID}/timeline/export",
 		"GET /api/v1/recipients/{recipientID}/summary",
 		"POST /api/v1/recipients/{recipientID}/summary",
 		// Health records (RFC §21.5), same group.

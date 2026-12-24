@@ -46,3 +46,15 @@ WHERE s.workspace_id = $1
   AND (sqlc.narg('from')::timestamptz IS NULL OR s.checked_in_at >= sqlc.narg('from'))
   AND (sqlc.narg('to')::timestamptz IS NULL OR s.checked_in_at <= sqlc.narg('to'))
 ORDER BY s.checked_in_at DESC;
+
+-- name: ListShiftsForWorkspaceRange :many
+-- Linimasa PDF export: the workspace's shifts checked in on workspace-local
+-- days from_day..to_day (the on-screen Linimasa shows the day's workspace
+-- shifts). Name or username only, never email or phone.
+SELECT s.*, COALESCE(u.full_name, u.username) AS caregiver_name
+FROM shifts s
+JOIN users u ON u.id = s.caregiver_id
+WHERE s.workspace_id = sqlc.arg(workspace_id)
+  AND (s.checked_in_at AT TIME ZONE sqlc.arg(timezone)::text)::date
+      BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
+ORDER BY s.checked_in_at;
