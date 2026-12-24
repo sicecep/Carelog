@@ -62,6 +62,7 @@ type Querier interface {
 	// How many of the given ids are active recipients of this workspace: the
 	// invite refuses ids from another tenant or archived profiles.
 	CountActiveRecipientsIn(ctx context.Context, arg CountActiveRecipientsInParams) (int64, error)
+	CountBodyMeasurements(ctx context.Context, arg CountBodyMeasurementsParams) (int32, error)
 	CountHealthFilesForVaccination(ctx context.Context, vaccinationID pgtype.UUID) (int64, error)
 	CountHealthFilesForVisit(ctx context.Context, visitID pgtype.UUID) (int64, error)
 	CountHealthVisits(ctx context.Context, arg CountHealthVisitsParams) (int64, error)
@@ -76,6 +77,9 @@ type Querier interface {
 	// Guards the last-owner invariant: demoting or removing the final owner would
 	// strand the workspace with nobody able to manage it.
 	CountWorkspaceOwners(ctx context.Context, workspaceID uuid.UUID) (int64, error)
+	// Health records step 4: body measurements, chart points and the summary
+	// (PRD §6.12 HRC-005, HRC-006; RFC §21.8).
+	CreateBodyMeasurement(ctx context.Context, arg CreateBodyMeasurementParams) (BodyMeasurement, error)
 	CreateCareRecipient(ctx context.Context, arg CreateCareRecipientParams) (CareRecipient, error)
 	CreateDailyReport(ctx context.Context, arg CreateDailyReportParams) (DailyReport, error)
 	// Health records step 3: private photos and their deletion outbox
@@ -134,6 +138,7 @@ type Querier interface {
 	// returned means the caregiver was never (actively) assigned — callers
 	// surface that as a validation error.
 	DeactivateCaregiverAssignment(ctx context.Context, arg DeactivateCaregiverAssignmentParams) (CaregiverAssignment, error)
+	DeleteBodyMeasurement(ctx context.Context, arg DeleteBodyMeasurementParams) error
 	DeleteDailyReport(ctx context.Context, arg DeleteDailyReportParams) error
 	// Retains a day past expiry so a user who clicks a stale link still gets the
 	// "this link expired" path rather than a bare "invalid".
@@ -160,6 +165,7 @@ type Querier interface {
 	// The caregiver's currently open shift (checked_out_at IS NULL), if any.
 	// Scoped by workspace_id for tenant safety.
 	GetActiveShift(ctx context.Context, arg GetActiveShiftParams) (Shift, error)
+	GetBodyMeasurement(ctx context.Context, arg GetBodyMeasurementParams) (BodyMeasurement, error)
 	GetCareRecipient(ctx context.Context, arg GetCareRecipientParams) (CareRecipient, error)
 	GetDailyReport(ctx context.Context, arg GetDailyReportParams) (DailyReport, error)
 	// Keyed by (recipient_id, report_date, contributor_id) to match the unique constraint.
@@ -251,6 +257,8 @@ type Querier interface {
 	// The latest dose of the plan that someone recorded. A plan change starts
 	// just after it, so an early-recorded dose is never offered again.
 	LastRecordedDueAt(ctx context.Context, planID uuid.UUID) (pgtype.Timestamptz, error)
+	LatestHeightMeasurement(ctx context.Context, arg LatestHeightMeasurementParams) (LatestHeightMeasurementRow, error)
+	LatestWeightMeasurement(ctx context.Context, arg LatestWeightMeasurementParams) (LatestWeightMeasurementRow, error)
 	// OWN-008D: who currently has access to this recipient. Joins users for
 	// display names; scoped by workspace for tenant safety.
 	ListActiveCaregiversForRecipient(ctx context.Context, arg ListActiveCaregiversForRecipientParams) ([]ListActiveCaregiversForRecipientRow, error)
@@ -273,6 +281,7 @@ type Querier interface {
 	ListHealthFilesForVaccinations(ctx context.Context, vaccinationIds []uuid.UUID) ([]HealthFile, error)
 	ListHealthFilesForVisits(ctx context.Context, visitIds []uuid.UUID) ([]HealthFile, error)
 	ListHealthVisits(ctx context.Context, arg ListHealthVisitsParams) ([]HealthVisit, error)
+	ListHealthVisitsBetween(ctx context.Context, arg ListHealthVisitsBetweenParams) ([]HealthVisit, error)
 	// Lists incidents for a workspace, filterable by date range.
 	ListIncidents(ctx context.Context, arg ListIncidentsParams) ([]ListIncidentsRow, error)
 	// RPT-001: Lists incidents for a specific recipient, pinned at the top of the timeline.
@@ -281,6 +290,9 @@ type Querier interface {
 	// The claim page's "Anda akan merawat {name}": names and photos of the
 	// invite's recipients that are still active, nothing else.
 	ListInvitationPreviewRecipients(ctx context.Context, invitationID uuid.UUID) ([]ListInvitationPreviewRecipientsRow, error)
+	// Owner-added weight and height. Never cut by the plan's history limit; the
+	// dates bound a summary period only.
+	ListMeasurementPoints(ctx context.Context, arg ListMeasurementPointsParams) ([]ListMeasurementPointsRow, error)
 	// Recorded and unrecorded doses in [from, to), with who recorded them and the
 	// note (the entry's text).
 	ListMedicationDoses(ctx context.Context, arg ListMedicationDosesParams) ([]ListMedicationDosesRow, error)
@@ -376,6 +388,9 @@ type Querier interface {
 	// waiting longest should be the first one an admin sees.
 	ListUsersByApprovalStatus(ctx context.Context, arg ListUsersByApprovalStatusParams) ([]ListUsersByApprovalStatusRow, error)
 	ListVaccinations(ctx context.Context, arg ListVaccinationsParams) ([]Vaccination, error)
+	// Vitals logged as entries, with who logged them (the report's contributor).
+	ListVitalEntryPoints(ctx context.Context, arg ListVitalEntryPointsParams) ([]ListVitalEntryPointsRow, error)
+	ListVitalSubcategoriesWithData(ctx context.Context, arg ListVitalSubcategoriesWithDataParams) ([]pgtype.Text, error)
 	ListWorkspaceMembers(ctx context.Context, workspaceID uuid.UUID) ([]WorkspaceMember, error)
 	// The membership row alone carries no identity, so the caregiver management UI
 	// cannot say who a member actually is. Joining users is what turns a member
@@ -462,6 +477,8 @@ type Querier interface {
 	// Used by logout and by reuse detection; kills every token in the lineage.
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeTrustedDevice(ctx context.Context, arg RevokeTrustedDeviceParams) error
+	SetRecipientHeight(ctx context.Context, arg SetRecipientHeightParams) error
+	SetRecipientWeight(ctx context.Context, arg SetRecipientWeightParams) error
 	// Marks a brand-new self-registering user as awaiting admin approval.
 	//
 	// This is deliberately NOT folded into UpsertUserByEmail: that statement runs on
@@ -491,6 +508,9 @@ type Querier interface {
 	// window they covered. LEFT JOIN keeps a contributor who opened a report but
 	// logged nothing — that absence is itself information for the owner.
 	SummarizeShiftsByRecipientAndDate(ctx context.Context, arg SummarizeShiftsByRecipientAndDateParams) ([]SummarizeShiftsByRecipientAndDateRow, error)
+	// One row per medicine name and dose text across the plan versions active in
+	// the period; counts by due time inside [from_at, to_at).
+	SummaryDoseCounts(ctx context.Context, arg SummaryDoseCountsParams) ([]SummaryDoseCountsRow, error)
 	TouchTrustedDevice(ctx context.Context, id uuid.UUID) error
 	UpdateCareRecipient(ctx context.Context, arg UpdateCareRecipientParams) (CareRecipient, error)
 	UpdateDailyReport(ctx context.Context, arg UpdateDailyReportParams) (DailyReport, error)

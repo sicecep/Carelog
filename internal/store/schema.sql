@@ -173,7 +173,8 @@ CREATE TABLE plan_configs (
     max_caregivers  INT,
     history_days    INT,
     storage_mb      INT,
-    max_backfill_days INT NOT NULL
+    max_backfill_days INT NOT NULL,
+    health_summary  BOOLEAN NOT NULL DEFAULT false  -- DEFAULT false; Starter and Pro: true
 );
 
 -- refresh_tokens
@@ -563,3 +564,17 @@ CREATE TABLE health_file_deletions (
     CHECK (num_nonnulls(provider_file_id, folder_path) = 1)
 );
 CREATE INDEX idx_health_file_deletions_due ON health_file_deletions(next_attempt_at);
+
+-- Health records step 4 (RFC §21.3)
+CREATE TABLE body_measurements (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    recipient_id UUID NOT NULL REFERENCES care_recipients(id) ON DELETE CASCADE,
+    measured_on  DATE NOT NULL,
+    weight_kg    NUMERIC(5, 2) CHECK (weight_kg BETWEEN 0.5 AND 300),
+    height_cm    NUMERIC(4, 1) CHECK (height_cm BETWEEN 20 AND 250),
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(weight_kg, height_cm) >= 1)
+);
+CREATE INDEX idx_body_measurements_recipient ON body_measurements(recipient_id, measured_on);

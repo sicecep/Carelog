@@ -20,6 +20,17 @@ type AuthMagicLink struct {
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
+type BodyMeasurement struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	RecipientID uuid.UUID          `json:"recipient_id"`
+	MeasuredOn  pgtype.Date        `json:"measured_on"`
+	WeightKg    pgtype.Numeric     `json:"weight_kg"`
+	HeightCm    pgtype.Numeric     `json:"height_cm"`
+	CreatedBy   pgtype.UUID        `json:"created_by"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type CareRecipient struct {
 	ID             uuid.UUID          `json:"id"`
 	WorkspaceID    uuid.UUID          `json:"workspace_id"`
@@ -244,6 +255,7 @@ type PlanConfig struct {
 	HistoryDays     pgtype.Int4 `json:"history_days"`
 	StorageMb       pgtype.Int4 `json:"storage_mb"`
 	MaxBackfillDays int32       `json:"max_backfill_days"`
+	HealthSummary   bool        `json:"health_summary"`
 }
 
 type RefreshToken struct {

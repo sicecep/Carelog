@@ -60,6 +60,9 @@ export type DatePrecision = (typeof DATE_PRECISIONS)[number];
 export const MEDICATION_STATUSES = ["given", "refused", "skipped", "unrecorded"] as const;
 export type MedicationStatus = (typeof MEDICATION_STATUSES)[number];
 
+export const CHART_METRICS = ["weight", "height", "blood_pressure", "temperature", "spo2"] as const;
+export type ChartMetric = (typeof CHART_METRICS)[number];
+
 export const MEAL_INSTRUCTIONS = ["before_meal", "with_meal", "after_meal"] as const;
 export type MealInstruction = (typeof MEAL_INSTRUCTIONS)[number];
 
@@ -76,12 +79,13 @@ export interface PlanLimit {
   historyDays: number | null;
   storageMB: number | null;
   maxBackfillDays: number;
+  healthSummary: boolean;
 }
 
 export const PLAN_LIMITS = {
-  free: { maxRecipients: 2, maxCaregivers: 3, historyDays: 7, storageMB: 500, maxBackfillDays: 1 },
-  starter: { maxRecipients: 5, maxCaregivers: 10, historyDays: 90, storageMB: 5120, maxBackfillDays: 3 },
-  pro: { maxRecipients: null, maxCaregivers: null, historyDays: null, storageMB: 20480, maxBackfillDays: 7 },
+  free: { maxRecipients: 2, maxCaregivers: 3, historyDays: 7, storageMB: 500, maxBackfillDays: 1, healthSummary: false },
+  starter: { maxRecipients: 5, maxCaregivers: 10, historyDays: 90, storageMB: 5120, maxBackfillDays: 3, healthSummary: true },
+  pro: { maxRecipients: null, maxCaregivers: null, historyDays: null, storageMB: 20480, maxBackfillDays: 7, healthSummary: true },
 } as const satisfies Record<Plan, PlanLimit>;
 
 export type VitalField = "diastolic" | "systolic" | "value";

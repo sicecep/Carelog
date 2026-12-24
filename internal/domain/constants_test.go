@@ -93,6 +93,11 @@ func TestPlanLimits(t *testing.T) {
 	require.Equal(t, 7, *free.HistoryDays)
 	require.Equal(t, 500, *free.StorageMB)
 	require.Equal(t, 1, free.MaxBackfillDay)
+	require.False(t, free.HealthSummary, "the summary is Starter and Pro (PRD §6.12)")
+
+	starter, ok := domain.LimitsFor(domain.PlanStarter)
+	require.True(t, ok)
+	require.True(t, starter.HealthSummary)
 
 	pro, ok := domain.LimitsFor(domain.PlanPro)
 	require.True(t, ok)
@@ -100,6 +105,7 @@ func TestPlanLimits(t *testing.T) {
 	require.Nil(t, pro.MaxCaregivers, "pro plan should be unlimited")
 	require.Nil(t, pro.HistoryDays, "pro plan should be unlimited")
 	require.Equal(t, 20480, *pro.StorageMB)
+	require.True(t, pro.HealthSummary)
 
 	_, ok = domain.LimitsFor(domain.Plan("mystery"))
 	require.False(t, ok)
@@ -312,4 +318,14 @@ func TestGenders(t *testing.T) {
 // TestMaxNoteLength ensures the constant is correct per LOG-005.
 func TestMaxNoteLength(t *testing.T) {
 	require.Equal(t, 500, domain.MaxNoteLength)
+}
+// TestChartMetrics pins the chart order (PRD §6.12 HRC-005 (1)).
+func TestChartMetrics(t *testing.T) {
+	require.Equal(t, []domain.ChartMetric{
+		domain.ChartMetricWeight, domain.ChartMetricHeight, domain.ChartMetricBloodPressure,
+		domain.ChartMetricTemperature, domain.ChartMetricSpO2,
+	}, domain.ChartMetrics)
+	require.True(t, domain.ChartMetricWeight.Valid())
+	require.False(t, domain.ChartMetric("pulse").Valid())
+	require.Equal(t, 1000, domain.MaxMeasurements)
 }
