@@ -852,6 +852,7 @@ POST   /api/v1/workspaces/{wsID}/reports/{id}/entries
 PATCH  /api/v1/workspaces/{wsID}/reports/{id}/entries/{entryID}
 POST   /api/v1/workspaces/{wsID}/reports/{id}/submit
 GET    /api/v1/workspaces/{wsID}/recipients/{rid}/timeline?date=YYYY-MM-DD
+GET    /api/v1/recipients/{rid}/timeline/export?from=YYYY-MM-DD&to=YYYY-MM-DD   # RPT-008: owner, Starter+, ≤31 days; application/pdf download, built in memory (go-pdf/fpdf, Inter embedded), 20/hour/user
 
 POST   /api/v1/workspaces/{wsID}/incidents
 GET    /api/v1/workspaces/{wsID}/incidents
