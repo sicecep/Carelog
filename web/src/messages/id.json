@@ -1723,6 +1723,7 @@
     },
     "summaryInsurance": "Nomor BPJS dan asuransi",
     "summaryInsuranceHint": "Tidak disertakan kecuali dicentang",
+    "summaryInsuranceNeedsCard": "Centang “Alergi dan kondisi” dulu",
     "summaryNotStored": "CareLog tidak menyimpan salinan file ini.",
     "summaryOpen": "Buka dan simpan PDF",
     "summaryError": {

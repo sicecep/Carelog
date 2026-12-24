@@ -264,6 +264,13 @@ async function main() {
     const ticked = await page.locator("[data-testid^='summary-section-']").evaluateAll((els) => els.map((e) => e.checked));
     check("5a. all five sections ticked", ticked.length === 5 && ticked.every(Boolean), JSON.stringify(ticked));
     check("5a. insurance unticked", !(await page.isChecked("[data-testid='summary-insurance']")));
+    // Insurance prints inside the card section, so it follows that box.
+    await page.check("[data-testid='summary-insurance']");
+    await page.uncheck("[data-testid='summary-section-card']");
+    check("5a. no card: insurance off and disabled",
+      !(await page.isChecked("[data-testid='summary-insurance']")) && (await page.isDisabled("[data-testid='summary-insurance']")));
+    await page.check("[data-testid='summary-section-card']");
+    check("5a. card back: insurance can be ticked", !(await page.isDisabled("[data-testid='summary-insurance']")));
     await shot(page, "28-form");
     await layout(page, "summary form");
 

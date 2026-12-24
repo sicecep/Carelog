@@ -50,12 +50,12 @@ export function SummaryForm({ locale, recipientId, today, historyDays }: Summary
   };
 
   const toggle = (s: SummarySection) => {
-    setSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(s)) next.delete(s);
-      else next.add(s);
-      return next;
-    });
+    const next = new Set(sections);
+    if (next.has(s)) next.delete(s);
+    else next.add(s);
+    setSections(next);
+    // Insurance prints inside the card section; without it there is nowhere to put it.
+    if (!next.has("card")) setInsurance(false);
     setErrors((e) => ({ ...e, sections: undefined }));
   };
 
@@ -156,17 +156,25 @@ export function SummaryForm({ locale, recipientId, today, historyDays }: Summary
             {t(`summarySection.${s}`)}
           </label>
         ))}
-        <label className="flex min-h-14 cursor-pointer items-center gap-3 py-1 text-base text-[var(--color-text)]">
+        <label
+          className={cn(
+            "flex min-h-14 items-center gap-3 py-1 text-base text-[var(--color-text)]",
+            sections.has("card") ? "cursor-pointer" : "cursor-not-allowed"
+          )}
+        >
           <input
             type="checkbox"
             checked={insurance}
+            disabled={!sections.has("card")}
             onChange={(e) => setInsurance(e.target.checked)}
             data-testid="summary-insurance"
             className="h-6 w-6 shrink-0 accent-[var(--color-accent)]"
           />
           <span>
             <span className="block">{t("summaryInsurance")}</span>
-            <span className="block text-[var(--color-text-muted)]">{t("summaryInsuranceHint")}</span>
+            <span className="block text-[var(--color-text-muted)]">
+              {t(sections.has("card") ? "summaryInsuranceHint" : "summaryInsuranceNeedsCard")}
+            </span>
           </span>
         </label>
         {errors.sections && (

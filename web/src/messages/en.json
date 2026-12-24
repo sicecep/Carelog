@@ -1723,6 +1723,7 @@
     },
     "summaryInsurance": "BPJS and insurance numbers",
     "summaryInsuranceHint": "Left out unless ticked",
+    "summaryInsuranceNeedsCard": "Tick “Allergies and conditions” first",
     "summaryNotStored": "CareLog does not keep a copy of this file.",
     "summaryOpen": "Open and save PDF",
     "summaryError": {
