@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 
+	"github.com/sicecep/carelog/internal/domain"
+	"github.com/sicecep/carelog/internal/service"
 	store "github.com/sicecep/carelog/internal/store/generated"
 )
 
@@ -106,4 +108,58 @@ func TestTimelineExportRangeQueries(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, shifts, 1)
 	require.False(t, shifts[0].CaregiverName.Valid)
+}
+
+func (f healthFixture) setExportPlan(t *testing.T, plan string) {
+	t.Helper()
+	_, err := f.pool.Exec(context.Background(),
+		`UPDATE workspaces SET plan = $2, timezone = $3 WHERE id = $1`, f.workspace, plan, exportTZ)
+	require.NoError(t, err)
+}
+
+func TestBuildTimelineExport(t *testing.T) {
+	ctx := context.Background()
+	now := wib(t, "2026-12-24 10:00")
+	req := service.TimelineExportRequest{From: "2026-12-01", To: "2026-12-03"}
+
+	t.Run("caregivers cannot export", func(t *testing.T) {
+		f := newHealthFixture(t)
+		f.setExportPlan(t, "starter")
+		_, err := service.BuildTimelineExport(ctx, store.New(f.pool), service.TimelineExportActor{
+			WorkspaceID: f.workspace, RecipientID: f.recipient, UserID: f.caregiverID, Role: domain.RoleCaregiver,
+		}, req, now)
+		require.ErrorIs(t, err, service.ErrNotOwner{})
+	})
+	t.Run("Free needs an upgrade", func(t *testing.T) {
+		f := newHealthFixture(t)
+		f.setExportPlan(t, "free")
+		_, err := service.BuildTimelineExport(ctx, store.New(f.pool), service.TimelineExportActor{
+			WorkspaceID: f.workspace, RecipientID: f.recipient, UserID: f.ownerID, Role: domain.RoleOwner,
+		}, service.TimelineExportRequest{From: "2026-12-20", To: "2026-12-22"}, now)
+		require.ErrorIs(t, err, service.ErrUpgradeRequired{Limit: "timeline_export"})
+	})
+	t.Run("another workspace's recipient is not found", func(t *testing.T) {
+		f, other := newHealthFixture(t), newHealthFixture(t)
+		f.setExportPlan(t, "starter")
+		_, err := service.BuildTimelineExport(ctx, store.New(f.pool), service.TimelineExportActor{
+			WorkspaceID: f.workspace, RecipientID: other.recipient, UserID: f.ownerID, Role: domain.RoleOwner,
+		}, req, now)
+		require.ErrorIs(t, err, service.ErrRecipientNotFound)
+	})
+	t.Run("every day is listed, empty ones too", func(t *testing.T) {
+		f := newHealthFixture(t)
+		f.setExportPlan(t, "starter")
+		f.seedExportEntry(t, "2026-12-02", wib(t, "2026-12-02 07:10"), "Habis setengah")
+		got, err := service.BuildTimelineExport(ctx, store.New(f.pool), service.TimelineExportActor{
+			WorkspaceID: f.workspace, RecipientID: f.recipient, UserID: f.ownerID, Role: domain.RoleOwner,
+		}, req, now)
+		require.NoError(t, err)
+		require.Len(t, got.Days, 3)
+		require.Empty(t, got.Days[0].Groups)
+		require.Equal(t, 1, got.Days[1].EntryCount)
+		require.Len(t, got.Days[1].Groups, 1)
+		require.Empty(t, got.Days[2].Groups)
+		require.Equal(t, "2026-12-24", got.CreatedOn.Format("2006-01-02"))
+		require.Equal(t, "id", got.Locale)
+	})
 }
