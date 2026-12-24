@@ -1787,5 +1787,26 @@
     "cardLockedTitle": "Golongan darah, kondisi, dokter dan BPJS ada di Paket Starter",
     "cardLockedBody": "Isi juga kondisi kesehatan, dokter langganan, BPJS dan asuransi, serta catatan lain.",
     "editCardFree": "Ubah alergi dan kontak"
+  },
+  "timelineExport": {
+    "button": "Unduh PDF",
+    "title": "Unduh Linimasa",
+    "close": "Tutup",
+    "from": "Dari",
+    "to": "Sampai",
+    "hint": "Paling banyak {days} hari per file.",
+    "contents": "Berisi semua catatan, insiden dan shift per hari. Foto tidak ikut. CareLog tidak menyimpan salinan file ini.",
+    "preparing": "Menyiapkan PDF…",
+    "failed": "PDF belum bisa dibuat. Coba lagi.",
+    "error": {
+      "date": "Isi tanggal.",
+      "future": "Tanggal tidak boleh setelah hari ini.",
+      "order": "Tanggal mulai tidak boleh setelah tanggal akhir.",
+      "history": "Paling lama {days} hari ke belakang di Paket Starter.",
+      "maxDays": "Paling banyak {days} hari per file."
+    },
+    "lockedTitle": "Unduh Linimasa ada di Paket Starter",
+    "lockedBody": "Semua catatan, insiden dan shift dalam rentang tanggal, sebagai file PDF untuk dikirim ke keluarga.",
+    "lockedHint": "Ganti paket di Pengaturan."
   }
 }

@@ -39,6 +39,7 @@ import { clockInTimezone, firstName, ownerToNotify } from "@/lib/today";
 import { contributorTones } from "@/lib/contributors";
 import { formatClock } from "@/lib/format-time";
 import { DaySummaryTrigger, DetailHeader } from "./detail-sections";
+import { TimelineExportSheet } from "@/components/ui/TimelineExportSheet";
 import { TimelineRail } from "./timeline-rail";
 import { RetryButton } from "./retry-button";
 import { AppHeader } from "@/components/ui/AppHeader";
@@ -104,6 +105,9 @@ export default async function RecipientDetailPage({
   let today = new Date().toISOString().slice(0, 10);
   let viewDate = today;
   let minDate: string | undefined;
+  // Linimasa PDF export: the plan's window and whether the plan has it.
+  let historyDays: number | null = null;
+  let exportAllowed = true;
   let historyGated = false;
   // Kesehatan tab: fetched only when it is open. null = failed to load.
   let healthOverview: HealthOverview | null = null;
@@ -133,7 +137,9 @@ export default async function RecipientDetailPage({
         today = dayInTimezone(new Date(), ws.timezone);
         workspaceTimezone = ws.timezone;
         const limit = PLAN_LIMITS[ws.plan as keyof typeof PLAN_LIMITS];
-        const historyDays = limit?.historyDays;
+        // Unknown plans fail open, like the API.
+        historyDays = limit?.historyDays ?? null;
+        exportAllowed = limit?.timelineExport ?? true;
         if (historyDays != null) {
           // Window is inclusive of today, so N days reaches back N-1.
           minDate = shiftDay(today, -(historyDays - 1));
@@ -308,6 +314,18 @@ export default async function RecipientDetailPage({
   const dayTimes = [...filteredEntries.map((e) => e.occurred_at), ...filteredIncidents.map((i) => i.occurred_at)].sort();
   const lastAt = dayTimes[dayTimes.length - 1];
   const activeContributor = contributors.find((c) => c.id === activeContributorId);
+  const timelineEmpty = filteredEntries.length === 0 && filteredIncidents.length === 0 && filteredShifts.length === 0;
+  const exportButton =
+    isOwner && workspaceId && recipient ? (
+      <TimelineExportSheet
+        workspaceId={workspaceId}
+        recipientId={recipient.id}
+        recipientName={recipient.display_name?.trim() || recipient.full_name}
+        timezone={workspaceTimezone}
+        historyDays={historyDays}
+        allowed={exportAllowed}
+      />
+    ) : null;
   const summaryLine = activeContributor
     ? tTimeline("summaryFiltered", {
         name: activeContributor.name,
@@ -518,6 +536,8 @@ export default async function RecipientDetailPage({
                   />
                 )}
 
+                {exportButton && (historyGated || timelineEmpty) && <div className="flex justify-end">{exportButton}</div>}
+
                 {historyGated ? (
                   // The server refused this day: say why, not "nothing here".
                   <div
@@ -544,7 +564,7 @@ export default async function RecipientDetailPage({
                       {tTimeline("backToToday")}
                     </Link>
                   </div>
-                ) : filteredEntries.length === 0 && filteredIncidents.length === 0 && filteredShifts.length === 0 ? (
+                ) : timelineEmpty ? (
                   <div role="status" data-testid="timeline-empty" className="card text-center">
                     {activeCategory || activeContributorId ? (
                       <>
@@ -586,9 +606,12 @@ export default async function RecipientDetailPage({
                   </div>
                 ) : (
                   <>
-                    <p className="text-base text-[var(--color-text-muted)]" data-testid="timeline-summary">
-                      {summaryLine}
-                    </p>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-base text-[var(--color-text-muted)]" data-testid="timeline-summary">
+                        {summaryLine}
+                      </p>
+                      {exportButton}
+                    </div>
                     <TimelineRail
                       entries={filteredEntries}
                       incidents={filteredIncidents}
