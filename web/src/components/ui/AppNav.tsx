@@ -32,7 +32,7 @@ export function AppNav({ locale }: AppNavProps) {
   return (
     <>
       {/* Desktop: inline in the header. */}
-      <nav aria-label={t("ariaNav")} className="hidden md:block">
+      <nav aria-label={t("ariaNav")} className="hidden md:block print:hidden">
         <ul className="flex items-center gap-1">
           {tabs.map(({ href, label, Icon }) => (
             <li key={href}>
@@ -56,7 +56,7 @@ export function AppNav({ locale }: AppNavProps) {
       {/* Mobile: bottom tab bar, in the thumb zone. */}
       <nav
         aria-label={t("ariaNav")}
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)] pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)] pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
         <ul className="mx-auto flex max-w-5xl">
           {tabs.map(({ href, label, Icon }) => (

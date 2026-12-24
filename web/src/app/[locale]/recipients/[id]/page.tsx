@@ -31,6 +31,7 @@ interface ParentNote {
 import { RecipientTabs, type RecipientTab } from "./recipient-tabs";
 import { HealthSection } from "./health-section";
 import { healthApi, type HealthOverview } from "@/lib/health";
+import { chartsApi, type ChartIndex } from "@/lib/charts";
 import { medicationApi, type DoseView } from "@/lib/medication";
 import { DetailActions } from "./detail-actions";
 import { alreadyLoggedByOthers } from "@/lib/already-logged";
@@ -68,8 +69,8 @@ export default async function RecipientDetailPage({
     tab: tabParam,
   } = await searchParams;
   // Sections behind a segmented control (UI revamp phase 3). Plain links, so
-  // each is a shareable URL and the back button works. Kesehatan is checked
-  // against the role below: a viewer asking for it gets Linimasa.
+  // each is a shareable URL and the back button works. Viewers get a
+  // Kesehatan tab with charts only.
   const requestedTab: RecipientTab =
     tabParam === "profile" || tabParam === "tasks" || tabParam === "health" ? tabParam : "timeline";
   const t = await getTranslations({ locale, namespace: "recipients" });
@@ -107,6 +108,7 @@ export default async function RecipientDetailPage({
   // Kesehatan tab: fetched only when it is open. null = failed to load.
   let healthOverview: HealthOverview | null = null;
   let healthDoses: DoseView[] | null = null;
+  let chartIndex: ChartIndex | null = null;
 
   try {
     const me = await authApi.me(undefined, forwarded);
@@ -193,13 +195,18 @@ export default async function RecipientDetailPage({
       if (tasksRes.status === "fulfilled") tasks = tasksRes.value.data ?? [];
       if (shiftsRes.status === "fulfilled") shifts = shiftsRes.value.data ?? [];
 
-      // PRD §6.12: owner and caregiver only. A failure shows the load
-      // error on the tab, never an empty "no allergies" state.
-      if (requestedTab === "health" && role !== "viewer") {
-        const [overviewRes, dosesRes] = await Promise.allSettled([
-          healthApi.overview(workspace.id, id, forwarded),
-          medicationApi.doses(workspace.id, id, "", forwarded),
+      // PRD §6.12: the card, medication and vaccines are for the owner and
+      // caregivers; viewers get charts only. A failure shows the load error
+      // on the tab, never an empty "no allergies" state.
+      if (requestedTab === "health") {
+        const viewer = role === "viewer";
+        const [overviewRes, dosesRes, chartsRes] = await Promise.allSettled([
+          viewer ? Promise.resolve({ data: null }) : healthApi.overview(workspace.id, id, forwarded),
+          viewer ? Promise.resolve({ data: [] }) : medicationApi.doses(workspace.id, id, "", forwarded),
+          chartsApi.index(workspace.id, id, forwarded),
         ]);
+        if (chartsRes.status === "fulfilled") chartIndex = chartsRes.value.data;
+        else console.error("recipient detail: chart index load failed", chartsRes.reason instanceof APIError ? chartsRes.reason.code : chartsRes.reason);
         if (overviewRes.status === "fulfilled") healthOverview = overviewRes.value.data;
         else console.error("recipient detail: health overview load failed", overviewRes.reason instanceof APIError ? overviewRes.reason.code : overviewRes.reason);
         if (dosesRes.status === "fulfilled") healthDoses = dosesRes.value.data ?? [];
@@ -231,7 +238,7 @@ export default async function RecipientDetailPage({
     }
   }
 
-  const tab: RecipientTab = requestedTab === "health" && role === "viewer" ? "timeline" : requestedTab;
+  const tab: RecipientTab = requestedTab;
 
   // redirect() throws NEXT_REDIRECT — must run outside try/catch.
   if (redirectToLogin) redirect(`/${locale}/login`);
@@ -360,7 +367,7 @@ export default async function RecipientDetailPage({
               locale={locale}
               recipientId={recipient.id}
               active={tab}
-              showHealth={role !== "viewer"}
+              showHealth
               labels={{
                 nav: t("tabsLabel"),
                 timeline: t("tabTimeline"),
@@ -436,6 +443,8 @@ export default async function RecipientDetailPage({
                 viewerId={currentUserId}
                 timezone={workspaceTimezone}
                 isOwner={isOwner}
+                isViewer={role === "viewer"}
+                charts={chartIndex}
               />
             )}
 

@@ -7,7 +7,8 @@
 //   3. Database: details_enc does not contain Penisilin
 //   4. Caregiver: reads both pages without edit controls; opens the card from
 //      an Emergency incident and comes back with the description intact
-//   5. Viewer: no tab; the card and vaccine APIs answer 403
+//   5. Viewer: the health tab shows charts only (step 4); the card and
+//      vaccine APIs answer 403
 //   6. Empty card: the caregiver sees the owner's phone link
 //   7. A corrupted details_enc shows the load error, never "Belum diisi"
 //   8. 56px targets, no horizontal scroll at 360px, no page errors
@@ -244,8 +245,8 @@ async function main() {
 
     // ── 5. Viewer ───────────────────────────────────────────────────────
     await viewer.page.goto(`${base}?tab=health`, { waitUntil: "networkidle" });
-    check("5a. no tab for the viewer", (await viewer.page.locator("[data-testid='recipient-tab-health']").count()) === 0 &&
-      (await viewer.page.locator("[data-testid='recipient-tab-timeline'][aria-current='page']").count()) === 1);
+    const vrows = await viewer.page.locator("[data-testid^='health-row-']").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    check("5a. viewer's health tab has charts only, no card or vaccines", JSON.stringify(vrows) === JSON.stringify(["health-row-charts"]), JSON.stringify(vrows));
     for (const p of ["card", "vaccinations"]) {
       const res = await viewer.page.request.get(`${WEB}/api/v1/recipients/${rec}/health/${p}`, { headers: { "X-Workspace-ID": ws } });
       check(`5b. viewer ${p} API is 403`, res.status() === 403, String(res.status()));

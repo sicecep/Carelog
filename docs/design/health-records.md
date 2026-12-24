@@ -115,3 +115,18 @@ Approved 2026-12-23 without changes ([step3.html](health-mockups/step3.html),
 | 20 | Upload states | Uploading tile with a spinner; a failed tile plus "1 foto gagal diunggah." and "Coba lagi"; at the limit the add button is disabled and reads "Maksimal 10 foto" (vaccines: 5); an expired link reloads the page once, then the tile reads "Foto belum bisa dibuka" with "Coba lagi". |
 | 21 | Vaccines | The vaccine sheet (§4.1) gains "Foto buku KIA" ("{n} dari 5") and "Tambah foto buku KIA". Rows with photos show a 56px thumbnail; caregivers see and open photos but cannot add or remove them. |
 | 22 | Bell | "Besok ada jadwal kontrol untuk {name}." Opens Kunjungan dokter. Owners only. |
+
+## 6. Step 4: charts and the doctor summary (mockups 23–29)
+
+Approved 2026-12-24 without changes ([step4.html](health-mockups/step4.html),
+[step4-screens.png](health-mockups/step4-screens.png)). PRD §6.12 HRC-005 and HRC-006.
+
+| # | Screen | Rules |
+|---|---|---|
+| 23 | Grafik (`/recipients/[id]/health/charts`, every role) | Metric chips only for metrics with data (Tensi, Berat, Tinggi, Suhu, SpO2, in that order). Range tabs "7 hari", "30 hari", "90 hari" (weight and height add "Semua"). SVG chart: systolic solid, diastolic dashed, legend in words. Tapping a point shows "{value} · {date, time} · {name}" ("Anda" for yourself). "Semua catatan" lists every point, newest first. |
+| 24 | Weight and height | Weighings are hollow points and show the date only ("Ditimbang"); daily entries are filled and show the time. Only weighing rows carry a delete button (48px), owner only; daily entries are deleted from Linimasa. Owner footer: "Tambah berat atau tinggi". |
+| 25 | Few points, plan lock | One point: "Baru 1 catatan. Garis muncul setelah 2 catatan." Ranges beyond the plan show a lock; a note reads "Grafik 30 dan 90 hari ada di Paket Starter. Paket Gratis menyimpan catatan 7 hari terakhir." No upgrade button. |
+| 26 | Tambah berat atau tinggi sheet | Tanggal (today, not in the future), Berat (kg), Tinggi (cm); at least one: "Isi berat, tinggi, atau keduanya." Hint: "Angka terbaru juga dipakai di profil {name}." Delete: "Hapus catatan berat ini?" naming the value and date and where the profile value falls back to, "Batal" focused. |
+| 27 | Kesehatan tab | Viewers (keluarga) see only the Grafik row plus "Sebagai keluarga, Anda melihat grafik saja. …". Caregivers see card, medication, vaccines and Grafik. The Grafik row subtitle names up to two metrics with data. |
+| 28 | Ringkasan untuk dokter form (`/recipients/[id]/health/summary`, owner only) | Period chips "30 hari", "90 hari", "Pilih" (Dari/Sampai). Too long: "Paling lama 90 hari ke belakang di Paket Starter." (Pro: "Paling lama 366 hari."). Section checkboxes all ticked; "Nomor BPJS dan asuransi" unticked. "Buka dan simpan PDF". Free: locked card "Ringkasan untuk dokter ada di Paket Starter", no form. |
+| 29 | A4 page | Header with name, age, period, created date and the disclaimer "Catatan keluarga, bukan rekam medis resmi." Sections in order; empty ones say so. "Cetak atau simpan PDF" is hidden in print. The paper is always light. |
