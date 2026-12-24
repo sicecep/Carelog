@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -24,6 +25,10 @@ type ReportHandlers struct {
 	// Uploader supplies the URL base that entry photo_urls must fall under
 	// (CGR-008). Nil-safe: without it photo attachments are rejected.
 	Uploader media.PhotoUploader
+	// Logger records timeline exports; nil uses slog.Default.
+	Logger *slog.Logger
+	// ExportLimit rate-limits the timeline PDF export; nil means no limit.
+	ExportLimit func(http.Handler) http.Handler
 }
 
 // CreateEntryRequest is the JSON request body for adding a report entry.

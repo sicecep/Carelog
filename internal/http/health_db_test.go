@@ -71,6 +71,7 @@ func newHealthHTTPFixture(t *testing.T, role string) healthHTTPFixture {
 	RegisterRecipientRoutes(r, &RecipientHandlers{
 		Queries: q,
 		Pool:    pool,
+		Reports: &ReportHandlers{Queries: q, Pool: pool},
 		Health: &HealthHandlers{Service: &service.HealthService{
 			Queries: q, Pool: pool, Cipher: cipher, Files: media.NewDevPrivateStore(), Now: time.Now,
 		}},
