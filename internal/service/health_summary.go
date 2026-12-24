@@ -203,7 +203,7 @@ func (s *HealthService) summaryCard(ctx context.Context, a HealthActor, insuranc
 		return nil, err
 	}
 	if stored == nil {
-		return &SummaryCard{AllergyStatus: domain.AllergyStatusUnknown, Allergies: []Allergy{}, Conditions: []string{}}, nil
+		stored = &StoredHealthCard{HealthCard: HealthCard{AllergyStatus: domain.AllergyStatusUnknown, Allergies: []Allergy{}, Conditions: []string{}}}
 	}
 	c := &SummaryCard{
 		AllergyStatus: stored.AllergyStatus,

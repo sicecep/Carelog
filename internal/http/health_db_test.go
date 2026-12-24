@@ -275,3 +275,118 @@ func TestHealthVisitRoutes_VaccinePhotoLimit(t *testing.T) {
 	require.Contains(t, w.Body.String(), "health_file_limit")
 	require.Equal(t, http.StatusNotFound, f.photo(t, "/health/vaccinations/"+uuid.NewString()+"/files").Code)
 }
+
+func (f healthHTTPFixture) setPlan(t *testing.T, plan string) {
+	t.Helper()
+	_, err := f.pool.Exec(context.Background(),
+		`UPDATE workspaces SET plan = $2 WHERE id = (SELECT workspace_id FROM care_recipients WHERE id = $1)`, f.recipient, plan)
+	require.NoError(t, err)
+}
+
+// otherRecipient adds a recipient in this workspace, or in a new one.
+func (f healthHTTPFixture) otherRecipient(t *testing.T, sameWorkspace bool) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	var ws uuid.UUID
+	if sameWorkspace {
+		require.NoError(t, f.pool.QueryRow(ctx, `SELECT workspace_id FROM care_recipients WHERE id = $1`, f.recipient).Scan(&ws))
+	} else {
+		require.NoError(t, f.pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ('Other') RETURNING id`).Scan(&ws))
+		t.Cleanup(func() { _, _ = f.pool.Exec(ctx, `DELETE FROM workspaces WHERE id=$1`, ws) })
+	}
+	var rid uuid.UUID
+	require.NoError(t, f.pool.QueryRow(ctx,
+		`INSERT INTO care_recipients (workspace_id, full_name, care_type) VALUES ($1,'Opa','elderly') RETURNING id`, ws).Scan(&rid))
+	return rid
+}
+
+func (f healthHTTPFixture) doAt(t *testing.T, recipient uuid.UUID, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	w := httptest.NewRecorder()
+	f.router.ServeHTTP(w, httptest.NewRequest(method, "/recipients/"+recipient.String()+path, strings.NewReader(body)))
+	return w
+}
+
+const summaryPath = "/health/summary?from=2026-12-01&to=2026-12-01&sections=card,charts"
+
+// Review Focus 5: viewers read charts and nothing else in health.
+func TestHealthChartsHTTP_Viewer(t *testing.T) {
+	f := newHealthHTTPFixture(t, "viewer")
+	f.setPlan(t, "pro")
+	for _, path := range []string{"/health/charts", "/health/charts?metric=weight&range=30"} {
+		w := f.do(t, http.MethodGet, path, "")
+		require.Equal(t, http.StatusOK, w.Code, path+" "+w.Body.String())
+		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	}
+	w := f.do(t, http.MethodGet, "/health/charts?metric=weight&range=30", "")
+	require.Contains(t, w.Body.String(), `"unit":"kg"`)
+	require.Contains(t, w.Body.String(), `"points":[]`)
+
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodPost, "/health/measurements", `{"measured_on":"2026-12-01","weight_kg":60}`},
+		{http.MethodDelete, "/health/measurements/" + uuid.NewString(), ""},
+		{http.MethodGet, summaryPath, ""},
+		{http.MethodGet, "/health/card", ""},
+		{http.MethodGet, "/health/medications", ""},
+		{http.MethodGet, "/health/vaccinations", ""},
+		{http.MethodGet, "/health/visits", ""},
+	} {
+		w := f.do(t, tc.method, tc.path, tc.body)
+		require.Equal(t, http.StatusForbidden, w.Code, tc.method+" "+tc.path)
+		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	}
+}
+
+func TestHealthChartsHTTP_UnassignedCaregiver(t *testing.T) {
+	f := newHealthHTTPFixture(t, "caregiver")
+	w := f.do(t, http.MethodGet, "/health/charts", "")
+	require.Equal(t, http.StatusForbidden, w.Code)
+	require.Contains(t, w.Body.String(), "no_assignment")
+}
+
+func TestHealthChartsHTTP_Owner(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodPost, "/health/consent", "").Code)
+
+	t.Run("Free is capped", func(t *testing.T) {
+		w := f.do(t, http.MethodGet, "/health/charts?metric=blood_pressure&range=30", "")
+		require.Equal(t, http.StatusForbidden, w.Code)
+		require.Contains(t, w.Body.String(), "upgrade_required")
+		w = f.do(t, http.MethodGet, summaryPath, "")
+		require.Equal(t, http.StatusForbidden, w.Code)
+		require.Contains(t, w.Body.String(), "upgrade_required")
+		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	})
+
+	t.Run("measurement round trip", func(t *testing.T) {
+		day := time.Now().AddDate(0, 0, -3).Format(time.DateOnly)
+		w := f.do(t, http.MethodPost, "/health/measurements", `{"measured_on":"`+day+`","weight_kg":61.5}`)
+		require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+		id := dataID(t, w)
+		w = f.do(t, http.MethodGet, "/health/charts", "")
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Contains(t, w.Body.String(), `"metric":"weight","count":1`)
+		require.Contains(t, w.Body.String(), `"locked_ranges":["30","90"]`)
+		require.Equal(t, http.StatusNoContent, f.do(t, http.MethodDelete, "/health/measurements/"+id, "").Code)
+		require.Equal(t, http.StatusNotFound, f.do(t, http.MethodDelete, "/health/measurements/"+id, "").Code)
+	})
+
+	t.Run("another recipient's measurement is not found", func(t *testing.T) {
+		other := f.otherRecipient(t, true)
+		var id uuid.UUID
+		require.NoError(t, f.pool.QueryRow(context.Background(),
+			`INSERT INTO body_measurements (workspace_id, recipient_id, measured_on, weight_kg)
+			 SELECT workspace_id, id, current_date - 1, 70 FROM care_recipients WHERE id = $1 RETURNING id`, other).Scan(&id))
+		require.Equal(t, http.StatusNotFound, f.do(t, http.MethodDelete, "/health/measurements/"+id.String(), "").Code)
+	})
+
+	t.Run("summary", func(t *testing.T) {
+		f.setPlan(t, "starter")
+		today := time.Now().Format(time.DateOnly)
+		w := f.do(t, http.MethodGet, "/health/summary?from="+today+"&to="+today+"&sections=charts,card&insurance=1", "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.Contains(t, w.Body.String(), `"sections":["card","charts"]`)
+		require.Contains(t, w.Body.String(), `"insurance":{`)
+		require.Equal(t, http.StatusNotFound, f.doAt(t, f.otherRecipient(t, false), http.MethodGet, summaryPath, "").Code)
+	})
+}

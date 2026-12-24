@@ -158,9 +158,12 @@ func TestSummary(t *testing.T) {
 
 	t.Run("an empty recipient has every section, empty", func(t *testing.T) {
 		f := chartFixture(t, "pro")
-		sum, err := f.svc.Summary(ctx, f.owner(), f.last30(t))
+		req := f.last30(t)
+		req.Insurance = true
+		sum, err := f.svc.Summary(ctx, f.owner(), req)
 		require.NoError(t, err)
 		require.Equal(t, domain.AllergyStatusUnknown, sum.Card.AllergyStatus)
+		require.Equal(t, &service.Insurance{}, sum.Card.Insurance, "asked for, so present and empty")
 		require.NotNil(t, sum.Card.Allergies)
 		require.NotNil(t, sum.Medication)
 		require.Empty(t, sum.Medication)
