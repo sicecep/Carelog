@@ -59,7 +59,7 @@ func TestGroupExportDay(t *testing.T) {
 	}
 
 	t.Run("periods in order", func(t *testing.T) {
-		groups := groupExportDay([]ExportEntry{
+		groups := GroupExportDay([]ExportEntry{
 			entry("20:00", "meal", "dinner"), entry("07:10", "meal", "breakfast"),
 			entry("12:00", "meal", "lunch"), entry("16:00", "meal", "snack"),
 		}, nil, nil, loc)
@@ -71,13 +71,13 @@ func TestGroupExportDay(t *testing.T) {
 	})
 
 	t.Run("an entry at 01.00 opens the day as night", func(t *testing.T) {
-		groups := groupExportDay([]ExportEntry{entry("01:00", "sleep", "night_sleep"), entry("07:00", "meal", "breakfast")}, nil, nil, loc)
+		groups := GroupExportDay([]ExportEntry{entry("01:00", "sleep", "night_sleep"), entry("07:00", "meal", "breakfast")}, nil, nil, loc)
 		require.Len(t, groups, 2)
 		require.Equal(t, ExportPeriod("night"), groups[0].Period)
 	})
 
 	t.Run("consecutive items share a group", func(t *testing.T) {
-		groups := groupExportDay([]ExportEntry{entry("07:00", "meal", "breakfast"), entry("08:00", "mood", "happy")},
+		groups := GroupExportDay([]ExportEntry{entry("07:00", "meal", "breakfast"), entry("08:00", "mood", "happy")},
 			[]ExportIncident{{At: at("09:00"), Type: "fall", Severity: "low", Description: "Terpeleset"}}, nil, loc)
 		require.Len(t, groups, 1)
 		require.Len(t, groups[0].Items, 3)
@@ -90,7 +90,7 @@ func TestGroupExportDay(t *testing.T) {
 		b := a
 		c := entry("19:30", "note", "")
 		c.IsSummary = true
-		groups := groupExportDay([]ExportEntry{a, b, c}, nil, nil, loc)
+		groups := GroupExportDay([]ExportEntry{a, b, c}, nil, nil, loc)
 		require.Len(t, groups, 1)
 		require.Equal(t, ExportPeriod("summary"), groups[0].Period)
 		rows := groups[0].Items[0].Summary
@@ -104,13 +104,13 @@ func TestGroupExportDay(t *testing.T) {
 		a.IsSummary = true
 		n := 3.0
 		a.ValueNumber = &n
-		groups := groupExportDay([]ExportEntry{a}, nil, nil, loc)
+		groups := GroupExportDay([]ExportEntry{a}, nil, nil, loc)
 		require.Equal(t, 3, groups[0].Items[0].Summary[0].Count)
 	})
 
 	t.Run("shift start and end are separate items", func(t *testing.T) {
 		out := at("15:00")
-		groups := groupExportDay(nil, nil, []ExportShift{{CheckedInAt: at("07:00"), CheckedOutAt: &out, ByName: "Sari"}}, loc)
+		groups := GroupExportDay(nil, nil, []ExportShift{{CheckedInAt: at("07:00"), CheckedOutAt: &out, ByName: "Sari"}}, loc)
 		require.Len(t, groups, 2)
 		require.Equal(t, ExportItemKind("shiftStart"), groups[0].Items[0].Kind)
 		require.Equal(t, ExportItemKind("shiftEnd"), groups[1].Items[0].Kind)

@@ -195,11 +195,11 @@ func summaryRowsOf(entries []ExportEntry) []ExportSummaryRow {
 	return rows
 }
 
-// groupExportDay orders one day's records and groups them the way the
+// GroupExportDay orders one day's records and groups them the way the
 // on-screen Linimasa does (web/src/lib/timeline.ts buildTimeline): a group
 // starts whenever the period changes, and the day-end summary entries one
 // person saved in the same minute form their own group.
-func groupExportDay(entries []ExportEntry, incidents []ExportIncident, shifts []ExportShift, loc *time.Location) []ExportGroup {
+func GroupExportDay(entries []ExportEntry, incidents []ExportIncident, shifts []ExportShift, loc *time.Location) []ExportGroup {
 	var items []ExportItem
 	summaries := map[string][]ExportEntry{}
 	var summaryKeys []string
@@ -339,7 +339,7 @@ func BuildTimelineExport(ctx context.Context, q *store.Queries, a TimelineExport
 				day.FromSummary++
 			}
 		}
-		day.Groups = groupExportDay(entries[key], incidents[key], shifts[key], loc)
+		day.Groups = GroupExportDay(entries[key], incidents[key], shifts[key], loc)
 		out.Days = append(out.Days, day)
 	}
 	return out, nil
