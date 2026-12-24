@@ -341,6 +341,18 @@ func (s *HealthService) loadCard(ctx context.Context, a HealthActor) (*StoredHea
 // SaveCard replaces the card. expected is the UpdatedAt the client loaded,
 // nil for the first save; a mismatch returns ErrHealthCardChanged.
 func (s *HealthService) SaveCard(ctx context.Context, a HealthActor, card HealthCard, expected *time.Time) (*StoredHealthCard, error) {
+	return s.saveCard(ctx, a, card, expected, false)
+}
+
+// SaveCardPartial changes only the allergies and emergency contacts, keeping
+// every other stored field. The client edited a locked (Free) card: if the
+// plan was upgraded meanwhile, a full save would blank the fields it never
+// saw.
+func (s *HealthService) SaveCardPartial(ctx context.Context, a HealthActor, card HealthCard, expected *time.Time) (*StoredHealthCard, error) {
+	return s.saveCard(ctx, a, card, expected, true)
+}
+
+func (s *HealthService) saveCard(ctx context.Context, a HealthActor, card HealthCard, expected *time.Time, partial bool) (*StoredHealthCard, error) {
 	if err := s.checkAccess(ctx, a, HealthSectionCard, true); err != nil {
 		return nil, err
 	}
@@ -351,7 +363,7 @@ func (s *HealthService) SaveCard(ctx context.Context, a HealthActor, card Health
 	if err != nil {
 		return nil, err
 	}
-	if !allowed {
+	if !allowed || partial {
 		// Only allergies and contacts can change; the locked fields keep
 		// what is stored, so an upgrade shows them again.
 		card, err = s.mergeFreeCard(ctx, a, card)

@@ -417,3 +417,34 @@ func TestReactivate_RespectsQuota(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, f.do(t, http.MethodPost, "/reactivate", "").Code)
 }
+
+// partial:true merges only allergies and contacts even on Starter.
+func TestHealthHTTP_PartialCardSave(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodPost, "/health/consent", "").Code)
+	w := f.do(t, http.MethodPut, "/health/card", `{"allergy_status":"none","blood_type":"O","expected_version":null}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var saved struct {
+		Data struct {
+			Version string `json:"version"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &saved))
+	w = f.do(t, http.MethodPut, "/health/card", `{"allergy_status":"none","blood_type":"","partial":true,"expected_version":"`+saved.Data.Version+`"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"blood_type":"O"`)
+}
+
+// A retried restore of a recipient that is already active is not a new
+// profile and must not hit the limit (final review #2).
+func TestReactivate_AlreadyActiveAtCap(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	ctx := context.Background()
+	f.setPlan(t, "free")
+	var ws uuid.UUID
+	require.NoError(t, f.pool.QueryRow(ctx, `SELECT workspace_id FROM care_recipients WHERE id = $1`, f.recipient).Scan(&ws))
+	_, err := f.pool.Exec(ctx, `INSERT INTO care_recipients (workspace_id, full_name, care_type) VALUES ($1,'Opa','elderly')`, ws)
+	require.NoError(t, err)
+	w := f.do(t, http.MethodPost, "/reactivate", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+}

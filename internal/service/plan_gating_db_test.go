@@ -347,3 +347,25 @@ func TestCard_FreeKeepsArrayShape(t *testing.T) {
 	require.Contains(t, string(raw), `"conditions":[]`)
 	require.Contains(t, string(raw), `"locked":true`)
 }
+
+// A sheet opened on Free and saved after an upgrade sends only allergies
+// and contacts; the stored locked fields must survive (final review #1).
+func TestSaveCardPartial_AfterUpgradeKeepsFields(t *testing.T) {
+	ctx := context.Background()
+	f := newHealthFixture(t)
+	f.saveFullCard(t)
+	f.setPlan(t, "free")
+	trimmed, err := f.svc.Card(ctx, f.owner())
+	require.NoError(t, err)
+
+	f.setPlan(t, "starter")
+	in := trimmed.HealthCard
+	in.Allergies = []service.Allergy{{Name: "Udang", Reaction: "gatal"}}
+	out, err := f.svc.SaveCardPartial(ctx, f.owner(), in, &trimmed.UpdatedAt)
+	require.NoError(t, err)
+	require.False(t, out.Locked, "Starter returns the full card")
+
+	want := fullCard()
+	want.Allergies = in.Allergies
+	require.Equal(t, want, out.HealthCard)
+}

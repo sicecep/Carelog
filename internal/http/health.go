@@ -131,6 +131,9 @@ func newHealthCardResponse(c *service.StoredHealthCard) *healthCardResponse {
 type putHealthCardRequest struct {
 	service.HealthCard
 	ExpectedVersion *string `json:"expected_version"`
+	// Partial is set by a client that edited a locked (Free) card: only the
+	// allergies and contacts are saved, whatever the plan is now.
+	Partial bool `json:"partial"`
 }
 
 func (h *HealthHandlers) handlePutCard(w http.ResponseWriter, r *http.Request) error {
@@ -150,7 +153,11 @@ func (h *HealthHandlers) handlePutCard(w http.ResponseWriter, r *http.Request) e
 		}
 		expected = &t
 	}
-	card, err := h.Service.SaveCard(r.Context(), a, req.HealthCard, expected)
+	save := h.Service.SaveCard
+	if req.Partial {
+		save = h.Service.SaveCardPartial
+	}
+	card, err := save(r.Context(), a, req.HealthCard, expected)
 	if err != nil {
 		return err
 	}

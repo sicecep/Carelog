@@ -122,7 +122,7 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
     setSubmitting(true);
     setSaveFailed(null);
     try {
-      await healthApi.saveCard(workspaceId, recipientId, cardForSave(draft), baseVersion);
+      await healthApi.saveCard(workspaceId, recipientId, cardForSave(draft), baseVersion, locked);
       onClose();
       toast.success(t("cardSaved"));
       router.refresh();

@@ -128,10 +128,11 @@ export const healthApi = {
     api.get<StoredHealthCard>(`${base(recipientId)}/card`, headers(workspaceId, extraHeaders)),
 
   /** expectedVersion: the loaded card's `version`, or null for the first save. */
-  saveCard: (workspaceId: string, recipientId: string, card: HealthCard, expectedVersion: string | null) =>
+  /** partial: the sheet edited a locked card; only allergies and contacts are saved. */
+  saveCard: (workspaceId: string, recipientId: string, card: HealthCard, expectedVersion: string | null, partial = false) =>
     api.put<StoredHealthCard>(
       `${base(recipientId)}/card`,
-      { ...card, expected_version: expectedVersion },
+      { ...card, expected_version: expectedVersion, partial },
       headers(workspaceId)
     ),
 
