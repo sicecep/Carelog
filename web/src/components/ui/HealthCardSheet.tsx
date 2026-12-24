@@ -36,6 +36,8 @@ interface HealthCardSheetProps {
   /** null = first save. */
   card: StoredHealthCard | null;
   consentRequired: boolean;
+  /** Free: only allergies and emergency contacts are shown and saved. */
+  locked?: boolean;
 }
 
 type Step = "consent" | "form" | "discard" | "reload";
@@ -63,7 +65,7 @@ function cloneCard(card: StoredHealthCard | null): HealthCard {
   };
 }
 
-function CardForm({ onClose, workspaceId, recipientId, recipientName, card, consentRequired }: HealthCardSheetProps) {
+function CardForm({ onClose, workspaceId, recipientId, recipientName, card, consentRequired, locked = false }: HealthCardSheetProps) {
   const t = useTranslations("health");
   const router = useRouter();
   const [saved] = useState(() => cloneCard(card));
@@ -302,52 +304,56 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
           )}
         </fieldset>
 
-        {/* 2. Kondisi */}
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("conditions")}</legend>
-          <RowList
-            rows={draft.conditions}
-            max={HEALTH_LIMITS.conditions}
-            addLabel={t("addCondition")}
-            removeLabel={(n) => t("removeCondition", { n })}
-            onAdd={() => update({ conditions: [...draft.conditions, ""] })}
-            onRemove={(i) => update({ conditions: draft.conditions.filter((_, j) => j !== i) })}
-            testId="health-condition"
-            render={(c, i) => (
-              <TextField
-                id={fieldId(`conditions.${i}`)}
-                label={t("conditionLabel", { n: i + 1 })}
-                value={c}
-                maxLength={HEALTH_LIMITS.name}
-                error={errorText(`conditions.${i}`)}
-                onChange={(v) => update({ conditions: draft.conditions.map((x, j) => (j === i ? v : x)) })}
+        {!locked && (
+          <>
+            {/* 2. Kondisi */}
+            <fieldset className="space-y-3">
+              <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("conditions")}</legend>
+              <RowList
+                rows={draft.conditions}
+                max={HEALTH_LIMITS.conditions}
+                addLabel={t("addCondition")}
+                removeLabel={(n) => t("removeCondition", { n })}
+                onAdd={() => update({ conditions: [...draft.conditions, ""] })}
+                onRemove={(i) => update({ conditions: draft.conditions.filter((_, j) => j !== i) })}
+                testId="health-condition"
+                render={(c, i) => (
+                  <TextField
+                    id={fieldId(`conditions.${i}`)}
+                    label={t("conditionLabel", { n: i + 1 })}
+                    value={c}
+                    maxLength={HEALTH_LIMITS.name}
+                    error={errorText(`conditions.${i}`)}
+                    onChange={(v) => update({ conditions: draft.conditions.map((x, j) => (j === i ? v : x)) })}
+                  />
+                )}
               />
-            )}
-          />
-        </fieldset>
+            </fieldset>
 
-        {/* 3. Golongan darah */}
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("bloodType")}</legend>
-          <div className="flex flex-wrap gap-2">
-            {BLOOD_TYPES.map((b) =>
-              chip(`blood-${b}`, b, draft.blood_type === b, () =>
-                update(draft.blood_type === b ? { blood_type: "", rhesus: "" } : { blood_type: b })
-              )
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {RHESUSES.map((r) =>
-              chip(
-                `rhesus-${r}`,
-                t(`rhesusChip.${r}`),
-                draft.rhesus === r,
-                () => update({ rhesus: draft.rhesus === r ? "" : r }),
-                !draft.blood_type
-              )
-            )}
-          </div>
-        </fieldset>
+            {/* 3. Golongan darah */}
+            <fieldset className="space-y-3">
+              <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("bloodType")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {BLOOD_TYPES.map((b) =>
+                  chip(`blood-${b}`, b, draft.blood_type === b, () =>
+                    update(draft.blood_type === b ? { blood_type: "", rhesus: "" } : { blood_type: b })
+                  )
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {RHESUSES.map((r) =>
+                  chip(
+                    `rhesus-${r}`,
+                    t(`rhesusChip.${r}`),
+                    draft.rhesus === r,
+                    () => update({ rhesus: draft.rhesus === r ? "" : r }),
+                    !draft.blood_type
+                  )
+                )}
+              </div>
+            </fieldset>
+          </>
+        )}
 
         {/* 4. Kontak darurat */}
         <fieldset className="space-y-3">
@@ -374,36 +380,40 @@ function CardForm({ onClose, workspaceId, recipientId, recipientName, card, cons
           />
         </fieldset>
 
-        {/* 5. Dokter */}
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("doctorHeading")}</legend>
-          <TextField id={fieldId("doctor.name")} label={t("doctorName")} value={draft.doctor.name} maxLength={HEALTH_LIMITS.name} error={errorText("doctor.name")} onChange={(v) => update({ doctor: { ...draft.doctor, name: v } })} />
-          <TextField id={fieldId("doctor.place")} label={t("doctorPlace")} value={draft.doctor.place} maxLength={HEALTH_LIMITS.name} error={errorText("doctor.place")} onChange={(v) => update({ doctor: { ...draft.doctor, place: v } })} />
-          <TextField id={fieldId("doctor.phone")} label={t("phone")} type="tel" value={draft.doctor.phone} maxLength={20} error={errorText("doctor.phone")} onChange={(v) => update({ doctor: { ...draft.doctor, phone: v } })} />
-        </fieldset>
+        {!locked && (
+          <>
+            {/* 5. Dokter */}
+            <fieldset className="space-y-3">
+              <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("doctorHeading")}</legend>
+              <TextField id={fieldId("doctor.name")} label={t("doctorName")} value={draft.doctor.name} maxLength={HEALTH_LIMITS.name} error={errorText("doctor.name")} onChange={(v) => update({ doctor: { ...draft.doctor, name: v } })} />
+              <TextField id={fieldId("doctor.place")} label={t("doctorPlace")} value={draft.doctor.place} maxLength={HEALTH_LIMITS.name} error={errorText("doctor.place")} onChange={(v) => update({ doctor: { ...draft.doctor, place: v } })} />
+              <TextField id={fieldId("doctor.phone")} label={t("phone")} type="tel" value={draft.doctor.phone} maxLength={20} error={errorText("doctor.phone")} onChange={(v) => update({ doctor: { ...draft.doctor, phone: v } })} />
+            </fieldset>
 
-        {/* 6. Asuransi */}
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("insuranceHeading")}</legend>
-          <TextField id={fieldId("insurance.bpjs_number")} label={t("bpjsNumber")} inputMode="numeric" value={draft.insurance.bpjs_number} maxLength={HEALTH_LIMITS.name} error={errorText("insurance.bpjs_number")} onChange={(v) => update({ insurance: { ...draft.insurance, bpjs_number: v } })} />
-          <TextField id={fieldId("insurance.other_name")} label={t("otherInsuranceName")} value={draft.insurance.other_name} maxLength={HEALTH_LIMITS.name} error={errorText("insurance.other_name")} onChange={(v) => update({ insurance: { ...draft.insurance, other_name: v } })} />
-          <TextField id={fieldId("insurance.other_number")} label={t("otherInsuranceNumber")} value={draft.insurance.other_number} maxLength={HEALTH_LIMITS.name} error={errorText("insurance.other_number")} onChange={(v) => update({ insurance: { ...draft.insurance, other_number: v } })} />
-        </fieldset>
+            {/* 6. Asuransi */}
+            <fieldset className="space-y-3">
+              <legend className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("insuranceHeading")}</legend>
+              <TextField id={fieldId("insurance.bpjs_number")} label={t("bpjsNumber")} inputMode="numeric" value={draft.insurance.bpjs_number} maxLength={HEALTH_LIMITS.name} error={errorText("insurance.bpjs_number")} onChange={(v) => update({ insurance: { ...draft.insurance, bpjs_number: v } })} />
+              <TextField id={fieldId("insurance.other_name")} label={t("otherInsuranceName")} value={draft.insurance.other_name} maxLength={HEALTH_LIMITS.name} error={errorText("insurance.other_name")} onChange={(v) => update({ insurance: { ...draft.insurance, other_name: v } })} />
+              <TextField id={fieldId("insurance.other_number")} label={t("otherInsuranceNumber")} value={draft.insurance.other_number} maxLength={HEALTH_LIMITS.name} error={errorText("insurance.other_number")} onChange={(v) => update({ insurance: { ...draft.insurance, other_number: v } })} />
+            </fieldset>
 
-        {/* 7. Catatan lain */}
-        <div>
-          <label htmlFor={fieldId("other_notes")} className="mb-2 block text-base font-semibold text-[var(--color-text)]">
-            {t("otherNotes")}
-          </label>
-          <textarea
-            id={fieldId("other_notes")}
-            rows={3}
-            maxLength={HEALTH_LIMITS.otherNotes}
-            value={draft.other_notes}
-            onChange={(e) => update({ other_notes: e.target.value })}
-            className="input-base h-auto! w-full resize-none py-3!"
-          />
-        </div>
+            {/* 7. Catatan lain */}
+            <div>
+              <label htmlFor={fieldId("other_notes")} className="mb-2 block text-base font-semibold text-[var(--color-text)]">
+                {t("otherNotes")}
+              </label>
+              <textarea
+                id={fieldId("other_notes")}
+                rows={3}
+                maxLength={HEALTH_LIMITS.otherNotes}
+                value={draft.other_notes}
+                onChange={(e) => update({ other_notes: e.target.value })}
+                className="input-base h-auto! w-full resize-none py-3!"
+              />
+            </div>
+          </>
+        )}
       </form>
     </BottomSheet>
   );
@@ -504,7 +514,7 @@ export function HealthCardEditButton(props: Omit<HealthCardSheetProps, "open" | 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} data-testid="health-card-edit" className="btn-base btn-primary touch-target w-full text-base">
-        {props.card ? t("editCard") : t("fillCard")}
+        {props.locked ? t("editCardFree") : props.card ? t("editCard") : t("fillCard")}
       </button>
       <HealthCardSheet {...props} open={open} onClose={() => setOpen(false)} />
     </>

@@ -53,6 +53,11 @@ export interface StoredHealthCard extends HealthCard {
    * 409 health_card_changed.
    */
   version: string;
+  /**
+   * Set on a plan without health records (Free): only allergy_status,
+   * allergies and contacts carry data; a save changes only those.
+   */
+  locked?: boolean;
 }
 
 export interface OwnerContact {
@@ -67,6 +72,11 @@ export interface HealthOverview {
   allergies: Allergy[];
   vaccination_count: number;
   medication: MedicationSummary;
+  /**
+   * The plan has no health records (Free): counts, medication and visits are
+   * empty, and only allergies and contacts can be read or saved.
+   */
+  health_records_locked: boolean;
   /** Owner only; null for caregivers. */
   visits: VisitSummary | null;
   /** Caregivers only, and only when the owner has a phone. */

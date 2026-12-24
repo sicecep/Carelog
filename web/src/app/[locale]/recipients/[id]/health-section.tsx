@@ -36,6 +36,8 @@ interface HealthSectionProps {
 export async function HealthSection({ locale, recipientId, overview, doses, workspaceId, viewerId, timezone, isOwner, isViewer = false, charts }: HealthSectionProps) {
   const t = await getTranslations({ locale, namespace: "health" });
   const base = `/${locale}/recipients/${recipientId}/health`;
+  // Free: the rows stay tappable and lead to the locked pages.
+  const locked = overview?.health_records_locked ? t("lockedChip") : undefined;
   const chartsRow = (
     <HealthRow
       href={`${base}/charts`}
@@ -80,7 +82,7 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
           icon={<HeartPulse size={22} aria-hidden="true" />}
           tone="bg-[var(--color-error-soft)] text-[var(--color-error-ink)]"
           title={t("cardTitle")}
-          detail={t("cardRowDetail")}
+          detail={locked ? t("cardRowFreeDetail") : t("cardRowDetail")}
           testId="health-row-card"
         />
         <HealthRow
@@ -89,6 +91,7 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
           tone="bg-[var(--color-accent-soft)] text-[var(--color-accent-ink)]"
           title={t("medsTitle")}
           detail={overview ? medicationDetail(overview, t) : ""}
+          locked={locked}
           testId="health-row-medications"
         />
         <HealthRow
@@ -103,6 +106,7 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
                 : t("vaccinesNone")
               : ""
           }
+          locked={locked}
           testId="health-row-vaccines"
         />
         {isOwner && (
@@ -112,6 +116,7 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
             tone="bg-[var(--color-success-soft)] text-[var(--color-success-ink)]"
             title={t("visitsTitle")}
             detail={overview?.visits ? visitsDetail(overview.visits, locale, t) : ""}
+            locked={locked}
             testId="health-row-visits"
           />
         )}
@@ -120,7 +125,7 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
 
       {isOwner && (
         <Link href={`${base}/summary`} data-testid="health-summary" className="btn-base btn-secondary touch-target w-full text-base">
-          <FileText size={20} aria-hidden="true" />
+          {locked ? <Lock size={20} aria-hidden="true" /> : <FileText size={20} aria-hidden="true" />}
           {t("summaryTitle")}
         </Link>
       )}
@@ -194,6 +199,7 @@ function HealthRow({
   tone,
   title,
   detail,
+  locked,
   testId,
 }: {
   href: string;
@@ -201,6 +207,8 @@ function HealthRow({
   tone: string;
   title: string;
   detail: string;
+  /** Chip text when the plan does not include this page; replaces the detail. */
+  locked?: string;
   testId: string;
 }) {
   return (
@@ -213,7 +221,17 @@ function HealthRow({
         <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>{icon}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold text-[var(--color-text)]">{title}</span>
-          {detail && <span className="block text-base text-[var(--color-text-muted)]">{detail}</span>}
+          {locked ? (
+            <span
+              data-testid="health-row-locked"
+              className="mt-1 inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--color-warning-soft)] px-2.5 py-0.5 text-base font-semibold text-[var(--color-warning-ink)]"
+            >
+              <Lock size={14} aria-hidden="true" />
+              {locked}
+            </span>
+          ) : (
+            detail && <span className="block text-base text-[var(--color-text-muted)]">{detail}</span>
+          )}
         </span>
         <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
       </Link>

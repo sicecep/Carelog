@@ -33,6 +33,7 @@ import { medicationApi, type DoseView } from "@/lib/medication";
 import { OwnerToday, type OwnerTodayProps } from "./owner-today";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { ShiftRow } from "@/components/ui/ShiftRow";
+import { shiftsLocked } from "@/lib/plan-gates";
 import { StandingInstruction } from "@/components/ui/StandingInstruction";
 import { TodayTasks } from "@/components/ui/TodayTasks";
 import { TimelineRail } from "../recipients/[id]/timeline-rail";
@@ -142,6 +143,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
   let members: Member[] = [];
   let activeShift: OpenShift | undefined;
   let workspaceTimezone = DEFAULT_TIMEZONE;
+  let workspacePlan = "";
   let redirectToLogin = false;
   let loadFailed = false;
 
@@ -209,6 +211,7 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
       members = membersRes?.data ?? [];
       activeShift = shiftRes?.data ?? undefined;
       workspaceTimezone = settingsRes?.data?.timezone ?? DEFAULT_TIMEZONE;
+      workspacePlan = settingsRes?.data?.plan ?? "";
     } catch (err) {
       if (err instanceof APIError && err.status === 401) {
         redirectToLogin = true;
@@ -467,7 +470,8 @@ export default async function DashboardPage({ params, searchParams }: DashboardP
                 <ChevronRight size={22} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
               </Link>
 
-              {workspace.role === "caregiver" && (
+              {/* Shifts are Pro only; a shift opened before a downgrade can still be ended. */}
+              {workspace.role === "caregiver" && (activeShift || !shiftsLocked(workspacePlan)) && (
                 <ShiftRow
                   workspaceId={workspace.id}
                   caregiverId={viewerId}
