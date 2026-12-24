@@ -59,9 +59,11 @@ CareLog gives caregivers a simple, low-friction daily logging interface (three U
 
 | Tier | Monthly | Annual (save 17%) | Key Limits |
 |---|---|---|---|
-| Free | Rp 0 | — | 1 profile, 3 caregivers, 7-day history, daily reports, WhatsApp sharing |
-| Starter | Rp 49,000/month | Rp 490,000/year | Up to 5 profiles, 10 caregivers, 90-day history, weekly summary, multi-viewer |
-| Pro | Rp 79,000/month | Rp 790,000/year | Unlimited profiles & caregivers, full history, photo gallery, smart reminders, AI insights |
+| Free | Rp 0 | — | 1 profile, 3 caregivers, 7-day history, daily reports, WhatsApp sharing, allergies and emergency contacts |
+| Starter | Rp 49,000/month | Rp 490,000/year | Up to 5 profiles, 10 caregivers, 90-day history, weekly summary, multi-viewer, health records (medication schedule, vaccines, doctor visits, full health card) |
+| Pro | Rp 79,000/month | Rp 790,000/year | Up to 10 profiles, unlimited caregivers, full history, shift check-in/out and shift history, photo gallery, smart reminders, AI insights |
+
+**Plan gating (2026-12-24):** health records beyond allergies and emergency contacts are Starter and Pro; shifts are Pro only; Pro holds up to 10 profiles. Pro workspaces with more than 10 profiles before this change keep them but cannot add more. On a lower plan, data already saved is kept and shows again after an upgrade.
 
 **Trial:** Every new account starts with a 14-day free Pro trial. No payment required. After trial, drops to Free tier if not upgraded.
 **Payment:** Via Midtrans — QRIS, GoPay, OVO, DANA, ShopeePay, bank transfer (VA), Alfamart/Indomaret, credit/debit card.
@@ -313,6 +315,8 @@ Caregiving in Indonesian households sits at the intersection of intimate trust a
 
 ### 6.3 Caregiver Shift Tracking
 
+**Pro plan only (2026-12-24).** On Free and Starter, existing shift history is kept and shows again after upgrading to Pro; a shift that is open when the plan changes can still be ended.
+
 | No. | Feature | Actor | Requirement | Note |
 |---|---|---|---|---|
 | SFT-001 | **Shift check-in** | Caregiver | **Acceptance Criteria:** (1) "Start Shift" button prominent on caregiver home screen. (2) System records check-in timestamp (stored as UTC, displayed in WIB). (3) Check-in visible to owner in real time. (4) Caregiver soft-blocked from logging entries before checking in, with one-tap override. **(5) Shift check-in is for caregivers only — owners log entries without a shift and are never prompted to check in.** | P0 |
@@ -376,7 +380,7 @@ Caregiving in Indonesian households sits at the intersection of intimate trust a
 | RPT-001 | **Unified daily care timeline** | Owner | **Objective:** Give owners a single, complete picture of the day regardless of how many caregivers or contributors logged entries. **Acceptance Criteria:** (1) All care entries for the selected profile and date are merged into one **chronological timeline**, regardless of which caregiver or the owner contributed them. (2) Each entry is attributed with: contributor name, contributor role badge (`Pengasuh Pagi` / `Pengasuh Malam` / `Orang Tua` etc.), and submission time. (3) Contributor role badge color-codes by user: e.g. morning nanny = blue, night nanny = green, owner = purple. (4) If >2 contributors exist for the day, a "Contributors today" pill at the top of the timeline lists all contributors. (5) Timeline refreshes automatically every 60 seconds. (6) Incidents section pinned at top, visually distinct. | P0 |
 | RPT-002 | **Contributor filter on timeline** | Owner | **Acceptance Criteria:** (1) Owner can filter the timeline to show entries from one contributor only (e.g., "Show only Morning Nanny"). (2) Filter presented as horizontally scrollable contributor chips above the timeline. (3) "All" chip selected by default. | P0 |
 | RPT-003 | **Date browsing** | Owner | **Acceptance Criteria:** (1) Date picker or prev/next navigation. (2) Free tier: last 7 calendar days only. (3) Paid tier: any date with logged data. (4) Dates with no data show helpful empty state. | P0 |
-| RPT-004 | **Shift summary cards on timeline** | Owner | **Acceptance Criteria:** (1) Timeline includes one shift card per caregiver who checked in that day. (2) Each shift card shows: caregiver name, check-in time, check-out time or "Still on shift", shift duration, handoff note if provided. (3) Shift cards appear inline in the timeline at the check-in timestamp — not pinned to top. | P0 |
+| RPT-004 | **Shift summary cards on timeline (Pro)** | Owner | **Acceptance Criteria:** (1) Timeline includes one shift card per caregiver who checked in that day. (2) Each shift card shows: caregiver name, check-in time, check-out time or "Still on shift", shift duration, handoff note if provided. (3) Shift cards appear inline in the timeline at the check-in timestamp — not pinned to top. | P0 |
 | RPT-005 | **Cross-contributor visibility for caregivers** | Caregiver | **Objective:** Incoming shift caregiver must have awareness of what was logged earlier in the day so that care is continuous and nothing is duplicated. **Acceptance Criteria:** (1) A caregiver can see all entries logged by other contributors (caregivers and owner) for the same recipient on the same day. (2) Read access is granted to any workspace member who has an active or completed shift for the recipient that day. (3) Entries from other contributors are visually differentiated (lighter background, contributor attribution shown). (4) Caregiver cannot edit or delete another contributor's entries. | P0 |
 | RPT-006 | **Weekly summary (paid)** | Owner | **Acceptance Criteria:** (1) 7-day aggregate view: meals per day, vitamin adherence, total sleep hours, mood distribution, diaper count. (2) Highlights anomalies (e.g., "Vitamins missed 3 of 5 days"). (3) Navigation by week. | P1 |
 | RPT-007 | **Daily email digest at 5 PM WIB** | System | **Acceptance Criteria:** (1) Email sent to owner at 17:00 WIB daily. (2) Includes: date, profile name, summary counts per category, shift times, incident summary. (3) Sent even on days with no logs (states "No entries today"). (4) Deep link back to full report. | P0 |
@@ -560,11 +564,12 @@ The server enforces this table. Hiding a section in the UI is not enough.
 
 | | Free | Starter | Pro |
 |---|---|---|---|
-| Health card, medication, vaccines, visits | Yes | Yes | Yes |
+| Allergies and emergency contacts | Yes | Yes | Yes |
+| Health card (other fields), medication schedule, vaccines, doctor visits | — | Yes | Yes |
 | Charts | Last 7 days | Last 90 days | All |
 | Health summary | — | Yes | Yes |
 
-Safety information is never behind a paywall. Vaccines, visits and owner-added weight and height are **not** cut by the plan's history limit, because their value is in being old.
+Allergies and emergency contacts are never behind a paywall. On Free, other health data already saved is kept and shows again after an upgrade; dose and check-up reminders stop. Vaccines, visits and owner-added weight and height are **not** cut by the plan's history limit, because their value is in being old.
 
 #### Success measures (90 days after release)
 
