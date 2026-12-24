@@ -583,6 +583,26 @@ func (q *Queries) RejectUser(ctx context.Context, arg RejectUserParams) (User, e
 	return i, err
 }
 
+const setFullNameIfEmpty = `-- name: SetFullNameIfEmpty :exec
+UPDATE users
+SET full_name = $1, updated_at = now()
+WHERE id = $2
+  AND (full_name IS NULL OR btrim(full_name) = '')
+`
+
+type SetFullNameIfEmptyParams struct {
+	FullName pgtype.Text `json:"full_name"`
+	ID       uuid.UUID   `json:"id"`
+}
+
+// An invited caregiver who claims with their phone takes the name the owner
+// typed on the invite, so the timeline and team list show a name instead of
+// the phone number. An account that already has a name keeps it.
+func (q *Queries) SetFullNameIfEmpty(ctx context.Context, arg SetFullNameIfEmptyParams) error {
+	_, err := q.db.Exec(ctx, setFullNameIfEmpty, arg.FullName, arg.ID)
+	return err
+}
+
 const setUserPendingApproval = `-- name: SetUserPendingApproval :one
 UPDATE users
 SET approval_status = 'pending', updated_at = now()

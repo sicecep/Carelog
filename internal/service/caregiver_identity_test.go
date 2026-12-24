@@ -261,3 +261,49 @@ func TestInvitationRecipients_AssignedOnClaim(t *testing.T) {
 	require.NoError(t, err)
 	require.ElementsMatch(t, []uuid.UUID{budi, siti}, assigned)
 }
+
+// A caregiver who claims with their phone is shown by the name the owner
+// typed on the invite, not by the phone number (timeline, team, shifts).
+// An account that already has a name keeps it.
+func TestClaimInvitationWithPIN_PhoneSetsInviteeName(t *testing.T) {
+	_, pool, done := pinTestDeps(t)
+	defer done()
+	q := store.New(pool)
+	ws, ownerID, cleanup := makeOwnerWorkspace(t, pool)
+	defer cleanup()
+	ctx := context.Background()
+
+	fullName := func(id uuid.UUID) *string {
+		var name *string
+		require.NoError(t, pool.QueryRow(ctx, `SELECT full_name FROM users WHERE id=$1`, id).Scan(&name))
+		return name
+	}
+
+	t.Run("new account takes the invite name", func(t *testing.T) {
+		phone := uniquePhone()
+		defer func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE phone=$1`, phone) }()
+		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", true)
+		require.NoError(t, err)
+
+		res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, phone, "284917", "Phone", "id")
+		require.NoError(t, err)
+		got := fullName(res.UserID)
+		require.NotNil(t, got)
+		require.Equal(t, "Bu Sari", *got)
+	})
+
+	t.Run("existing name is kept", func(t *testing.T) {
+		phone := uniquePhone()
+		existing, clean := makePhoneUser(t, pool, phone)
+		defer clean()
+		_, err := pool.Exec(ctx, `UPDATE users SET full_name='Sari Wulandari' WHERE id=$1`, existing)
+		require.NoError(t, err)
+		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", true)
+		require.NoError(t, err)
+
+		res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, phone, "284917", "Phone", "id")
+		require.NoError(t, err)
+		require.Equal(t, existing, res.UserID)
+		require.Equal(t, "Sari Wulandari", *fullName(res.UserID))
+	})
+}

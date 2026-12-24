@@ -479,6 +479,10 @@ type Querier interface {
 	// Used by logout and by reuse detection; kills every token in the lineage.
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeTrustedDevice(ctx context.Context, arg RevokeTrustedDeviceParams) error
+	// An invited caregiver who claims with their phone takes the name the owner
+	// typed on the invite, so the timeline and team list show a name instead of
+	// the phone number. An account that already has a name keeps it.
+	SetFullNameIfEmpty(ctx context.Context, arg SetFullNameIfEmptyParams) error
 	SetRecipientHeight(ctx context.Context, arg SetRecipientHeightParams) error
 	SetRecipientWeight(ctx context.Context, arg SetRecipientWeightParams) error
 	// Marks a brand-new self-registering user as awaiting admin approval.
