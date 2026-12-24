@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/sicecep/carelog/internal/domain"
 	store "github.com/sicecep/carelog/internal/store/generated"
 )
 
@@ -191,4 +192,27 @@ func ListShiftsForWorkspace(
 		return nil, fmt.Errorf("list shifts: %w", err)
 	}
 	return rows, nil
+}
+// ShiftsAllowed reports whether the workspace's plan includes shifts (Pro
+// only, 2026-12-24). Ending an open shift is never gated, so a downgrade
+// cannot leave one hanging. Unknown plans fail open.
+func ShiftsAllowed(ctx context.Context, q *store.Queries, workspaceID uuid.UUID) (bool, error) {
+	ws, err := q.GetWorkspace(ctx, workspaceID)
+	if err != nil {
+		return false, fmt.Errorf("get workspace: %w", err)
+	}
+	limit, known := domain.LimitsFor(domain.Plan(ws.Plan))
+	return !known || limit.Shifts, nil
+}
+
+// RequireShifts refuses a shift feature on a plan without shifts.
+func RequireShifts(ctx context.Context, q *store.Queries, workspaceID uuid.UUID) error {
+	ok, err := ShiftsAllowed(ctx, q, workspaceID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrUpgradeRequired{Limit: "shifts"}
+	}
+	return nil
 }

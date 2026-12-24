@@ -81,12 +81,13 @@ export interface PlanLimit {
   maxBackfillDays: number;
   healthSummary: boolean;
   healthRecords: boolean;
+  shifts: boolean;
 }
 
 export const PLAN_LIMITS = {
-  free: { maxRecipients: 2, maxCaregivers: 3, historyDays: 7, storageMB: 500, maxBackfillDays: 1, healthSummary: false, healthRecords: false },
-  starter: { maxRecipients: 5, maxCaregivers: 10, historyDays: 90, storageMB: 5120, maxBackfillDays: 3, healthSummary: true, healthRecords: true },
-  pro: { maxRecipients: 10, maxCaregivers: null, historyDays: null, storageMB: 20480, maxBackfillDays: 7, healthSummary: true, healthRecords: true },
+  free: { maxRecipients: 2, maxCaregivers: 3, historyDays: 7, storageMB: 500, maxBackfillDays: 1, healthSummary: false, healthRecords: false, shifts: false },
+  starter: { maxRecipients: 5, maxCaregivers: 10, historyDays: 90, storageMB: 5120, maxBackfillDays: 3, healthSummary: true, healthRecords: true, shifts: false },
+  pro: { maxRecipients: 10, maxCaregivers: null, historyDays: null, storageMB: 20480, maxBackfillDays: 7, healthSummary: true, healthRecords: true, shifts: true },
 } as const satisfies Record<Plan, PlanLimit>;
 
 export type VitalField = "diastolic" | "systolic" | "value";

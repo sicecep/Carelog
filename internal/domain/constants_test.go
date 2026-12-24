@@ -95,11 +95,13 @@ func TestPlanLimits(t *testing.T) {
 	require.Equal(t, 1, free.MaxBackfillDay)
 	require.False(t, free.HealthSummary, "the summary is Starter and Pro (PRD §6.12)")
 	require.False(t, free.HealthRecords, "Free keeps only allergies and emergency contacts")
+	require.False(t, free.Shifts, "shifts are Pro only")
 
 	starter, ok := domain.LimitsFor(domain.PlanStarter)
 	require.True(t, ok)
 	require.True(t, starter.HealthSummary)
 	require.True(t, starter.HealthRecords)
+	require.False(t, starter.Shifts, "shifts are Pro only")
 
 	pro, ok := domain.LimitsFor(domain.PlanPro)
 	require.True(t, ok)
@@ -109,6 +111,7 @@ func TestPlanLimits(t *testing.T) {
 	require.Equal(t, 20480, *pro.StorageMB)
 	require.True(t, pro.HealthSummary)
 	require.True(t, pro.HealthRecords)
+	require.True(t, pro.Shifts)
 
 	_, ok = domain.LimitsFor(domain.Plan("mystery"))
 	require.False(t, ok)

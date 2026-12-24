@@ -652,6 +652,9 @@ type PlanLimit struct {
 	// and the health card beyond allergies and emergency contacts, which
 	// every plan keeps (plan gating, 2026-12-24).
 	HealthRecords bool `json:"healthRecords"`
+	// Shifts unlocks shift check-in and check-out, the handoff and the
+	// shift history (Pro only, 2026-12-24).
+	Shifts bool `json:"shifts"`
 }
 
 // PlanLimits mirrors the seeded rows of the plan_configs table. The database
@@ -682,6 +685,7 @@ var PlanLimits = map[Plan]PlanLimit{
 		MaxBackfillDay: 7,
 		HealthSummary:  true,
 		HealthRecords:  true,
+		Shifts:         true,
 	},
 }
 

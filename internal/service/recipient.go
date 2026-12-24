@@ -110,6 +110,8 @@ func (e ErrUpgradeRequired) Message() string {
 		return "Older reports are only available on paid plans. Upgrade to see the full history."
 	case "health_records":
 		return "Medication, vaccines, doctor visits and the full health card are on the Starter plan."
+	case "shifts":
+		return "Shifts are on the Pro plan."
 	case "profile":
 		return "You have reached the profile limit on your plan. Upgrade to add more."
 	default:

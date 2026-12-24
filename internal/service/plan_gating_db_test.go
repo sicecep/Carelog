@@ -264,19 +264,20 @@ func TestUpgradeRequired_ProfileMessage(t *testing.T) {
 func TestPlanConfigs_HealthRecordsAndProCap(t *testing.T) {
 	f := newHealthFixture(t)
 	rows, err := f.pool.Query(context.Background(),
-		`SELECT plan, health_records, max_recipients FROM plan_configs WHERE plan IN ('free','starter','pro')`)
+		`SELECT plan, health_records, shifts, max_recipients FROM plan_configs WHERE plan IN ('free','starter','pro')`)
 	require.NoError(t, err)
-	records := map[string]bool{}
+	records, shifts := map[string]bool{}, map[string]bool{}
 	caps := map[string]*int{}
 	for rows.Next() {
 		var plan string
-		var on bool
+		var on, sh bool
 		var max *int
-		require.NoError(t, rows.Scan(&plan, &on, &max))
-		records[plan], caps[plan] = on, max
+		require.NoError(t, rows.Scan(&plan, &on, &sh, &max))
+		records[plan], shifts[plan], caps[plan] = on, sh, max
 	}
 	require.NoError(t, rows.Err())
 	require.Equal(t, map[string]bool{"free": false, "starter": true, "pro": true}, records)
+	require.Equal(t, map[string]bool{"free": false, "starter": false, "pro": true}, shifts)
 	require.NotNil(t, caps["pro"])
 	require.Equal(t, 10, *caps["pro"])
 }
