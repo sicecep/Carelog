@@ -42,7 +42,7 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
       icon={<ChartLine size={22} aria-hidden="true" />}
       tone="bg-[var(--color-cat-learning-soft)] text-[var(--color-cat-learning-ink)]"
       title={t("chartsTitle")}
-      detail={charts ? chartsDetail(charts, t) : ""}
+      detail={charts ? chartsDetail(charts, t) : t("chartsRowError")}
       testId="health-row-charts"
     />
   );

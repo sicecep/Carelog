@@ -1634,10 +1634,11 @@
     "photoUploadFailed": "Foto gagal diunggah.",
     "chartsTitle": "Grafik",
     "chartsRowNone": "Belum ada catatan",
+    "chartsRowError": "Belum bisa dimuat",
     "chartsLoadError": "Grafik belum bisa dimuat.",
     "chartsEmpty": "Belum ada catatan untuk grafik",
     "chartsEmptyHint": "Tensi, suhu, SpO2 dan berat dari catatan harian akan muncul di sini.",
-    "chartsViewerNote": "Sebagai keluarga, Anda melihat grafik saja. Kartu kesehatan, obat dan kunjungan hanya untuk pengelola dan pengasuh.",
+    "chartsViewerNote": "Sebagai keluarga, Anda melihat grafik saja. Kartu kesehatan dan obat untuk pengelola dan pengasuh; kunjungan dokter hanya untuk pengelola.",
     "chartMetricsLabel": "Pilih grafik",
     "chartRangesLabel": "Pilih rentang waktu",
     "chartMetric": {
@@ -1699,6 +1700,7 @@
     "measurementLimit": "Paling banyak {max} catatan berat dan tinggi.",
     "measurementDeleteTitle": "Hapus hasil timbang ini?",
     "measurementDeleteBody": "{values}, {date}.",
+    "measurementDeleteProfileMaybe": "Berat atau tinggi di profil bisa ikut berubah.",
     "measurementDeleteWeightBack": "Berat di profil kembali ke hasil timbang sebelumnya ({value}, {date}).",
     "measurementDeleteHeightBack": "Tinggi di profil kembali ke hasil timbang sebelumnya ({value}, {date}).",
     "measurementDeleteWeightKeeps": "Berat di profil tidak berubah.",
@@ -1729,7 +1731,7 @@
     "summaryError": {
       "date": "Isi tanggal.",
       "future": "Tanggal tidak boleh setelah hari ini.",
-      "order": "Tanggal mulai harus sebelum tanggal akhir.",
+      "order": "Tanggal mulai tidak boleh setelah tanggal akhir.",
       "history": "Paling lama {days} hari ke belakang di Paket Starter.",
       "maxDays": "Paling lama {days} hari.",
       "sections": "Pilih minimal satu bagian."

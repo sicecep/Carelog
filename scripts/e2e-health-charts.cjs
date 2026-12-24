@@ -203,12 +203,21 @@ async function main() {
     check("3f. delete confirm names the value", body.includes("55,5 kg") && body.includes("1 Jun 2019"), body.replace(/\s+/g, " "));
     await sheetShot(page, "26-delete");
     await page.click("[data-testid='measurement-delete-cancel']");
+    // Deleting while the last of three points is selected keeps a detail on screen.
+    check("3g. second weighing added", (await api(page, "POST", "/measurements", { data: { measured_on: "2020-01-01", weight_kg: 58 } })).status() === 201);
+    await page.reload({ waitUntil: "networkidle" });
+    await delBtn.first().click();
+    await page.click("[data-testid='measurement-delete-confirm']");
+    await page.waitForFunction(() => !document.querySelector("[data-testid='chart-list']")?.textContent?.includes("2020"));
+    check("3g. detail stays after deleting a point", (await page.innerText("[data-testid='chart-point-detail']").catch(() => "")).includes("62,5 kg"));
     await layout(page, "weight");
 
     // ── 7a. Viewer and caregiver on charts ───────────────────────────────
     await viewer.page.goto(`${base}?tab=health`, { waitUntil: "networkidle" });
     const vrows = await viewer.page.locator("[data-testid^='health-row-']").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
     check("7a. viewer tab has only Grafik", JSON.stringify(vrows) === JSON.stringify(["health-row-charts"]), JSON.stringify(vrows));
+    check("7a. viewer note: visits are the manager's",
+      (await viewer.page.innerText("[data-testid='health-viewer-note']")).includes("kunjungan dokter hanya untuk pengelola"));
     await shot(viewer.page, "27-viewer-tab");
     await viewer.page.click("[data-testid='health-row-charts']");
     await viewer.page.waitForSelector("[data-testid='charts-page']");
@@ -329,6 +338,17 @@ async function main() {
     await shot(page, "28-error");
     await page.goto(`${base}/health/summary/print?from=${longFrom}&to=${jakartaDay(Date.now())}&sections=card`, { waitUntil: "networkidle" });
     check("6c. server 400 shows the same message", (await page.innerText("[data-testid='summary-invalid']").catch(() => "")).includes(tooLong));
+    await page.goto(`${base}/health/summary`, { waitUntil: "networkidle" });
+    await page.click("[data-testid='summary-period-custom']");
+    await page.fill("[data-testid='summary-from']", jakartaDay(Date.now()));
+    await page.fill("[data-testid='summary-to']", jakartaDay(Date.now() - DAY_MS));
+    await page.click("[data-testid='summary-open']");
+    check("6d. start after end: says so",
+      (await page.innerText("[data-testid='summary-period-error']").catch(() => "")).includes("Tanggal mulai tidak boleh setelah tanggal akhir."));
+    await page.fill("[data-testid='summary-to']", jakartaDay(Date.now()));
+    await page.click("[data-testid='summary-open']");
+    await page.waitForSelector("[data-testid='summary-paper']");
+    check("6e. a one-day period opens", page.url().includes("/summary/print"));
 
     // ── 7g. Caregiver: no summary ────────────────────────────────────────
     await cg.page.goto(`${base}?tab=health`, { waitUntil: "networkidle" });

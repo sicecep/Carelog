@@ -1634,10 +1634,11 @@
     "photoUploadFailed": "The photo failed to upload.",
     "chartsTitle": "Charts",
     "chartsRowNone": "No readings yet",
+    "chartsRowError": "Could not load",
     "chartsLoadError": "Charts could not be loaded.",
     "chartsEmpty": "No readings for charts yet",
     "chartsEmptyHint": "Blood pressure, temperature, SpO2 and weight from daily logs will appear here.",
-    "chartsViewerNote": "As family, you see charts only. The health card, medication and visits are for the manager and caregivers.",
+    "chartsViewerNote": "As family, you see charts only. The health card and medication are for the manager and caregivers; doctor visits are for the manager only.",
     "chartMetricsLabel": "Choose a chart",
     "chartRangesLabel": "Choose a time range",
     "chartMetric": {
@@ -1699,6 +1700,7 @@
     "measurementLimit": "At most {max} weight and height records.",
     "measurementDeleteTitle": "Delete this weighing?",
     "measurementDeleteBody": "{values}, {date}.",
+    "measurementDeleteProfileMaybe": "The weight or height on the profile may change too.",
     "measurementDeleteWeightBack": "The profile weight goes back to the previous weighing ({value}, {date}).",
     "measurementDeleteHeightBack": "The profile height goes back to the previous measurement ({value}, {date}).",
     "measurementDeleteWeightKeeps": "The profile weight stays as it is.",
@@ -1729,7 +1731,7 @@
     "summaryError": {
       "date": "Enter a date.",
       "future": "The date cannot be after today.",
-      "order": "The start date must be before the end date.",
+      "order": "The start date cannot be after the end date.",
       "history": "At most {days} days back on the Starter plan.",
       "maxDays": "At most {days} days.",
       "sections": "Pick at least one section."

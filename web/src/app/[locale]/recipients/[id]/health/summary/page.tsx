@@ -33,6 +33,7 @@ export default async function SummaryPage({ params }: SummaryPageProps) {
             locale={locale}
             recipientId={id}
             today={dayInTimezone(new Date(), ctx.timezone)}
+            timezone={ctx.timezone}
             historyDays={limits?.historyDays ?? null}
           />
         )}
