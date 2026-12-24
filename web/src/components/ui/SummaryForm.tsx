@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Check, CircleAlert, FileText } from "lucide-react";
-import { shiftDay } from "@/lib/day";
+import { dayInTimezone, shiftDay } from "@/lib/day";
 import {
   MAX_SUMMARY_DAYS,
   SUMMARY_SECTIONS,
@@ -27,14 +27,17 @@ export interface SummaryFormProps {
   recipientId: string;
   /** Workspace day, YYYY-MM-DD. */
   today: string;
+  /** Workspace timezone: the form may stay open past midnight. */
+  timezone: string;
   /** The plan's history window; null on Pro. */
   historyDays: number | null;
 }
 
-export function SummaryForm({ locale, recipientId, today, historyDays }: SummaryFormProps) {
+export function SummaryForm({ locale, recipientId, today, timezone, historyDays }: SummaryFormProps) {
   const t = useTranslations("health");
   const router = useRouter();
   const [period, setPeriod] = useState<Period>("30");
+  const currentDay = () => dayInTimezone(new Date(), timezone);
   const [from, setFrom] = useState(shiftDay(today, -29));
   const [to, setTo] = useState(today);
   const [sections, setSections] = useState<Set<SummarySection>>(new Set(SUMMARY_SECTIONS));
@@ -45,8 +48,9 @@ export function SummaryForm({ locale, recipientId, today, historyDays }: Summary
     setPeriod(p);
     setErrors((e) => ({ sections: e.sections }));
     if (p === "custom") return;
-    setFrom(shiftDay(today, -(Number(p) - 1)));
-    setTo(today);
+    const now = currentDay();
+    setFrom(shiftDay(now, -(Number(p) - 1)));
+    setTo(now);
   };
 
   const toggle = (s: SummarySection) => {
@@ -60,10 +64,15 @@ export function SummaryForm({ locale, recipientId, today, historyDays }: Summary
   };
 
   const open = () => {
-    const req = { from, to, sections: SUMMARY_SECTIONS.filter((s) => sections.has(s)), insurance };
-    const found = validateSummaryRequest(req, today, historyDays);
+    const now = currentDay();
+    // The chips count back from the day the button is pressed.
+    const range = period === "custom" ? { from, to } : { from: shiftDay(now, -(Number(period) - 1)), to: now };
+    const req = { ...range, sections: SUMMARY_SECTIONS.filter((s) => sections.has(s)), insurance };
+    const found = validateSummaryRequest(req, now, historyDays);
     setErrors(found);
     if (found.from || found.to) {
+      setFrom(range.from);
+      setTo(range.to);
       setPeriod("custom");
       return;
     }

@@ -17,7 +17,9 @@ interface ChartPointsProps {
 }
 
 export function ChartPoints({ targets, rings, details, children }: ChartPointsProps) {
-  const [selected, setSelected] = useState(details.length - 1);
+  const [picked, setSelected] = useState(details.length - 1);
+  // After a delete and refresh the list can be shorter than the old pick.
+  const selected = Math.min(picked, details.length - 1);
 
   return (
     <div>

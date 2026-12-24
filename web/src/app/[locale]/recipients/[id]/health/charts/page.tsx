@@ -63,6 +63,7 @@ export default async function ChartsPage({ params, searchParams }: ChartsPagePro
   let consentRequired = true;
   let allWeights: ChartPoint[] = [];
   let allHeights: ChartPoint[] = [];
+  let historyFailed = false;
   if (ctx !== "failed" && index && metric) {
     const [seriesRes, overviewRes, weightsRes, heightsRes] = await Promise.allSettled([
       chartsApi.points(ctx.workspaceId, id, metric, range, ctx.forwarded),
@@ -75,6 +76,7 @@ export default async function ChartsPage({ params, searchParams }: ChartsPagePro
     if (overviewRes.status === "fulfilled") consentRequired = overviewRes.value.data?.consent_required ?? true;
     if (weightsRes.status === "fulfilled") allWeights = weightsRes.value.data?.points ?? [];
     if (heightsRes.status === "fulfilled") allHeights = heightsRes.value.data?.points ?? [];
+    historyFailed = weightsRes.status === "rejected" || heightsRes.status === "rejected";
   }
 
   const timezone = ctx !== "failed" ? ctx.timezone : "Asia/Jakarta";
@@ -84,6 +86,11 @@ export default async function ChartsPage({ params, searchParams }: ChartsPagePro
     [formatPointWhen(p, locale, timezone), p.source === "measurement" ? t("chartMeasuredTag") : null, who(p)].filter(Boolean).join(" · ");
   const deleteBody = (p: ChartPoint): string | undefined => {
     if (!isOwner || p.source !== "measurement") return undefined;
+    // Without every weighing we cannot say where the profile value goes;
+    // still offer the delete, with a plain warning.
+    if (historyFailed) {
+      return `${t("measurementDeleteBody", { values: valueText(p), date: formatPointWhen(p, locale, timezone) })} ${t("measurementDeleteProfileMaybe")}`;
+    }
     const s = summarizeMeasurementDelete(p.id, allWeights, allHeights, timezone);
     if (!s) return undefined;
     const n = new Intl.NumberFormat(locale === "en" ? "en-GB" : "id-ID", { maximumFractionDigits: 2 });
