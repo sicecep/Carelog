@@ -1,0 +1,62 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>CareLog: mockup Kapan?</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap"><style>
+.cl{--bg:#F8F7F2;--sf:#fff;--bd:#ECE9E0;--bc:#8A8C83;--tx:#333630;--mu:#63655D;--ac:#34483B;--on:#fff;--as:#E7ECE2;--eri:#7B241C;--ers:#F9E0DC}
+.cl *{box-sizing:border-box;margin:0}
+.wrap{display:flex;flex-wrap:wrap;gap:24px;font:400 16px/1.5 Inter,system-ui,sans-serif}
+.col{width:360px}.cap{font:600 14px Inter;color:var(--foreground,#333);margin-bottom:8px}.note{font-size:13px;color:var(--muted-foreground,#666);margin-top:8px;line-height:1.4}
+.ph{width:360px;background:#9a9c94;border-radius:16px;overflow:hidden;padding-top:70px}
+.sh{background:var(--sf);color:var(--tx);border-radius:16px 16px 0 0;padding:12px 16px 20px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--bd);margin:0 auto 12px}
+.hd{display:flex;align-items:center;gap:10px;margin-bottom:4px}.bk{font-size:22px;color:var(--ac);width:28px}
+h2{font:700 20px 'Plus Jakarta Sans'}.sub{color:var(--mu);font-size:14px;margin:0 0 14px 38px}
+.lb{font-weight:600;margin:16px 0 8px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.c{height:48px;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid var(--bc);border-radius:8px;background:var(--sf);font-weight:500;font-variant-numeric:tabular-nums;font-size:15px}
+.c.on{border:2px solid var(--ac);background:var(--as);color:var(--ac);font-weight:600}
+.c.off{opacity:.4;border-style:dashed}
+.w{width:100%}
+.btn2{height:48px;border:1.5px solid var(--bc);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600;margin-top:12px}
+.btn{height:52px;border-radius:8px;background:var(--ac);color:var(--on);display:flex;align-items:center;justify-content:center;font-weight:600;margin-top:18px}
+.tin{height:52px;border:1.5px solid var(--bc);border-radius:8px;display:flex;align-items:center;padding:0 14px;gap:10px;font-size:18px;font-variant-numeric:tabular-nums}
+.tin.err{border:2px solid #B93A2E}.tin span{flex:1}.ic{color:var(--mu)}
+.er{background:var(--ers);color:var(--eri);border-radius:8px;padding:10px 12px;font-size:14px;margin-top:8px}
+.row{display:flex;gap:10px;align-items:center}.row .tin{flex:1}.row .use{height:52px;padding:0 18px;border-radius:8px;background:var(--ac);color:var(--on);display:flex;align-items:center;font-weight:600}
+</style></head><body><div class="wrap cl">
+
+<div class="col"><div class="cap">1 · Buka "Kapan?" pukul 19.40</div><div class="ph"><div class="sh"><div class="grab"></div>
+<div class="hd"><span class="bk">‹</span><h2>Kapan?</h2></div><p class="sub">Makan · Nadia · hari ini</p>
+<div class="c on w">✓ Sekarang · 19.40</div>
+<p class="lb">Kira-kira</p><div class="g4"><div class="c">Pagi</div><div class="c">Siang</div><div class="c">Sore</div><div class="c">Malam</div></div>
+<p class="lb">Jam tepat</p><div class="row"><div class="tin"><span>--.--</span><span class="ic">🕒</span></div><div class="use">Pakai</div></div>
+</div></div><p class="note">Empat bagian hari. Tile setengah jam tidak tampil sampai satu bagian dipilih, jadi layarnya pendek.</p></div>
+
+<div class="col"><div class="cap">2 · Tap "Pagi"</div><div class="ph"><div class="sh"><div class="grab"></div>
+<div class="hd"><span class="bk">‹</span><h2>Kapan?</h2></div><p class="sub">Makan · Nadia · hari ini</p>
+<div class="c w">Sekarang · 19.40</div>
+<p class="lb">Kira-kira</p><div class="g4"><div class="c on">✓ Pagi</div><div class="c">Siang</div><div class="c">Sore</div><div class="c">Malam</div></div>
+<p class="lb">Pagi · 05.00–11.00</p><div class="g3"><div class="c">05.00</div><div class="c">05.30</div><div class="c">06.00</div><div class="c">06.30</div><div class="c">07.00</div><div class="c">07.30</div><div class="c on">✓ 08.00</div><div class="c">08.30</div><div class="c">09.00</div><div class="c">09.30</div><div class="c">10.00</div><div class="c">10.30</div></div>
+<div class="btn2">Lebih awal (00.00–04.30)</div>
+<p class="lb">Jam tepat</p><div class="row"><div class="tin"><span>--.--</span><span class="ic">🕒</span></div><div class="use">Pakai</div></div>
+<div class="btn">Pakai Pagi · 08.00</div>
+</div></div><p class="note">Pagi langsung terpilih sebagai 08.00 (pilihan B). Tap tile lain untuk mempertajam; tap tile atau "Pakai" menutup layar.</p></div>
+
+<div class="col"><div class="cap">3 · Pukul 16.40, tap "Sore"</div><div class="ph"><div class="sh"><div class="grab"></div>
+<div class="hd"><span class="bk">‹</span><h2>Kapan?</h2></div><p class="sub">Makan · Nadia · hari ini</p>
+<div class="c w">Sekarang · 16.40</div>
+<p class="lb">Kira-kira</p><div class="g4"><div class="c">Pagi</div><div class="c">Siang</div><div class="c on">✓ Sore</div><div class="c off">Malam</div></div>
+<p class="lb">Sore · 15.00–18.00</p><div class="g3"><div class="c">15.00</div><div class="c">15.30</div><div class="c on">✓ 16.00</div><div class="c">16.30</div></div>
+<div class="btn2">Lebih awal (Siang)</div>
+<p class="lb">Jam tepat</p><div class="row"><div class="tin"><span>--.--</span><span class="ic">🕒</span></div><div class="use">Pakai</div></div>
+<div class="btn">Pakai Sore · 16.00</div>
+</div></div><p class="note">Hanya jam yang sudah lewat. Malam belum bisa dipilih. "Lebih awal" menambah tile Siang di atasnya.</p></div>
+
+<div class="col"><div class="cap">4 · Isi jam manual</div><div class="ph"><div class="sh"><div class="grab"></div>
+<div class="hd"><span class="bk">‹</span><h2>Kapan?</h2></div><p class="sub">Makan · Nadia · hari ini</p>
+<div class="c w">Sekarang · 16.40</div>
+<p class="lb">Kira-kira</p><div class="g4"><div class="c">Pagi</div><div class="c">Siang</div><div class="c">Sore</div><div class="c off">Malam</div></div>
+<p class="lb">Jam tepat</p><div class="row"><div class="tin err"><span>17.15</span><span class="ic">🕒</span></div><div class="use">Pakai</div></div>
+<div class="er">Jam 17.15 belum lewat. Pilih jam sebelum 16.40.</div>
+<p class="note" style="color:var(--mu)">Contoh benar: 14.07 → tersimpan "14.07".</p>
+</div></div><p class="note">Isian jam:menit bawaan ponsel (Android menampilkan jam putar, iPhone roda). Menit bebas, tidak harus kelipatan 30.</p></div>
+
+</div></body></html>
