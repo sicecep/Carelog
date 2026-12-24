@@ -1307,7 +1307,13 @@
     "stepOf": "Langkah {n} dari 2",
     "continueToPin": "Lanjut buat PIN",
     "usernameLine": "Nama pengguna Anda:",
-    "and": "&"
+    "and": "&",
+    "phoneSavedLabel": "Nomor WhatsApp",
+    "phoneSavedHint": "Nomor yang dipakai keluarga untuk mengundang Anda. Anda masuk dengan nomor ini dan PIN.",
+    "phoneChange": "Bukan nomor Anda? Ganti nomor",
+    "phoneOwnLabel": "Nomor WhatsApp Anda",
+    "phoneOwnHint": "Isi nomor yang Anda pakai. Anda masuk dengan nomor ini dan PIN.",
+    "phoneUseInvite": "Pakai nomor dari undangan (<nowrap>{phone}</nowrap>)"
   },
   "akun": {
     "groupAccount": "Akun saya",

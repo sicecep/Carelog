@@ -277,7 +277,9 @@ CREATE TABLE invitations (
             invitee_username ~ '^[a-z0-9][a-z0-9._]{1,28}[a-z0-9]$'
             AND invitee_username ~ '[a-z]'
         )
-    )
+    ),
+    -- Phone the owner typed (E.164); wiped when claimed or revoked.
+    invitee_phone TEXT
 );
 
 CREATE INDEX idx_invitations_workspace ON invitations(workspace_id);

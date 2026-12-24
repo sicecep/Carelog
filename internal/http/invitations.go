@@ -92,6 +92,9 @@ type InvitationPreviewResponse struct {
 	// Username, when set, is shown on the claim page and makes the phone
 	// optional there.
 	Username string `json:"username,omitempty"`
+	// PhoneHint is the phone saved on the invite, masked ("0812-••••-7890").
+	// When set, the claim page does not ask for the phone again.
+	PhoneHint string `json:"phone_hint,omitempty"`
 	// InviterName is the inviter's first name ("Rina mengundang Anda").
 	InviterName string `json:"inviter_name,omitempty"`
 	// Recipients the caregiver will look after.
@@ -153,7 +156,7 @@ func (h *InvitationHandlers) handleCreateInvitation(w http.ResponseWriter, r *ht
 
 	res, err := service.CreateInvitation(
 		r.Context(), h.Queries, workspaceID, userID, role, req.InviteeName, req.InviteeEmail, req.Role, recipientIDs,
-		req.Username, req.Phone != nil && strings.TrimSpace(*req.Phone) != "",
+		req.Username, phoneOrEmpty(req.Phone),
 	)
 	if err != nil {
 		return err
@@ -246,6 +249,7 @@ func (h *InvitationHandlers) handlePeekInvitation(w http.ResponseWriter, r *http
 		Role:          preview.Role,
 		ExpiresAt:     preview.ExpiresAt.Format(time.RFC3339),
 		Username:      preview.Username,
+		PhoneHint:     preview.PhoneHint,
 		InviterName:   preview.InviterFirstName,
 		Recipients:    recipients,
 	}))
@@ -273,4 +277,12 @@ func (h *InvitationHandlers) handleClaimInvitation(w http.ResponseWriter, r *htt
 		"role":         claimed.Role,
 	}))
 	return nil
+}
+
+// phoneOrEmpty reads the optional phone from the request body.
+func phoneOrEmpty(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

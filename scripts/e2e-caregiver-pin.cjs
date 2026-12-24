@@ -95,20 +95,22 @@ async function main() {
     check("owner has a workspace", /^[0-9a-f-]{36}$/.test(wsId), wsId);
 
     // A phone or a username is required on the invite (spec §5.2). The
-    // phone here only builds the wa.me link; the username is the caregiver's
-    // login name from now on.
+    // phone builds the wa.me link and is saved on the invite, so the claim
+    // page shows it masked instead of asking again; the username is the
+    // caregiver's login name from now on.
+    const phone = uniquePhone("1");
     const username = `sari.e2e${Date.now() % 100000000}`;
-    const invite = await ownerPage.evaluate(async ([workspaceId, name]) => {
+    const invite = await ownerPage.evaluate(async ([workspaceId, name, invitePhone]) => {
       const res = await fetch("/api/v1/invitations", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-ID": workspaceId },
         credentials: "include",
         body: JSON.stringify({
-          invitee_name: "Bu Sari", role: "caregiver", phone: "081200000000", username: name,
+          invitee_name: "Bu Sari", role: "caregiver", phone: invitePhone, username: name,
         }),
       });
       return { status: res.status, body: await res.json() };
-    }, [wsId, username]);
+    }, [wsId, username, phone]);
     check("owner created an invite", invite.status === 201 || invite.status === 200,
       `status ${invite.status}`);
 
@@ -120,7 +122,6 @@ async function main() {
       JSON.stringify(invite.body).slice(0, 160));
 
     // ── Caregiver enrols: phone + PIN, NO EMAIL ANYWHERE ───────────────────
-    const phone = uniquePhone("1");
     const PIN = "284917";
 
     const cgCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -137,7 +138,10 @@ async function main() {
     check("no unresolved i18n keys on invite page",
       !/\b(pin|invite)\.[a-zA-Z]+\b/.test(inviteBody), inviteBody.slice(0, 120));
 
-    await cgPage.fill("#phone", phone);
+    // The invite's phone is shown masked; nothing to type.
+    const hint = await cgPage.innerText("[data-testid='invite-phone-hint']").catch(() => "");
+    check("invite phone shown masked", hint.includes("••••") && hint.endsWith(phone.slice(-4)), hint);
+    check("full invite phone not on the page", !(await cgPage.innerText("body")).includes(phone.slice(3)));
     await cgPage.click('button[type="submit"]');
 
     // Choose PIN, then confirm it.
