@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ChevronRight, CircleAlert, HeartPulse, Pill, Stethoscope, Syringe } from "lucide-react";
+import { ChartLine, ChevronRight, CircleAlert, HeartPulse, Lock, Pill, Stethoscope, Syringe } from "lucide-react";
 import { HealthAllergyBanner } from "@/components/ui/HealthAllergyBanner";
 import { DoseList } from "@/components/ui/DoseList";
+import type { ChartIndex } from "@/lib/charts";
 import type { HealthOverview } from "@/lib/health";
 import type { DoseView } from "@/lib/medication";
 import { formatVisitDay } from "@/lib/visits";
@@ -20,16 +21,46 @@ interface HealthSectionProps {
   timezone: string;
   /** Doctor visits are the owner's alone (HRC-004). */
   isOwner: boolean;
+  /** Viewers see the Grafik row only (PRD §6.12). */
+  isViewer?: boolean;
+  /** null when the chart index failed to load. */
+  charts: ChartIndex | null;
 }
 
 /**
- * Kesehatan tab (docs/design/health-records.md §2): the allergy banner, then
- * one row per health page: the card, the medication schedule, the vaccine
- * history and, for the owner, doctor visits.
+ * Kesehatan tab (docs/design/health-records.md §2, §6 mockup 27): the
+ * allergy banner, then one row per health page: the card, the medication
+ * schedule, the vaccine history, for the owner doctor visits, and charts.
+ * Viewers get the charts row alone.
  */
-export async function HealthSection({ locale, recipientId, overview, doses, workspaceId, viewerId, timezone, isOwner }: HealthSectionProps) {
+export async function HealthSection({ locale, recipientId, overview, doses, workspaceId, viewerId, timezone, isOwner, isViewer = false, charts }: HealthSectionProps) {
   const t = await getTranslations({ locale, namespace: "health" });
   const base = `/${locale}/recipients/${recipientId}/health`;
+  const chartsRow = (
+    <HealthRow
+      href={`${base}/charts`}
+      icon={<ChartLine size={22} aria-hidden="true" />}
+      tone="bg-[var(--color-cat-learning-soft)] text-[var(--color-cat-learning-ink)]"
+      title={t("chartsTitle")}
+      detail={charts ? chartsDetail(charts, t) : ""}
+      testId="health-row-charts"
+    />
+  );
+
+  if (isViewer) {
+    return (
+      <section aria-labelledby="health-heading" className="mt-4 space-y-4" data-testid="health-section">
+        <h2 id="health-heading" className="sr-only">
+          {t("tabHeading")}
+        </h2>
+        <ul className="card divide-y divide-[var(--color-border)] p-0">{chartsRow}</ul>
+        <p className="flex items-start gap-2 text-base text-[var(--color-text-muted)]" data-testid="health-viewer-note">
+          <Lock size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
+          {t("chartsViewerNote")}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="health-heading" className="mt-4 space-y-4" data-testid="health-section">
@@ -84,6 +115,7 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
             testId="health-row-visits"
           />
         )}
+        {chartsRow}
       </ul>
 
       {(doses === null || doses.length > 0) && (
@@ -114,6 +146,13 @@ function medicationDetail(overview: HealthOverview, t: (key: string, values?: Re
   const m = overview.medication;
   if (m.doses_today > 0) return t("medsRowToday", { recorded: m.recorded_today, total: m.doses_today });
   return m.active_plans > 0 ? t("medsRowNoDoses") : t("medsRowNone");
+}
+
+/** "Tekanan darah, berat badan": the first two metrics with data. */
+function chartsDetail(charts: ChartIndex, t: (key: string) => string): string {
+  if (charts.metrics.length === 0) return t("chartsRowNone");
+  const names = charts.metrics.slice(0, 2).map((m) => t(`chartRowName.${m.metric}`)).join(", ");
+  return names.charAt(0).toUpperCase() + names.slice(1);
 }
 
 /** "Kontrol berikutnya 29 Des 2026", "3 kunjungan" or "Belum ada catatan". */
