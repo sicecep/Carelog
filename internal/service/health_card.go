@@ -87,15 +87,10 @@ type StoredHealthCard struct {
 
 // freeCard keeps what every plan sees: allergies and emergency contacts.
 func freeCard(c StoredHealthCard) *StoredHealthCard {
-	return &StoredHealthCard{
-		HealthCard: HealthCard{
-			AllergyStatus: c.AllergyStatus,
-			Allergies:     c.Allergies,
-			Contacts:      c.Contacts,
-		},
-		UpdatedAt: c.UpdatedAt,
-		Locked:    true,
-	}
+	card := HealthCard{AllergyStatus: c.AllergyStatus, Allergies: c.Allergies, Contacts: c.Contacts}
+	// Same shape as a full card: lists are [], never null.
+	normalizeHealthCard(&card)
+	return &StoredHealthCard{HealthCard: card, UpdatedAt: c.UpdatedAt, Locked: true}
 }
 
 // OwnerContact is who a caregiver can call (PRD §21.3).

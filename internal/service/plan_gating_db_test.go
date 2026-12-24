@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -330,4 +331,19 @@ func TestDoses_FreeReturnsEmpty(t *testing.T) {
 	doses, err := f.svc.Doses(ctx, f.owner(), "")
 	require.NoError(t, err)
 	require.NotEmpty(t, doses)
+}
+
+// A locked card keeps the JSON shape: lists are [], never null, so clients
+// that read conditions.join keep working.
+func TestCard_FreeKeepsArrayShape(t *testing.T) {
+	ctx := context.Background()
+	f := newHealthFixture(t)
+	f.saveFullCard(t)
+	f.setPlan(t, "free")
+	c, err := f.svc.Card(ctx, f.owner())
+	require.NoError(t, err)
+	raw, err := json.Marshal(c)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"conditions":[]`)
+	require.Contains(t, string(raw), `"locked":true`)
 }
