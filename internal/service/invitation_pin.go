@@ -182,8 +182,8 @@ func ClaimInvitationWithPIN(
 
 // claimIdentity finds or creates the account an invite claim attaches to.
 //
-//   - With a phone: the account for that phone (created if new). The
-//     invite's username is given to it unless it already has one — an
+//   - With a phone: the account for that phone (created if new). It takes
+//     the invite's name unless it already has one. The invite's username is given to it unless it already has one — an
 //     existing caregiver keeps the name they already sign in with.
 //   - Without a phone: a new account with only the invite's username.
 //
@@ -213,6 +213,12 @@ func claimIdentity(ctx context.Context, qtx *store.Queries, phone string, userna
 	})
 	if err != nil {
 		return store.User{}, fmt.Errorf("upsert user by phone: %w", err)
+	}
+	if name = strings.TrimSpace(name); name != "" && (!user.FullName.Valid || strings.TrimSpace(user.FullName.String) == "") {
+		if err := qtx.SetFullNameIfEmpty(ctx, store.SetFullNameIfEmptyParams{ID: user.ID, FullName: pgtype.Text{String: name, Valid: true}}); err != nil {
+			return store.User{}, fmt.Errorf("set full name: %w", err)
+		}
+		user.FullName = pgtype.Text{String: name, Valid: true}
 	}
 	if username.Valid && !user.Username.Valid {
 		user, err = qtx.SetUsername(ctx, store.SetUsernameParams{ID: user.ID, Username: username})

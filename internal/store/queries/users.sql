@@ -204,3 +204,12 @@ RETURNING *;
 SELECT EXISTS (
     SELECT 1 FROM users WHERE LOWER(username) = LOWER(sqlc.arg(username)::text)
 ) AS taken;
+
+-- name: SetFullNameIfEmpty :exec
+-- An invited caregiver who claims with their phone takes the name the owner
+-- typed on the invite, so the timeline and team list show a name instead of
+-- the phone number. An account that already has a name keeps it.
+UPDATE users
+SET full_name = sqlc.arg(full_name), updated_at = now()
+WHERE id = sqlc.arg(id)
+  AND (full_name IS NULL OR btrim(full_name) = '');
