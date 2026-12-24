@@ -288,9 +288,16 @@ systemctl enable carelog-api carelog-web   # they start on the first deploy
 
 cp <Caddyfile for this environment> /etc/caddy/Caddyfile
 systemctl edit caddy   # add: [Service]  Environment=CARELOG_DOMAIN=<domain>
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+CARELOG_DOMAIN=<domain> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+chown -R caddy:caddy /var/log/caddy
 systemctl restart caddy
 ```
+
+`caddy validate` doesn't read the `systemctl edit` environment, so pass
+`CARELOG_DOMAIN` yourself. Run as root, it also opens the access log, which
+leaves `/var/log/caddy/carelog.log` owned by root. Caddy runs as the `caddy`
+user and then fails to start with `open /var/log/caddy/carelog.log:
+permission denied`, which the `chown` prevents.
 
 **Firewall: HTTPS from Cloudflare only.** Combined with the
 `trusted_proxies` list in the Caddyfile, this stops anyone from bypassing the
