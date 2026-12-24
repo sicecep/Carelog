@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sicecep/carelog/internal/domain"
+	store "github.com/sicecep/carelog/internal/store/generated"
 )
 
 // The plan_configs column behind the Linimasa PDF export matches the domain
@@ -29,3 +30,7 @@ func TestTimelineExportSchema(t *testing.T) {
 	}
 	require.Equal(t, want, got)
 }
+
+// sqlc's schema mirrors the migration: the generated PlanConfig carries the
+// flag (compile-time check).
+var _ = store.PlanConfig{TimelineExport: true}

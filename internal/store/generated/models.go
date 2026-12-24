@@ -257,6 +257,7 @@ type PlanConfig struct {
 	StorageMb       pgtype.Int4 `json:"storage_mb"`
 	MaxBackfillDays int32       `json:"max_backfill_days"`
 	HealthSummary   bool        `json:"health_summary"`
+	TimelineExport  bool        `json:"timeline_export"`
 }
 
 type RefreshToken struct {

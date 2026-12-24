@@ -64,6 +64,12 @@ export async function exportTimelinePdf(
   return { blob: await res.blob(), filename: filenameOf(res.headers.get("Content-Disposition")) };
 }
 
+/**
+ * How long the blob URL stays valid. iOS Safari asks before downloading and
+ * reads the blob only after the tap, so a short delay breaks the download.
+ */
+const BLOB_URL_TTL_MS = 60_000;
+
 /** Hands a blob to the browser as a download. */
 export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -73,6 +79,5 @@ export function saveBlob(blob: Blob, filename: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  // Give the browser a moment to start the download before revoking.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), BLOB_URL_TTL_MS);
 }
