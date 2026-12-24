@@ -689,6 +689,11 @@ func (h *RecipientHandlers) handleReactivateRecipient(w http.ResponseWriter, r *
 	}
 
 	err = h.inTx(r.Context(), func(q *store.Queries) error {
+		// A restored recipient is one more active profile: the plan's
+		// limit applies as it does to creating one.
+		if err := service.CheckRecipientQuota(r.Context(), q, workspaceID); err != nil {
+			return err
+		}
 		if err := q.ReactivateCareRecipient(r.Context(), store.ReactivateCareRecipientParams{
 			ID:          recipientID,
 			WorkspaceID: workspaceID,

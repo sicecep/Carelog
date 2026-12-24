@@ -40,7 +40,8 @@ func newHealthHTTPFixture(t *testing.T, role string) healthHTTPFixture {
 	ctx := context.Background()
 
 	var ws, user, rid uuid.UUID
-	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO workspaces (name) VALUES ('Health HTTP') RETURNING id`).Scan(&ws))
+	// Health records are Starter and up (plan gating, 2026-12-24).
+	require.NoError(t, pool.QueryRow(ctx, `INSERT INTO workspaces (name, plan) VALUES ('Health HTTP', 'starter') RETURNING id`).Scan(&ws))
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM workspaces WHERE id=$1`, ws) })
 	require.NoError(t, pool.QueryRow(ctx,
 		`INSERT INTO users (email) VALUES ('health-'||gen_random_uuid()||'@test.invalid') RETURNING id`).Scan(&user))
@@ -347,6 +348,7 @@ func TestHealthChartsHTTP_UnassignedCaregiver(t *testing.T) {
 func TestHealthChartsHTTP_Owner(t *testing.T) {
 	f := newHealthHTTPFixture(t, "owner")
 	require.Equal(t, http.StatusNoContent, f.do(t, http.MethodPost, "/health/consent", "").Code)
+	f.setPlan(t, "free")
 
 	t.Run("Free is capped", func(t *testing.T) {
 		w := f.do(t, http.MethodGet, "/health/charts?metric=blood_pressure&range=30", "")
@@ -389,4 +391,29 @@ func TestHealthChartsHTTP_Owner(t *testing.T) {
 		require.Contains(t, w.Body.String(), `"insurance":{`)
 		require.Equal(t, http.StatusNotFound, f.doAt(t, f.otherRecipient(t, false), http.MethodGet, summaryPath, "").Code)
 	})
+}
+
+// Restoring an archived recipient counts against the profile limit, like
+// creating one (plan gating, 2026-12-24).
+func TestReactivate_RespectsQuota(t *testing.T) {
+	f := newHealthHTTPFixture(t, "owner")
+	ctx := context.Background()
+	f.setPlan(t, "free")
+	var ws uuid.UUID
+	require.NoError(t, f.pool.QueryRow(ctx, `SELECT workspace_id FROM care_recipients WHERE id = $1`, f.recipient).Scan(&ws))
+
+	require.Equal(t, http.StatusOK, f.do(t, http.MethodDelete, "", "").Code)
+	var other uuid.UUID
+	for range 2 {
+		require.NoError(t, f.pool.QueryRow(ctx,
+			`INSERT INTO care_recipients (workspace_id, full_name, care_type) VALUES ($1,'Opa','elderly') RETURNING id`, ws).Scan(&other))
+	}
+
+	w := f.do(t, http.MethodPost, "/reactivate", "")
+	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), "upgrade_required")
+
+	_, err := f.pool.Exec(ctx, `UPDATE care_recipients SET is_active = false WHERE id = $1`, other)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, f.do(t, http.MethodPost, "/reactivate", "").Code)
 }

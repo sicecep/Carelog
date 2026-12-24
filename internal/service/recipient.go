@@ -67,7 +67,30 @@ func (e ErrPlanLimit) Error() string {
 	return fmt.Sprintf("plan limit exceeded: %s", e.Limit)
 }
 
-// ErrUpgradeRequired is returned when the free tier would be exceeded.
+// CheckRecipientQuota refuses one more active recipient when the plan's
+// profile limit is reached. Workspaces already over the limit keep their
+// recipients; they only cannot add or restore one. Unknown plans pass.
+func CheckRecipientQuota(ctx context.Context, q *store.Queries, workspaceID uuid.UUID) error {
+	ws, err := q.GetWorkspace(ctx, workspaceID)
+	if err != nil {
+		return fmt.Errorf("get workspace: %w", err)
+	}
+	limit, ok := domain.LimitsFor(domain.Plan(ws.Plan))
+	if !ok || limit.MaxRecipients == nil {
+		return nil
+	}
+	count, err := q.CountActiveRecipientsByWorkspace(ctx, workspaceID)
+	if err != nil {
+		return fmt.Errorf("count recipients: %w", err)
+	}
+	if count >= int64(*limit.MaxRecipients) {
+		return ErrUpgradeRequired{Limit: "profile"}
+	}
+	return nil
+}
+
+// ErrUpgradeRequired is returned when the plan does not include a feature
+// or its quota is used up.
 type ErrUpgradeRequired struct {
 	Limit string
 }
@@ -85,6 +108,10 @@ func (e ErrUpgradeRequired) Message() string {
 	switch e.Limit {
 	case "history":
 		return "Older reports are only available on paid plans. Upgrade to see the full history."
+	case "health_records":
+		return "Medication, vaccines, doctor visits and the full health card are on the Starter plan."
+	case "profile":
+		return "You have reached the profile limit on your plan. Upgrade to add more."
 	default:
 		return fmt.Sprintf("You have reached the %s limit on the Free plan. Upgrade to create more.", e.Limit)
 	}
@@ -234,19 +261,11 @@ func CreateRecipient(
 		return uuid.Nil, fmt.Errorf("get workspace: %w", err)
 	}
 
-	limit, ok := domain.LimitsFor(domain.Plan(ws.Plan))
-	if !ok {
+	if _, ok := domain.LimitsFor(domain.Plan(ws.Plan)); !ok {
 		return uuid.Nil, fmt.Errorf("unknown plan %q", ws.Plan)
 	}
-
-	if limit.MaxRecipients != nil {
-		count, err := queries.CountActiveRecipientsByWorkspace(ctx, workspaceID)
-		if err != nil {
-			return uuid.Nil, fmt.Errorf("count recipients: %w", err)
-		}
-		if count >= int64(*limit.MaxRecipients) {
-			return uuid.Nil, ErrUpgradeRequired{Limit: "profile"}
-		}
+	if err := CheckRecipientQuota(ctx, queries, workspaceID); err != nil {
+		return uuid.Nil, err
 	}
 
 	enabledModulesJSON, err := json.Marshal(input.EnabledModules)

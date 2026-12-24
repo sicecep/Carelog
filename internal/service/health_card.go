@@ -80,6 +80,22 @@ type HealthCard struct {
 type StoredHealthCard struct {
 	HealthCard
 	UpdatedAt time.Time `json:"updated_at"`
+	// Locked is set on a plan without health records: only the allergies
+	// and emergency contacts are returned, the rest stays stored.
+	Locked bool `json:"locked,omitempty"`
+}
+
+// freeCard keeps what every plan sees: allergies and emergency contacts.
+func freeCard(c StoredHealthCard) *StoredHealthCard {
+	return &StoredHealthCard{
+		HealthCard: HealthCard{
+			AllergyStatus: c.AllergyStatus,
+			Allergies:     c.Allergies,
+			Contacts:      c.Contacts,
+		},
+		UpdatedAt: c.UpdatedAt,
+		Locked:    true,
+	}
 }
 
 // OwnerContact is who a caregiver can call (PRD §21.3).
@@ -97,6 +113,9 @@ type HealthOverview struct {
 	Allergies        []Allergy            `json:"allergies"`
 	VaccinationCount int64                `json:"vaccination_count"`
 	Medication       MedicationSummary    `json:"medication"`
+	// HealthRecordsLocked is set on a plan without health records; the
+	// counts, medication and visits are then left empty.
+	HealthRecordsLocked bool `json:"health_records_locked"`
 	// Visits is set for owners only (HRC-004 (5)).
 	Visits *VisitSummary `json:"visits"`
 	// Owner is set for caregivers only, and only when the owner has a phone.
@@ -247,6 +266,11 @@ func (s *HealthService) checkAccess(ctx context.Context, a HealthActor, section 
 	if !CanAccessHealth(a.Role, section, write) {
 		return ErrHealthForbidden
 	}
+	if section == HealthSectionMedication || section == HealthSectionVaccines || section == HealthSectionVisits {
+		if err := s.requireHealthRecords(ctx, a); err != nil {
+			return err
+		}
+	}
 	if s.Cipher == nil {
 		return ErrHealthUnavailable
 	}
@@ -280,7 +304,18 @@ func (s *HealthService) Card(ctx context.Context, a HealthActor) (*StoredHealthC
 	if err := s.checkAccess(ctx, a, HealthSectionCard, false); err != nil {
 		return nil, err
 	}
-	return s.loadCard(ctx, a)
+	card, err := s.loadCard(ctx, a)
+	if err != nil || card == nil {
+		return card, err
+	}
+	allowed, err := s.healthRecordsAllowed(ctx, a.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return freeCard(*card), nil
+	}
+	return card, nil
 }
 
 func (s *HealthService) loadCard(ctx context.Context, a HealthActor) (*StoredHealthCard, error) {
@@ -316,6 +351,18 @@ func (s *HealthService) SaveCard(ctx context.Context, a HealthActor, card Health
 	}
 	if err := requireConsent(ctx, s.Queries, a); err != nil {
 		return nil, err
+	}
+	allowed, err := s.healthRecordsAllowed(ctx, a.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		// Only allergies and contacts can change; the locked fields keep
+		// what is stored, so an upgrade shows them again.
+		card, err = s.mergeFreeCard(ctx, a, card)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if errs := ValidateHealthCard(&card); len(errs) > 0 {
 		return nil, ErrValidation{Errors: errs}
@@ -353,7 +400,28 @@ func (s *HealthService) SaveCard(ctx context.Context, a HealthActor, card Health
 	if err != nil {
 		return nil, fmt.Errorf("save health card: %w", err)
 	}
-	return &StoredHealthCard{HealthCard: card, UpdatedAt: version.Time}, nil
+	out := &StoredHealthCard{HealthCard: card, UpdatedAt: version.Time}
+	if !allowed {
+		return freeCard(*out), nil
+	}
+	return out, nil
+}
+
+// mergeFreeCard puts the input's allergies and contacts onto the stored
+// card, or onto an empty one for a first save.
+func (s *HealthService) mergeFreeCard(ctx context.Context, a HealthActor, in HealthCard) (HealthCard, error) {
+	stored, err := s.loadCard(ctx, a)
+	if err != nil {
+		return HealthCard{}, err
+	}
+	var out HealthCard
+	if stored != nil {
+		out = stored.HealthCard
+	}
+	out.AllergyStatus = in.AllergyStatus
+	out.Allergies = in.Allergies
+	out.Contacts = in.Contacts
+	return out, nil
 }
 
 // Overview is the health tab summary. A card that cannot be decrypted is an
@@ -383,6 +451,20 @@ func (s *HealthService) Overview(ctx context.Context, a HealthActor) (HealthOver
 		ov.AllergyStatus = card.AllergyStatus
 		ov.Allergies = card.Allergies
 	}
+	allowed, err := s.healthRecordsAllowed(ctx, a.WorkspaceID)
+	if err != nil {
+		return HealthOverview{}, err
+	}
+	if a.Role == domain.RoleCaregiver {
+		ov.Owner, err = s.ownerContact(ctx, a)
+		if err != nil {
+			return HealthOverview{}, err
+		}
+	}
+	if !allowed {
+		ov.HealthRecordsLocked = true
+		return ov, nil
+	}
 	ov.VaccinationCount, err = s.Queries.CountVaccinations(ctx, store.CountVaccinationsParams{
 		WorkspaceID: a.WorkspaceID, RecipientID: a.RecipientID,
 	})
@@ -395,12 +477,6 @@ func (s *HealthService) Overview(ctx context.Context, a HealthActor) (HealthOver
 	}
 	if CanAccessHealth(a.Role, HealthSectionVisits, false) {
 		ov.Visits, err = s.visitSummary(ctx, a)
-		if err != nil {
-			return HealthOverview{}, err
-		}
-	}
-	if a.Role == domain.RoleCaregiver {
-		ov.Owner, err = s.ownerContact(ctx, a)
 		if err != nil {
 			return HealthOverview{}, err
 		}

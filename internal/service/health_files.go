@@ -71,6 +71,9 @@ func (s *HealthService) AddHealthFile(ctx context.Context, a HealthActor, p File
 	if s.Files == nil {
 		return HealthFile{}, ErrHealthStorageUnavailable
 	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return HealthFile{}, err
+	}
 	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
 		return HealthFile{}, err
 	}
@@ -171,6 +174,9 @@ func (s *HealthService) DeleteHealthFile(ctx context.Context, a HealthActor, id 
 	// again below once the file is known.
 	if !CanAccessHealth(a.Role, HealthSectionVaccines, true) {
 		return ErrHealthForbidden
+	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return err
 	}
 	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
 		return err

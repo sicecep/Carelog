@@ -224,6 +224,9 @@ func (s *HealthService) RecordDose(ctx context.Context, a HealthActor, in Record
 	if !CanRecordDose(a.Role) {
 		return DoseView{}, ErrHealthForbidden
 	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return DoseView{}, err
+	}
 	recipient, err := requireRecipient(ctx, s.Queries, a, true)
 	if err != nil {
 		return DoseView{}, err

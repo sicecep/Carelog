@@ -648,6 +648,10 @@ type PlanLimit struct {
 	MaxBackfillDay int  `json:"maxBackfillDays"`
 	// HealthSummary unlocks the health summary for the doctor (PRD §6.12).
 	HealthSummary bool `json:"healthSummary"`
+	// HealthRecords unlocks the medication schedule, vaccines, doctor visits
+	// and the health card beyond allergies and emergency contacts, which
+	// every plan keeps (plan gating, 2026-12-24).
+	HealthRecords bool `json:"healthRecords"`
 }
 
 // PlanLimits mirrors the seeded rows of the plan_configs table. The database
@@ -668,14 +672,16 @@ var PlanLimits = map[Plan]PlanLimit{
 		StorageMB:      intPtr(5120),
 		MaxBackfillDay: 3,
 		HealthSummary:  true,
+		HealthRecords:  true,
 	},
 	PlanPro: {
-		MaxRecipients:  nil,
+		MaxRecipients:  intPtr(10),
 		MaxCaregivers:  nil,
 		HistoryDays:    nil,
 		StorageMB:      intPtr(20480),
 		MaxBackfillDay: 7,
 		HealthSummary:  true,
+		HealthRecords:  true,
 	},
 }
 

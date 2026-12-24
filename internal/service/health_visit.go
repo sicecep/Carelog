@@ -210,6 +210,9 @@ func (s *HealthService) DeleteVisit(ctx context.Context, a HealthActor, id uuid.
 	if !CanAccessHealth(a.Role, HealthSectionVisits, true) {
 		return ErrHealthForbidden
 	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return err
+	}
 	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
 		return err
 	}
@@ -240,6 +243,9 @@ func (s *HealthService) DeleteVisit(ctx context.Context, a HealthActor, id uuid.
 func (s *HealthService) prepareVisitWrite(ctx context.Context, a HealthActor, in *VisitInput) error {
 	if !CanAccessHealth(a.Role, HealthSectionVisits, true) {
 		return ErrHealthForbidden
+	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return err
 	}
 	if s.Cipher == nil {
 		return ErrHealthUnavailable

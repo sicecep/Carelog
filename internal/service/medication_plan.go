@@ -154,6 +154,9 @@ func (s *HealthService) MedicationPlans(ctx context.Context, a HealthActor) ([]M
 	if !CanAccessHealth(a.Role, HealthSectionMedication, false) {
 		return nil, ErrHealthForbidden
 	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return nil, err
+	}
 	r, err := requireRecipient(ctx, s.Queries, a, false)
 	if err != nil {
 		return nil, err
@@ -256,6 +259,9 @@ func (s *HealthService) StopMedicationPlan(ctx context.Context, a HealthActor, i
 func (s *HealthService) checkPlanWrite(ctx context.Context, a HealthActor, needConsent bool) (*time.Location, error) {
 	if !CanAccessHealth(a.Role, HealthSectionMedication, true) {
 		return nil, ErrHealthForbidden
+	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return nil, err
 	}
 	r, err := requireRecipient(ctx, s.Queries, a, true)
 	if err != nil {
