@@ -2,14 +2,25 @@
 
 // Pieces shared by the logging and incident sheets
 // (docs/design/logging-sheet.md §1–2, incident-sheet.md §2): the option chip
-// style, the "Waktu Sekarang · 14.05 · Ubah" row, the "Kapan?" step and the
+// style, the "Waktu Sekarang · 14.05 · Ubah" row, the "Kapan?" step
+// (docs/superpowers/specs/2026-12-24-time-picker-ranges-design.md) and the
 // dictation button inside a note field.
 
 import { useCallback, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, Clock, Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buildBackfillOptions, type BackfillOption } from "@/lib/backfill";
+import {
+  DAY_PARTS,
+  manualOption,
+  partOf,
+  partOption,
+  previousRange,
+  rangeSlots,
+  type BackfillOption,
+  type DayPart,
+  type TimeRange,
+} from "@/lib/backfill";
 import { formatClock } from "@/lib/format-time";
 import type { useSpeechInput } from "@/lib/use-speech-input";
 
@@ -20,13 +31,10 @@ export const CHIP =
 export const CHIP_ON =
   "border-2 border-[var(--color-accent)] bg-[var(--color-accent-soft)] font-semibold text-[var(--color-accent-ink)] hover:bg-[var(--color-accent-soft)]";
 
-// "Jam tepat" shows the last three hours; "Lebih awal" shows the rest of today.
-const SLOTS_SHOWN = 6;
-const SLOTS_ALL = 48;
-
 /**
  * When something happened, for a sheet: "Sekarang" (the time of the save)
- * until the person picks a part of the day or a half-hour slot today, or the
+ * until the person picks a part of the day, a half-hour slot or a typed time
+ * today, or the
  * entry's own time when editing. Times
  * are built from and shown in the phone's clock, as backfill always was.
  */
@@ -95,59 +103,174 @@ export function TimeRow({
   );
 }
 
-/** "Kapan?": Sekarang, Kira-kira (Pagi/Siang/Sore), Jam tepat. One tap picks. */
+/**
+ * "Kapan?": Sekarang; Kira-kira (Pagi/Siang/Sore/Malam), where a part is picked
+ * at once and opens its half-hour tiles; "Lebih awal" for the range before;
+ * and Jam tepat, a native hour:minute field. Never a time after the sheet opened.
+ */
 export function TimeStep({ when, onDone, testId }: { when: When; onDone: () => void; testId: string }) {
   const t = useTranslations("logging");
-  const [more, setMore] = useState(false);
   const { openedAt, picked, setPicked, clock } = when;
-  const options = useMemo(() => buildBackfillOptions(openedAt, more ? SLOTS_ALL : SLOTS_SHOWN), [openedAt, more]);
+  const [expanded, setExpanded] = useState<DayPart | null>(() => (picked ? partOf(picked.date) : null));
+  // The earliest range whose tiles are shown; "Lebih awal" moves it back.
+  const [earliest, setEarliest] = useState<TimeRange | null>(expanded);
+  const [manual, setManual] = useState("");
+  const [manualError, setManualError] = useState<string | null>(null);
+
+  const partTiles = useMemo(() => (expanded ? rangeSlots(expanded, openedAt) : []), [expanded, openedAt]);
+  const tiles = useMemo(
+    () =>
+      expanded && earliest
+        ? rangeSlots({ startHour: earliest.startHour, endHour: expanded.endHour }, openedAt)
+        : [],
+    [expanded, earliest, openedAt]
+  );
+  const before = earliest ? previousRange(earliest) : null;
+  const beforeTiles = before ? rangeSlots(before, openedAt) : [];
 
   const pick = (opt: BackfillOption | undefined) => {
     setPicked(opt);
     onDone();
   };
-  const chip = (key: string, label: string, on: boolean, onClick: () => void) => (
+  const openPart = (part: DayPart, opt: BackfillOption) => {
+    setPicked(opt);
+    setExpanded(part);
+    setEarliest(part);
+  };
+  const useManual = () => {
+    const result = manualOption(manual, openedAt);
+    if (result.ok) {
+      pick(result.option);
+      return;
+    }
+    if (result.reason === "future") {
+      const [h, m] = manual.split(":").map(Number);
+      const typed = new Date(openedAt);
+      typed.setHours(h, m, 0, 0);
+      setManualError(t("timeManualFuture", { time: clock(typed), now: clock(openedAt) }));
+    }
+  };
+  const chip = (id: string, label: string, on: boolean, onClick: () => void, disabled = false, narrow = false) => (
     <button
-      key={key}
+      key={id}
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={cn(CHIP, "tabular-nums", on && CHIP_ON)}
+      disabled={disabled}
+      data-testid={`${testId}-${id}`}
+      className={cn(CHIP, "tabular-nums", narrow && "gap-1 px-1", on && CHIP_ON, disabled && "border-dashed opacity-40")}
     >
-      {on && <Check size={18} aria-hidden="true" />}
+      {on && <Check size={narrow ? 16 : 18} aria-hidden="true" className="shrink-0" />}
       {label}
     </button>
   );
+  const range = (opts: BackfillOption[]) => ({
+    from: clock(opts[0].date),
+    to: clock(opts[opts.length - 1].date),
+  });
+  const partName = (key: string) => t(`backfillBlocks.${key}`);
 
   return (
     <div className="space-y-4 pb-1" data-testid={testId}>
       {chip("now", t("timeNow", { time: clock(openedAt) }), !picked, () => pick(undefined))}
-      {options.blocks.length > 0 && (
+      <div>
+        <p className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("timeApprox")}</p>
+        <div className="grid grid-cols-4 gap-2">
+          {DAY_PARTS.map((part) => {
+            const opt = partOption(part, openedAt);
+            return chip(
+              `part-${part.key}`,
+              partName(part.key),
+              expanded?.key === part.key,
+              () => opt && openPart(part, opt),
+              !opt,
+              true
+            );
+          })}
+        </div>
+      </div>
+      {expanded && partTiles.length > 0 && (
         <div>
-          <p className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("timeApprox")}</p>
+          <p className="mb-2 text-base font-semibold text-[var(--color-text)]">
+            {t("timePartRange", { part: partName(expanded.key), ...range(partTiles) })}
+          </p>
           <div className="grid grid-cols-3 gap-3">
-            {options.blocks.map((opt) =>
-              chip(opt.key, t(`backfillBlocks.${opt.key}`), picked?.key === opt.key, () => pick(opt))
+            {tiles.map((opt) =>
+              chip(
+                opt.key,
+                clock(opt.date),
+                picked?.date.getTime() === opt.date.getTime(),
+                () => pick(opt)
+              )
             )}
           </div>
-        </div>
-      )}
-      {options.slots.length > 0 && (
-        <div>
-          <p className="mb-2 text-base font-semibold text-[var(--color-text)]">{t("timeExact")}</p>
-          <div className="grid grid-cols-3 gap-3">
-            {options.slots.map((opt) => chip(opt.key, clock(opt.date), picked?.key === opt.key, () => pick(opt)))}
-          </div>
-          {!more && options.slots.length === SLOTS_SHOWN && (
+          {before && beforeTiles.length > 0 && (
             <button
               type="button"
-              onClick={() => setMore(true)}
+              onClick={() => setEarliest(before)}
+              data-testid={`${testId}-earlier`}
               className="btn-base btn-secondary touch-target mt-3 w-full text-base"
             >
-              {t("timeEarlier")}
+              {t("timeEarlierRange", range(beforeTiles))}
             </button>
           )}
         </div>
+      )}
+      <div>
+        <label htmlFor={`${testId}-manual`} className="mb-2 block text-base font-semibold text-[var(--color-text)]">
+          {t("timeExact")}
+        </label>
+        <div className="flex gap-3">
+          <input
+            id={`${testId}-manual`}
+            type="time"
+            step={60}
+            value={manual}
+            onChange={(e) => {
+              setManual(e.target.value);
+              setManualError(null);
+            }}
+            aria-label={t("timeManualInput")}
+            aria-invalid={manualError ? true : undefined}
+            aria-describedby={manualError ? `${testId}-manual-error` : undefined}
+            data-testid={`${testId}-manual`}
+            className={cn(
+              "input-base touch-target min-w-0 flex-1 text-lg! tabular-nums",
+              // ! because .input-base sits in the utilities layer after Tailwind's own.
+              manualError && "border-[var(--color-error)]!"
+            )}
+          />
+          <button
+            type="button"
+            onClick={useManual}
+            disabled={!manual}
+            data-testid={`${testId}-manual-use`}
+            className="btn-base btn-primary touch-target px-5 text-base"
+          >
+            {t("timeManualUse")}
+          </button>
+        </div>
+        {manualError && (
+          <p
+            ref={(el) => el?.scrollIntoView({ block: "nearest" })}
+            id={`${testId}-manual-error`}
+            role="alert"
+            data-testid={`${testId}-manual-error`}
+            className="mt-2 scroll-mb-4 rounded-md bg-[var(--color-error-soft)] px-3 py-2 text-base text-[var(--color-error-ink)]"
+          >
+            {manualError}
+          </p>
+        )}
+      </div>
+      {picked?.kind === "block" && (
+        <button
+          type="button"
+          onClick={onDone}
+          data-testid={`${testId}-use-part`}
+          className="btn-base btn-primary touch-target w-full text-base"
+        >
+          {t("timeUsePart", { part: partName(picked.key), time: clock(picked.date) })}
+        </button>
       )}
     </div>
   );

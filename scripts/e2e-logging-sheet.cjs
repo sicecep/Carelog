@@ -121,8 +121,11 @@ async function main() {
     await page.locator("[data-testid='logging-time-step']").waitFor();
     check("4a. time step titled Kapan?", (await dialog.innerText()).includes("Kapan?"));
     await shot(page, "3-time-step");
-    // The newest exact half-hour slot ("14.00"); none exist just after midnight.
-    const exact = page.locator("[data-testid='logging-time-step'] button", { hasText: /^\d{2}\.\d{2}$/ }).first();
+    // Open the latest part of the day that has started, then take its newest
+    // half-hour tile ("14.00"); no part has started before 05.00.
+    const openPart = page.locator("[data-testid^='logging-time-step-part-']:not([disabled])").last();
+    if ((await openPart.count()) > 0) await openPart.click();
+    const exact = page.locator("[data-testid^='logging-time-step-slot-']").last();
     const hasSlot = (await exact.count()) > 0;
     let slotLabel = "";
     if (hasSlot) {

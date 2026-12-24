@@ -370,7 +370,8 @@
     "backfillBlocks": {
       "morning": "Morning",
       "midday": "Midday",
-      "afternoon": "Afternoon"
+      "afternoon": "Afternoon",
+      "evening": "Evening"
     },
     "addPhoto": "Add photo",
     "textSave": "Save",
@@ -392,7 +393,12 @@
     "timeSubtitle": "{category} · {name} · today",
     "timeApprox": "Roughly",
     "timeExact": "Exact time",
-    "timeEarlier": "Earlier",
+    "timePartRange": "{part} · {from}–{to}",
+    "timeEarlierRange": "Earlier ({from}–{to})",
+    "timeUsePart": "Use {part} · {time}",
+    "timeManualInput": "Hour and minute",
+    "timeManualUse": "Use",
+    "timeManualFuture": "{time} hasn't happened yet. Pick a time before {now}.",
     "alreadyLoggedTitle": "Already logged today",
     "alreadyLoggedBody": "{what}{time} by {name} ({role}).",
     "roleOwner": "Manager",
