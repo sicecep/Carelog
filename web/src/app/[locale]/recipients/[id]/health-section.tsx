@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ChartLine, ChevronRight, CircleAlert, HeartPulse, Lock, Pill, Stethoscope, Syringe } from "lucide-react";
+import { ChartLine, ChevronRight, CircleAlert, FileText, HeartPulse, Lock, Pill, Stethoscope, Syringe } from "lucide-react";
 import { HealthAllergyBanner } from "@/components/ui/HealthAllergyBanner";
 import { DoseList } from "@/components/ui/DoseList";
 import type { ChartIndex } from "@/lib/charts";
@@ -117,6 +117,13 @@ export async function HealthSection({ locale, recipientId, overview, doses, work
         )}
         {chartsRow}
       </ul>
+
+      {isOwner && (
+        <Link href={`${base}/summary`} data-testid="health-summary" className="btn-base btn-secondary touch-target w-full text-base">
+          <FileText size={20} aria-hidden="true" />
+          {t("summaryTitle")}
+        </Link>
+      )}
 
       {(doses === null || doses.length > 0) && (
         <section aria-labelledby="health-doses-heading" className="space-y-3" data-testid="health-doses">

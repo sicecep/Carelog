@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { ChartLine, Check, Info, Lock } from "lucide-react";
 import { AppHeader } from "@/components/ui/AppHeader";
 import { ChartList, type ChartListRow } from "@/components/ui/ChartList";
-import { HealthChart } from "@/components/ui/HealthChart";
+import { ChartLegend, HealthChart } from "@/components/ui/HealthChart";
 import { AddMeasurement } from "@/components/ui/MeasurementSheet";
 import { dayInTimezone } from "@/lib/day";
 import { healthApi } from "@/lib/health";
@@ -133,7 +133,7 @@ export default async function ChartsPage({ params, searchParams }: ChartsPagePro
                   href={href(m, range === "all" && !isGrowthMetric(m) ? "7" : range)}
                   aria-current={m === metric ? "page" : undefined}
                   data-testid={`chart-metric-${m}`}
-                  className={cn("chip chip-sm flex-row text-base", m === metric && "chip-selected font-semibold text-[var(--color-accent-ink)]")}
+                  className={cn("chip chip-sm text-base", m === metric && "chip-selected font-semibold text-[var(--color-accent-ink)]")}
                 >
                   {m === metric && <Check size={18} aria-hidden="true" />}
                   {t(`chartMetric.${m}`)}
@@ -202,7 +202,7 @@ export default async function ChartsPage({ params, searchParams }: ChartsPagePro
                     locale={locale}
                     testId="health-chart"
                   />
-                  <Legend metric={metric} points={points} t={t} />
+                  <ChartLegend metric={metric} points={points} t={t} testId="chart-legend" />
                   {points.length === 1 && (
                     <p className="mt-3 flex items-start gap-2 text-base text-[var(--color-text-muted)]" data-testid="chart-one-point">
                       <Info size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -251,28 +251,3 @@ export default async function ChartsPage({ params, searchParams }: ChartsPagePro
 }
 
 type MeasurementFallback = { value: number; day: string } | null | undefined;
-
-/** Line styles in words; for weight and height, which dots are weighings. */
-function Legend({ metric, points, t }: { metric: ChartMetric; points: ChartPoint[]; t: (key: string) => string }) {
-  const items: { label: string; mark: string; color: string }[] = [];
-  if (metric === "blood_pressure") {
-    items.push({ label: t("chartSystolic"), mark: "━", color: "var(--color-cat-health-ink)" });
-    items.push({ label: t("chartDiastolic"), mark: "╍", color: "var(--color-cat-diaper-ink)" });
-  } else if (isGrowthMetric(metric) && points.some((p) => p.source === "measurement")) {
-    items.push({ label: t("chartMeasured"), mark: "○", color: "var(--color-cat-health-ink)" });
-    if (points.some((p) => p.source === "entry")) items.push({ label: t("chartDaily"), mark: "●", color: "var(--color-cat-health-ink)" });
-  }
-  if (items.length === 0) return null;
-  return (
-    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base text-[var(--color-text)]" data-testid="chart-legend">
-      {items.map((i) => (
-        <li key={i.label}>
-          <span aria-hidden="true" style={{ color: i.color }}>
-            {i.mark}
-          </span>{" "}
-          {i.label}
-        </li>
-      ))}
-    </ul>
-  );
-}

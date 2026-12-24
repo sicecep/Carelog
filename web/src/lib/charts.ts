@@ -2,7 +2,7 @@
 // Every role reads charts; only the owner adds or deletes measurements.
 
 import { api } from "./api-client";
-import { CHART_METRICS, type ChartMetric } from "./constants.generated";
+import { CHART_METRICS, RECIPIENT_MEASUREMENTS, VITAL_SPECS, type ChartMetric } from "./constants.generated";
 
 export type ChartRange = "7" | "30" | "90" | "all";
 export const CHART_DAY_RANGES: readonly ChartRange[] = ["7", "30", "90"];
@@ -90,6 +90,12 @@ export function isChartMetric(value: string | undefined): value is ChartMetric {
 /** Weight and height also offer "Semua" and come from measurements. */
 export function isGrowthMetric(metric: ChartMetric): boolean {
   return metric === "weight" || metric === "height";
+}
+
+/** The unit the API reports for a metric, for pages that only get points. */
+export function chartUnit(metric: ChartMetric): string {
+  if (metric === "height") return RECIPIENT_MEASUREMENTS.height_cm.unit;
+  return VITAL_SPECS[metric]?.unit ?? "";
 }
 
 /** The value keys drawn as lines, in legend order. */

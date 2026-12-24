@@ -10,6 +10,8 @@ export interface HealthPageContext {
   recipient: Recipient;
   recipientName: string;
   timezone: string;
+  /** "free" | "starter" | "pro"; "" when the workspace could not be read. */
+  plan: string;
   /** Cookie header for server-side API calls. */
   forwarded: Record<string, string>;
 }
@@ -59,6 +61,7 @@ export async function loadHealthPage(
           recipient,
           recipientName: recipient.display_name?.trim() || recipient.full_name,
           timezone: (wsRes.status === "fulfilled" && wsRes.value.data?.timezone) || "Asia/Jakarta",
+          plan: (wsRes.status === "fulfilled" && wsRes.value.data?.plan) || "",
           forwarded,
         };
       }

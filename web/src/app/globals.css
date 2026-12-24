@@ -8,7 +8,7 @@
    shadcn `dark:` class can never switch on a different rule than the
    tokens. CareLog's own components still must not use `dark:`. */
 @custom-variant dark {
-  @media (prefers-color-scheme: dark) {
+  @media screen and (prefers-color-scheme: dark) {
     &:where(:root:not(.light), :root:not(.light) *) {
       @slot;
     }
@@ -237,7 +237,7 @@
    aliases above, which nothing reads, and produced dark text on a dark page.
    The aliases need no override: they resolve through these tokens.
    Every pairing is WCAG AA-checked (ratios in DESIGN.md §15). */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not(.light) {
     color-scheme: dark;
 
@@ -550,6 +550,8 @@
      tiles with an INVISIBLE selection. This variant resets tile sizing and
      must be defined after .chip to win; pair with .chip-selected. */
   .chip-sm {
+    flex-direction: row;
+    gap: 0.375rem;
     min-height: 56px;
     padding: 0.5rem 0.75rem;
     border-radius: var(--radius-md);
@@ -626,4 +628,35 @@
    drift from this one indicator. */
 :focus-visible {
   box-shadow: var(--shadow-focus);
+}
+
+/* Paper: the doctor summary page (mockup 29) is always light, also on a
+   phone in dark mode, so what is on screen is what gets printed. These are
+   the light values of the tokens the page reads, copied from @theme above;
+   keep them in step. */
+.paper {
+  color-scheme: light;
+  --color-surface: #FFFFFF;
+  --color-border: #ECE9E0;
+  --color-border-strong: #E0DCD0;
+  --color-text: #333630;
+  --color-text-muted: #63655D;
+  --color-cat-health-ink: #8C2F3B;
+  --color-cat-diaper-ink: #2E4E66;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Print (doctor summary). The dark tokens apply on screens only (see the
+   dark block above), so paper is light whatever the theme. Nav and buttons
+   carry print:hidden. */
+@page {
+  size: A4 portrait;
+  margin: 15mm;
+}
+@media print {
+  html,
+  body {
+    background: var(--color-surface);
+  }
 }

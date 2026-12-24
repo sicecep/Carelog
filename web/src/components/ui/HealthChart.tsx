@@ -5,7 +5,7 @@
 // doctor summary, where interactive is false.
 
 import type { ChartMetric } from "@/lib/constants.generated";
-import { chartGeometry, chartKeys, type ChartPoint } from "@/lib/charts";
+import { chartGeometry, chartKeys, isGrowthMetric, type ChartPoint } from "@/lib/charts";
 import { ChartPoints } from "./ChartPoints";
 
 const W = 300;
@@ -99,5 +99,30 @@ export function HealthChart({ metric, points, ariaLabel, xLabels, details, local
     <ChartPoints targets={targets} rings={rings} details={details}>
       {svg}
     </ChartPoints>
+  );
+}
+
+/** Line styles in words; for weight and height, which dots are weighings. */
+export function ChartLegend({ metric, points, t, testId }: { metric: ChartMetric; points: ChartPoint[]; t: (key: string) => string; testId?: string }) {
+  const items: { label: string; mark: string; color: string }[] = [];
+  if (metric === "blood_pressure") {
+    items.push({ label: t("chartSystolic"), mark: "━", color: STYLE.value.color });
+    items.push({ label: t("chartDiastolic"), mark: "╍", color: STYLE.diastolic.color });
+  } else if (isGrowthMetric(metric) && points.some((p) => p.source === "measurement")) {
+    items.push({ label: t("chartMeasured"), mark: "○", color: STYLE.value.color });
+    if (points.some((p) => p.source === "entry")) items.push({ label: t("chartDaily"), mark: "●", color: STYLE.value.color });
+  }
+  if (items.length === 0) return null;
+  return (
+    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base text-[var(--color-text)]" data-testid={testId}>
+      {items.map((i) => (
+        <li key={i.label}>
+          <span aria-hidden="true" style={{ color: i.color }}>
+            {i.mark}
+          </span>{" "}
+          {i.label}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -72,6 +72,9 @@ async function main() {
       return els
         .filter((el) => {
           const r = el.getBoundingClientRect();
+          // A checkbox's target is its whole label row.
+          const label = el.type === "checkbox" ? el.closest("label")?.getBoundingClientRect() : null;
+          if (label && label.height >= min && label.width >= min) return false;
           return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && (r.height < min || r.width < min) && !el.closest(".sr-only");
         })
         .map((el) => `${el.tagName}.${el.getAttribute("data-testid") || el.textContent.trim().slice(0, 20)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`);
@@ -230,7 +233,101 @@ async function main() {
     check("4c. API 403 for range 30", (await api(page, "GET", "/charts?metric=blood_pressure&range=30")).status() === 403);
     await shot(page, "25-free");
 
-    // SUMMARY_SECTIONS
+    // ── 4d. Free: the summary is locked ──────────────────────────────────
+    await page.goto(`${base}?tab=health`, { waitUntil: "networkidle" });
+    await page.click("[data-testid='health-summary']");
+    await page.waitForSelector("[data-testid='summary-page']");
+    check("4d. Free summary shows the locked card", (await page.locator("[data-testid='summary-locked']").count()) === 1);
+    check("4e. Free summary has no form", (await page.locator("[data-testid='summary-form']").count()) === 0);
+    await shot(page, "28-free");
+
+    // ── 5. Starter: the A4 page ──────────────────────────────────────────
+    sql(`UPDATE workspaces SET plan='starter' WHERE id='${ws}'`);
+    check("5. consent accepted", (await api(page, "POST", "/consent", { data: {} })).status() < 300);
+    const cardRes = await api(page, "PUT", "/card", {
+      data: {
+        allergy_status: "listed",
+        allergies: [{ name: "Penisilin", reaction: "ruam dan sesak napas" }],
+        conditions: ["Hipertensi"],
+        blood_type: "O",
+        rhesus: "positive",
+        doctor: { name: "", place: "", phone: "" },
+        contacts: [],
+        insurance: { bpjs_number: BPJS, other_name: "", other_number: "" },
+        other_notes: "",
+        expected_version: null,
+      },
+    });
+    check("5. card saved", cardRes.status() === 200, String(cardRes.status()));
+    await page.goto(`${base}/health/summary`, { waitUntil: "networkidle" });
+    check("5a. 30 hari is picked", (await page.getAttribute("[data-testid='summary-period-30']", "aria-pressed")) === "true");
+    const ticked = await page.locator("[data-testid^='summary-section-']").evaluateAll((els) => els.map((e) => e.checked));
+    check("5a. all five sections ticked", ticked.length === 5 && ticked.every(Boolean), JSON.stringify(ticked));
+    check("5a. insurance unticked", !(await page.isChecked("[data-testid='summary-insurance']")));
+    await shot(page, "28-form");
+    await layout(page, "summary form");
+
+    await page.click("[data-testid='summary-open']");
+    await page.waitForSelector("[data-testid='summary-paper']");
+    const paper = await page.innerText("[data-testid='summary-paper']");
+    check("5b. disclaimer", (await page.innerText("[data-testid='summary-disclaimer']")).includes(DISCLAIMER));
+    check("5c. empty visits text", (await page.innerText("[data-testid='summary-section-visits']")).includes("Tidak ada kunjungan dokter dalam periode ini."));
+    check("5d. no BPJS unless ticked", !paper.replace(/\s/g, "").includes(BPJS), paper.slice(0, 200).replace(/\s+/g, " "));
+    check("5e. allergy listed", paper.includes("Penisilin (ruam dan sesak napas)"));
+    check("5f. BP chart drawn", (await page.locator("[data-testid='summary-chart-blood_pressure'] svg").count()) === 1);
+    await shot(page, "29-print");
+    await layout(page, "summary page");
+
+    // Print media in dark mode: light paper, no nav, no buttons.
+    const url = new URL(page.url());
+    await page.context().addCookies([{ name: "cl_appearance", value: "system", domain: url.hostname, path: "/" }]);
+    await page.emulateMedia({ media: "print", colorScheme: "dark" });
+    await page.reload({ waitUntil: "networkidle" });
+    const printed = await page.evaluate(() => {
+      const shown = (el) => !!el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().height > 0;
+      return {
+        navs: [...document.querySelectorAll("nav, header")].filter((el) => !el.closest("[data-testid='summary-paper']")).filter(shown).length,
+        button: shown(document.querySelector("[data-testid='summary-print']")),
+        body: getComputedStyle(document.body).backgroundColor,
+        paper: getComputedStyle(document.querySelector("[data-testid='summary-paper']")).backgroundColor,
+        text: getComputedStyle(document.querySelector("[data-testid='summary-paper'] h1")).color,
+        disclaimer: shown(document.querySelector("[data-testid='summary-disclaimer']")),
+      };
+    });
+    check("5g. print hides nav and header", printed.navs === 0, String(printed.navs));
+    check("5g. print hides the print button", !printed.button);
+    check("5g. print: white paper, dark text, disclaimer", printed.body === "rgb(255, 255, 255)" && printed.paper === "rgb(255, 255, 255)" && printed.text === "rgb(51, 54, 48)" && printed.disclaimer, JSON.stringify(printed));
+    const pdf = await page.pdf({ format: "A4", printBackground: true });
+    check("5h. page.pdf A4", pdf.length > 1000, `${pdf.length} bytes`);
+    if (SHOTS) require("node:fs").writeFileSync(path.join(SHOTS, "29-summary-dark.pdf"), pdf);
+    await page.context().clearCookies({ name: "cl_appearance" });
+    await page.emulateMedia({ media: "screen", colorScheme: "light" });
+
+    // Ticking insurance adds the BPJS number.
+    await page.goto(`${base}/health/summary`, { waitUntil: "networkidle" });
+    await page.check("[data-testid='summary-insurance']");
+    await page.click("[data-testid='summary-open']");
+    await page.waitForSelector("[data-testid='summary-paper']");
+    check("5i. BPJS when ticked", (await page.innerText("[data-testid='summary-section-card']")).includes("0001 2345 6789 0"));
+
+    // ── 6. A 120-day period on Starter ───────────────────────────────────
+    const longFrom = jakartaDay(Date.now() - 119 * DAY_MS);
+    await page.goto(`${base}/health/summary`, { waitUntil: "networkidle" });
+    await page.click("[data-testid='summary-period-custom']");
+    await page.fill("[data-testid='summary-from']", longFrom);
+    await page.click("[data-testid='summary-open']");
+    const tooLong = "Paling lama 90 hari ke belakang di Paket Starter.";
+    check("6a. form shows the period error", (await page.innerText("[data-testid='summary-period-error']").catch(() => "")).includes(tooLong));
+    check("6b. stays on the form", page.url().endsWith("/health/summary"), page.url());
+    await shot(page, "28-error");
+    await page.goto(`${base}/health/summary/print?from=${longFrom}&to=${jakartaDay(Date.now())}&sections=card`, { waitUntil: "networkidle" });
+    check("6c. server 400 shows the same message", (await page.innerText("[data-testid='summary-invalid']").catch(() => "")).includes(tooLong));
+
+    // ── 7g. Caregiver: no summary ────────────────────────────────────────
+    await cg.page.goto(`${base}?tab=health`, { waitUntil: "networkidle" });
+    check("7g. caregiver has no summary button", (await cg.page.locator("[data-testid='health-summary']").count()) === 0);
+    check("7h. caregiver: GET /summary 403",
+      (await api(cg.page, "GET", `/summary?from=${jakartaDay(Date.now())}&to=${jakartaDay(Date.now())}&sections=card`)).status() === 403);
   } catch (e) {
     check("no exception", false, String(e).slice(0, 300));
   } finally {
