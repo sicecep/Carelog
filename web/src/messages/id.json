@@ -370,7 +370,8 @@
     "backfillBlocks": {
       "morning": "Pagi",
       "midday": "Siang",
-      "afternoon": "Sore"
+      "afternoon": "Sore",
+      "evening": "Malam"
     },
     "addPhoto": "Tambah foto",
     "textSave": "Simpan",
@@ -392,7 +393,12 @@
     "timeSubtitle": "{category} · {name} · hari ini",
     "timeApprox": "Kira-kira",
     "timeExact": "Jam tepat",
-    "timeEarlier": "Lebih awal",
+    "timePartRange": "{part} · {from}–{to}",
+    "timeEarlierRange": "Lebih awal ({from}–{to})",
+    "timeUsePart": "Pakai {part} · {time}",
+    "timeManualInput": "Jam dan menit",
+    "timeManualUse": "Pakai",
+    "timeManualFuture": "Jam {time} belum lewat. Pilih jam sebelum {now}.",
     "alreadyLoggedTitle": "Sudah dicatat hari ini",
     "alreadyLoggedBody": "{what}{time} oleh {name} ({role}).",
     "roleOwner": "Pengelola",

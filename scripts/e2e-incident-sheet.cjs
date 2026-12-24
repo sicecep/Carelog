@@ -147,7 +147,9 @@ async function main() {
     await page.locator("#incident-description").fill("Kejang");
 
     await page.locator("[data-testid='incident-time-row']").click();
-    const slot = page.locator("[data-testid='incident-time-step'] button", { hasText: /^\d{2}\.\d{2}$/ }).first();
+    const openPart = page.locator("[data-testid^='incident-time-step-part-']:not([disabled])").last();
+    if ((await openPart.count()) > 0) await openPart.click();
+    const slot = page.locator("[data-testid^='incident-time-step-slot-']").last();
     let slotLabel = "";
     if ((await slot.count()) > 0) {
       slotLabel = (await slot.innerText()).trim();
