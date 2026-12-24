@@ -5,7 +5,9 @@ import { dayInTimezone } from "@/lib/day";
 import { healthApi, type HealthOverview } from "@/lib/health";
 import { medicationApi, type MedicationPlan } from "@/lib/medication";
 import { HealthLoadError } from "../../health-section";
-import { loadHealthPage } from "../load";
+import { isUpgradeRequired, loadHealthPage } from "../load";
+import { HealthLocked } from "@/components/ui/HealthLocked";
+import { healthRecordsLocked } from "@/lib/plan-gates";
 
 interface MedicationsPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -19,13 +21,16 @@ export default async function MedicationsPage({ params }: MedicationsPageProps) 
 
   let plans: MedicationPlan[] | null = null;
   let overview: HealthOverview | null = null;
-  if (ctx !== "failed") {
+  // Free has no health records: the locked card, without asking the API.
+  let locked = ctx !== "failed" && healthRecordsLocked(ctx.plan);
+  if (ctx !== "failed" && !locked) {
     const [listRes, overviewRes] = await Promise.allSettled([
       medicationApi.plans(ctx.workspaceId, id, ctx.forwarded),
       // Only the owner needs consent_required.
       ctx.role === "owner" ? healthApi.overview(ctx.workspaceId, id, ctx.forwarded) : Promise.resolve({ data: null }),
     ]);
     if (listRes.status === "fulfilled") plans = listRes.value.data ?? [];
+    else if (isUpgradeRequired(listRes.reason)) locked = true;
     if (overviewRes.status === "fulfilled") overview = overviewRes.value.data;
   }
 
@@ -38,7 +43,9 @@ export default async function MedicationsPage({ params }: MedicationsPageProps) 
         title={t("medsTitle")}
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-28 sm:px-6">
-        {ctx === "failed" || plans === null ? (
+        {locked ? (
+          <HealthLocked title={t("medsLockedTitle")} body={t("medsLockedBody")} hint={t("lockedHint")} testId="health-locked-medications" />
+        ) : ctx === "failed" || plans === null ? (
           <HealthLoadError label={t("medsLoadError")} retry={t("retry")} />
         ) : (
           <>

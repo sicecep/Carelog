@@ -64,6 +64,8 @@ async function main() {
     )[0][0];
     const ownerId = sql(`SELECT id FROM users WHERE LOWER(email)=LOWER('${OWNER}')`)[0][0];
     sql(`UPDATE users SET full_name='Ibu Owner' WHERE id='${ownerId}'`);
+    // Shifts are a Pro feature (plan gating, 2026-12-24).
+    sql(`UPDATE workspaces SET plan='pro' WHERE id='${ws}'`);
     // Jakarta is the seeded default, but assert it so the time assertions
     // below are meaningful rather than accidentally passing.
     const tz = sql(`SELECT timezone FROM workspaces WHERE id='${ws}'`)[0][0];

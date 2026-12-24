@@ -127,3 +127,29 @@ func requireConsent(ctx context.Context, q *store.Queries, a HealthActor) error 
 	}
 	return nil
 }
+
+// healthRecordsAllowed reports whether the workspace's plan includes the
+// health records beyond allergies and emergency contacts (plan gating,
+// 2026-12-24). It reads the plan on every call, so an upgrade applies on
+// the next request. Unknown plans fail open, like EnforceHistoryAccess.
+func (s *HealthService) healthRecordsAllowed(ctx context.Context, workspaceID uuid.UUID) (bool, error) {
+	ws, err := s.Queries.GetWorkspace(ctx, workspaceID)
+	if err != nil {
+		return false, fmt.Errorf("get workspace: %w", err)
+	}
+	limit, known := domain.LimitsFor(domain.Plan(ws.Plan))
+	return !known || limit.HealthRecords, nil
+}
+
+// requireHealthRecords refuses the medication schedule, vaccines and doctor
+// visits on a plan without them.
+func (s *HealthService) requireHealthRecords(ctx context.Context, a HealthActor) error {
+	ok, err := s.healthRecordsAllowed(ctx, a.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrUpgradeRequired{Limit: "health_records"}
+	}
+	return nil
+}

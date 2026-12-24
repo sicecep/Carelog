@@ -94,12 +94,14 @@ func writePlanLimits(b *strings.Builder) {
 	b.WriteString("  storageMB: number | null;\n")
 	b.WriteString("  maxBackfillDays: number;\n")
 	b.WriteString("  healthSummary: boolean;\n")
+	b.WriteString("  healthRecords: boolean;\n")
+	b.WriteString("  shifts: boolean;\n")
 	b.WriteString("}\n")
 
 	b.WriteString("\nexport const PLAN_LIMITS = {\n")
 	for _, p := range domain.Plans {
 		l, _ := domain.LimitsFor(p)
-		fmt.Fprintf(b, "  %s: { maxRecipients: %s, maxCaregivers: %s, historyDays: %s, storageMB: %s, maxBackfillDays: %d, healthSummary: %t },\n",
+		fmt.Fprintf(b, "  %s: { maxRecipients: %s, maxCaregivers: %s, historyDays: %s, storageMB: %s, maxBackfillDays: %d, healthSummary: %t, healthRecords: %t, shifts: %t },\n",
 			p.String(),
 			nullableInt(l.MaxRecipients),
 			nullableInt(l.MaxCaregivers),
@@ -107,6 +109,8 @@ func writePlanLimits(b *strings.Builder) {
 			nullableInt(l.StorageMB),
 			l.MaxBackfillDay,
 			l.HealthSummary,
+			l.HealthRecords,
+			l.Shifts,
 		)
 	}
 	b.WriteString("} as const satisfies Record<Plan, PlanLimit>;\n")

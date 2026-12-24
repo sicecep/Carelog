@@ -6,7 +6,9 @@ import { dayInTimezone } from "@/lib/day";
 import { healthApi, type HealthOverview } from "@/lib/health";
 import { formatVisitDay, visitsApi, type Visit } from "@/lib/visits";
 import { HealthLoadError } from "../../health-section";
-import { loadHealthPage } from "../load";
+import { isUpgradeRequired, loadHealthPage } from "../load";
+import { HealthLocked } from "@/components/ui/HealthLocked";
+import { healthRecordsLocked } from "@/lib/plan-gates";
 
 interface VisitsPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -20,12 +22,15 @@ export default async function VisitsPage({ params }: VisitsPageProps) {
 
   let visits: Visit[] | null = null;
   let overview: HealthOverview | null = null;
-  if (ctx !== "failed") {
+  // Free has no health records: the locked card, without asking the API.
+  let locked = ctx !== "failed" && healthRecordsLocked(ctx.plan);
+  if (ctx !== "failed" && !locked) {
     const [listRes, overviewRes] = await Promise.allSettled([
       visitsApi.list(ctx.workspaceId, id, ctx.forwarded),
       healthApi.overview(ctx.workspaceId, id, ctx.forwarded),
     ]);
     if (listRes.status === "fulfilled") visits = listRes.value.data ?? [];
+    else if (isUpgradeRequired(listRes.reason)) locked = true;
     if (overviewRes.status === "fulfilled") overview = overviewRes.value.data;
   }
   const next = overview?.visits?.next_checkup_on;
@@ -41,7 +46,9 @@ export default async function VisitsPage({ params }: VisitsPageProps) {
         title={t("visitsTitle")}
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-28 sm:px-6">
-        {ctx === "failed" || visits === null ? (
+        {locked ? (
+          <HealthLocked title={t("visitsLockedTitle")} body={t("visitsLockedBody")} hint={t("lockedHint")} testId="health-locked-visits" />
+        ) : ctx === "failed" || visits === null ? (
           <HealthLoadError label={t("visitsLoadError")} retry={t("retry")} />
         ) : (
           <>

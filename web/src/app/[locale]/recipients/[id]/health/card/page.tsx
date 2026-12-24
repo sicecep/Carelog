@@ -5,6 +5,7 @@ import { HealthCardEditButton } from "@/components/ui/HealthCardSheet";
 import { healthApi, type HealthOverview, type StoredHealthCard } from "@/lib/health";
 import { HealthLoadError } from "../../health-section";
 import { loadHealthPage } from "../load";
+import { healthRecordsLocked } from "@/lib/plan-gates";
 
 interface HealthCardPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -29,6 +30,9 @@ export default async function HealthCardPage({ params }: HealthCardPageProps) {
     if (overviewRes.status === "fulfilled") overview = overviewRes.value.data;
   }
 
+  // Free: allergies and contacts only (the API also marks the card locked).
+  const locked = Boolean(card?.locked) || (ctx !== "failed" && healthRecordsLocked(ctx.plan));
+
   return (
     <div className="min-h-screen bg-[var(--color-bg)] pb-20 md:pb-0">
       <AppHeader
@@ -43,13 +47,14 @@ export default async function HealthCardPage({ params }: HealthCardPageProps) {
           <HealthLoadError label={t("loadError")} retry={t("retry")} />
         ) : (
           <>
-            <HealthCardView card={card} updatedAt={card?.updated_at} owner={overview?.owner} timezone={ctx.timezone} />
+            <HealthCardView card={card} updatedAt={card?.updated_at} owner={overview?.owner} timezone={ctx.timezone} locked={locked} />
             {ctx.role === "owner" ? (
               <HealthCardEditButton
                 workspaceId={ctx.workspaceId}
                 recipientId={id}
                 recipientName={ctx.recipientName}
                 card={card}
+                locked={locked}
                 // Unknown (overview failed) asks again; accepting twice is harmless.
                 consentRequired={overview?.consent_required ?? true}
               />

@@ -46,7 +46,8 @@ WHERE recipient_id = $1 AND workspace_id = $2 AND next_visit_on >= sqlc.arg(toda
 
 -- name: ListUpcomingCheckups :many
 -- Visits whose check-up is tomorrow in the workspace's timezone, once it is
--- 09.00 or later there, for active recipients (the reminder sweep).
+-- 09.00 or later there, for active recipients on a plan with health
+-- records (the reminder sweep).
 SELECT
     v.id,
     v.next_visit_on::date AS next_visit_on,
@@ -56,5 +57,6 @@ SELECT
 FROM health_visits v
 JOIN care_recipients r ON r.id = v.recipient_id AND r.is_active
 JOIN workspaces w ON w.id = v.workspace_id
+JOIN plan_configs pc ON pc.plan = w.plan AND pc.health_records
 WHERE v.next_visit_on = ((sqlc.arg(now_at)::timestamptz AT TIME ZONE w.timezone)::date + 1)
   AND (sqlc.arg(now_at)::timestamptz AT TIME ZONE w.timezone)::time >= TIME '09:00';

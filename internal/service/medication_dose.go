@@ -101,6 +101,15 @@ func (s *HealthService) Doses(ctx context.Context, a HealthActor, day string) ([
 	if _, err := requireRecipient(ctx, s.Queries, a, false); err != nil {
 		return nil, err
 	}
+	// No schedule on a plan without health records: Hari Ini and the
+	// Kesehatan tab show no doses, never an error.
+	allowed, err := s.healthRecordsAllowed(ctx, a.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return []DoseView{}, nil
+	}
 	loc, err := LoadWorkspaceLocation(ctx, s.Queries, a.WorkspaceID)
 	if err != nil {
 		return nil, err
@@ -223,6 +232,9 @@ func fillRecorded(v *DoseView, entryID, recordedBy pgtype.UUID, name string, at 
 func (s *HealthService) RecordDose(ctx context.Context, a HealthActor, in RecordDoseInput) (DoseView, error) {
 	if !CanRecordDose(a.Role) {
 		return DoseView{}, ErrHealthForbidden
+	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return DoseView{}, err
 	}
 	recipient, err := requireRecipient(ctx, s.Queries, a, true)
 	if err != nil {

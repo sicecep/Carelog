@@ -51,6 +51,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
     t("freeRecipients", { count: free.maxRecipients }),
     t("freeCaregivers", { count: free.maxCaregivers }),
     t("freeHistory", { count: free.historyDays }),
+    t("freeHealth"),
   ];
 
   // Brand v2 landing (landing-and-account-flows.md §1, variant B): one

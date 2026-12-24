@@ -171,6 +171,7 @@ SELECT
 FROM health_visits v
 JOIN care_recipients r ON r.id = v.recipient_id AND r.is_active
 JOIN workspaces w ON w.id = v.workspace_id
+JOIN plan_configs pc ON pc.plan = w.plan AND pc.health_records
 WHERE v.next_visit_on = (($1::timestamptz AT TIME ZONE w.timezone)::date + 1)
   AND ($1::timestamptz AT TIME ZONE w.timezone)::time >= TIME '09:00'
 `
@@ -184,7 +185,8 @@ type ListUpcomingCheckupsRow struct {
 }
 
 // Visits whose check-up is tomorrow in the workspace's timezone, once it is
-// 09.00 or later there, for active recipients (the reminder sweep).
+// 09.00 or later there, for active recipients on a plan with health
+// records (the reminder sweep).
 func (q *Queries) ListUpcomingCheckups(ctx context.Context, nowAt pgtype.Timestamptz) ([]ListUpcomingCheckupsRow, error) {
 	rows, err := q.db.Query(ctx, listUpcomingCheckups, nowAt)
 	if err != nil {

@@ -13,6 +13,8 @@ import {
 import { AppHeader } from "@/components/ui/AppHeader";
 import { ShiftHistoryFilters } from "@/components/ui/ShiftHistoryFilters";
 import { ShiftCard } from "@/components/ui/ShiftCard";
+import { HealthLocked } from "@/components/ui/HealthLocked";
+import { shiftsLocked } from "@/lib/plan-gates";
 
 interface ShiftsPageProps {
   params: Promise<{ locale: string }>;
@@ -38,6 +40,8 @@ export default async function ShiftsPage({ params, searchParams }: ShiftsPagePro
   let redirectToLogin = false;
   let notOwner = false;
   let loadFailed = false;
+  // Shifts are Pro only (plan gating, 2026-12-24).
+  let locked = false;
 
   try {
     const me = await authApi.me(undefined, forwarded);
@@ -66,9 +70,11 @@ export default async function ShiftsPage({ params, searchParams }: ShiftsPagePro
       ]);
       if (wsRes.status === "fulfilled" && wsRes.value.data) {
         timezone = wsRes.value.data.timezone;
+        locked = shiftsLocked(wsRes.value.data.plan);
       }
       if (membersRes.status === "fulfilled") members = membersRes.value.data ?? [];
       if (shiftsRes.status === "fulfilled") shifts = shiftsRes.value.data ?? [];
+      else if (shiftsRes.reason instanceof APIError && shiftsRes.reason.code === "upgrade_required") locked = true;
     }
   } catch (err) {
     if (err instanceof APIError && err.status === 401) {
@@ -112,39 +118,45 @@ export default async function ShiftsPage({ params, searchParams }: ShiftsPagePro
           </p>
         </header>
 
-        <div className="mb-6">
-          <ShiftHistoryFilters
-            locale={locale}
-            caregivers={caregiverOptions}
-            selectedCaregiver={caregiver}
-            from={from}
-            to={to}
-          />
-        </div>
-
-        {loadFailed ? (
-          <p role="alert" className="card text-base text-[var(--color-error-ink)]">
-            {t("loadError")}
-          </p>
-        ) : shifts.length === 0 ? (
-          <div
-            role="status"
-            data-testid="shift-history-empty"
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-8 text-center"
-          >
-            <p className="text-base text-[var(--color-text)]">{t("historyEmpty")}</p>
-          </div>
+        {locked ? (
+          <HealthLocked title={t("lockedTitle")} body={t("lockedBody")} hint={t("lockedHint")} testId="shifts-locked" />
         ) : (
-          <ul
-            data-testid="shift-history-list"
-            className="space-y-3"
-          >
-            {shifts.map((shift) => (
-              <li key={shift.id}>
-                <ShiftCard locale={locale} timezone={timezone} shift={shift} />
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="mb-6">
+              <ShiftHistoryFilters
+                locale={locale}
+                caregivers={caregiverOptions}
+                selectedCaregiver={caregiver}
+                from={from}
+                to={to}
+              />
+            </div>
+
+            {loadFailed ? (
+              <p role="alert" className="card text-base text-[var(--color-error-ink)]">
+                {t("loadError")}
+              </p>
+            ) : shifts.length === 0 ? (
+              <div
+                role="status"
+                data-testid="shift-history-empty"
+                className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-8 text-center"
+              >
+                <p className="text-base text-[var(--color-text)]">{t("historyEmpty")}</p>
+              </div>
+            ) : (
+              <ul
+                data-testid="shift-history-list"
+                className="space-y-3"
+              >
+                {shifts.map((shift) => (
+                  <li key={shift.id}>
+                    <ShiftCard locale={locale} timezone={timezone} shift={shift} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </main>
     </div>

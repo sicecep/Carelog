@@ -83,7 +83,8 @@
     "freeTitle": "Gratis untuk mulai",
     "freeRecipients": "{count} penerima",
     "freeCaregivers": "{count} pengasuh",
-    "freeHistory": "Riwayat {count} hari"
+    "freeHistory": "Riwayat {count} hari",
+    "freeHealth": "Alergi & kontak darurat"
   },
   "register": {
     "title": "Buat akun pengelola",
@@ -566,7 +567,10 @@
     "close": "Tutup",
     "endedToast": "Shift selesai",
     "checkInError": "Shift belum bisa dimulai. Periksa internet Anda, lalu coba lagi.",
-    "checkOutError": "Shift belum bisa diakhiri. Periksa internet Anda, lalu coba lagi."
+    "checkOutError": "Shift belum bisa diakhiri. Periksa internet Anda, lalu coba lagi.",
+    "lockedTitle": "Riwayat shift ada di Paket Pro",
+    "lockedBody": "Catat jam masuk dan pulang pengasuh, serah terima antar shift, dan lihat riwayatnya.",
+    "lockedHint": "Riwayat yang sudah ada tetap tersimpan dan muncul lagi setelah upgrade ke Pro."
   },
   "summarysheet": {
     "titleToday": "Ringkasan hari ini",
@@ -1138,7 +1142,8 @@
     "retry": "Coba lagi",
     "loading": "Memuat daftar penerima",
     "subtitleCaregiver": "{count} penerima yang Anda rawat",
-    "errorGeneric": "Terjadi kesalahan. Silakan coba lagi."
+    "errorGeneric": "Terjadi kesalahan. Silakan coba lagi.",
+    "limitBodyPro": "Paket Pro memuat sampai {max} profil. Arsipkan satu profil untuk menambah yang baru."
   },
   "tim": {
     "title": "Tim",
@@ -1769,6 +1774,18 @@
       "visits": "Tidak ada kunjungan dokter dalam periode ini.",
       "vaccines": "Belum ada catatan vaksin.",
       "charts": "Tidak ada catatan tanda vital atau berat dalam periode ini."
-    }
+    },
+    "lockedChip": "Ada di Paket Starter",
+    "cardRowFreeDetail": "Alergi & kontak darurat",
+    "lockedHint": "Data yang sudah diisi tetap tersimpan dan muncul lagi setelah upgrade.",
+    "medsLockedTitle": "Jadwal obat ada di Paket Starter",
+    "medsLockedBody": "Atur jadwal obat, catat setiap dosis, dan dapat pemberitahuan “Belum dicatat” bila dosis belum dicatat.",
+    "vaccinesLockedTitle": "Riwayat vaksin ada di Paket Starter",
+    "vaccinesLockedBody": "Simpan riwayat vaksin beserta foto buku KIA atau sertifikat.",
+    "visitsLockedTitle": "Kunjungan dokter ada di Paket Starter",
+    "visitsLockedBody": "Catat hasil periksa, saran dokter, foto resep, dan dapat pengingat kontrol.",
+    "cardLockedTitle": "Golongan darah, kondisi, dokter dan BPJS ada di Paket Starter",
+    "cardLockedBody": "Isi juga kondisi kesehatan, dokter langganan, BPJS dan asuransi, serta catatan lain.",
+    "editCardFree": "Ubah alergi dan kontak"
   }
 }

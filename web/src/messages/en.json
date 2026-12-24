@@ -83,7 +83,8 @@
     "freeTitle": "Free to start",
     "freeRecipients": "{count} care recipients",
     "freeCaregivers": "{count} caregivers",
-    "freeHistory": "{count} days of history"
+    "freeHistory": "{count} days of history",
+    "freeHealth": "Allergies & emergency contacts"
   },
   "register": {
     "title": "Create an owner account",
@@ -566,7 +567,10 @@
     "close": "Close",
     "endedToast": "Shift ended",
     "checkInError": "Couldn't start the shift. Check your internet, then try again.",
-    "checkOutError": "Couldn't end the shift. Check your internet, then try again."
+    "checkOutError": "Couldn't end the shift. Check your internet, then try again.",
+    "lockedTitle": "Shift history is on the Pro plan",
+    "lockedBody": "Record when caregivers start and finish, hand over between shifts, and see the history.",
+    "lockedHint": "Existing history is kept and shows again after upgrading to Pro."
   },
   "summarysheet": {
     "titleToday": "Today’s summary",
@@ -1138,7 +1142,8 @@
     "retry": "Try again",
     "loading": "Loading the list",
     "subtitleCaregiver": "{count, plural, one {1 person} other {# people}} in your care",
-    "errorGeneric": "Something went wrong. Please try again."
+    "errorGeneric": "Something went wrong. Please try again.",
+    "limitBodyPro": "The Pro plan holds up to {max} profiles. Archive one to add a new one."
   },
   "tim": {
     "title": "Team",
@@ -1769,6 +1774,18 @@
       "visits": "No doctor visits in this period.",
       "vaccines": "No vaccine notes yet.",
       "charts": "No vitals or weight notes in this period."
-    }
+    },
+    "lockedChip": "On the Starter plan",
+    "cardRowFreeDetail": "Allergies & emergency contacts",
+    "lockedHint": "What you already saved is kept and shows again after upgrading.",
+    "medsLockedTitle": "The medication schedule is on the Starter plan",
+    "medsLockedBody": "Set a medication schedule, record every dose, and get a “not recorded” notice when a dose is not recorded.",
+    "vaccinesLockedTitle": "Vaccine history is on the Starter plan",
+    "vaccinesLockedBody": "Keep the vaccine history with photos of the KIA book or certificate.",
+    "visitsLockedTitle": "Doctor visits are on the Starter plan",
+    "visitsLockedBody": "Record what the doctor said, advice, prescription photos, and get a check-up reminder.",
+    "cardLockedTitle": "Blood type, conditions, doctor and insurance are on the Starter plan",
+    "cardLockedBody": "Also fill in health conditions, the regular doctor, BPJS and insurance, and other notes.",
+    "editCardFree": "Edit allergies and contacts"
   }
 }

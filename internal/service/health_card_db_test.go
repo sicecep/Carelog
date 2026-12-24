@@ -63,6 +63,9 @@ func newHealthFixture(t *testing.T) healthFixture {
 	require.NoError(t, pool.QueryRow(context.Background(),
 		`INSERT INTO care_recipients (workspace_id, full_name, care_type) VALUES ($1,'Oma','elderly') RETURNING id`,
 		ws).Scan(&rid))
+	// Health records are Starter and up; Free tests set the plan themselves.
+	_, err := pool.Exec(context.Background(), `UPDATE workspaces SET plan = 'starter' WHERE id = $1`, ws)
+	require.NoError(t, err)
 	return healthFixture{
 		svc:         &service.HealthService{Queries: store.New(pool), Pool: pool, Cipher: testCipher(t), Now: time.Now},
 		pool:        pool,

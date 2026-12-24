@@ -40,7 +40,7 @@ export function IncidentHealthCard({ state, onRetry }: { state: State; onRetry: 
   if (state.kind === "ready") {
     return (
       <div className="pb-1">
-        <HealthCardView card={state.card} owner={state.owner} compact />
+        <HealthCardView card={state.card} owner={state.owner} locked={state.card?.locked} compact />
       </div>
     );
   }

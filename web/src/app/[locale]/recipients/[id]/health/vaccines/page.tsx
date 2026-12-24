@@ -4,7 +4,9 @@ import { VaccineList } from "@/components/ui/VaccineList";
 import { dayInTimezone } from "@/lib/day";
 import { healthApi, type HealthOverview, type Vaccination } from "@/lib/health";
 import { HealthLoadError } from "../../health-section";
-import { loadHealthPage } from "../load";
+import { isUpgradeRequired, loadHealthPage } from "../load";
+import { HealthLocked } from "@/components/ui/HealthLocked";
+import { healthRecordsLocked } from "@/lib/plan-gates";
 
 interface VaccinesPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -18,13 +20,16 @@ export default async function VaccinesPage({ params }: VaccinesPageProps) {
 
   let vaccinations: Vaccination[] | null = null;
   let overview: HealthOverview | null = null;
-  if (ctx !== "failed") {
+  // Free has no health records: the locked card, without asking the API.
+  let locked = ctx !== "failed" && healthRecordsLocked(ctx.plan);
+  if (ctx !== "failed" && !locked) {
     const [listRes, overviewRes] = await Promise.allSettled([
       healthApi.vaccinations(ctx.workspaceId, id, ctx.forwarded),
       // Only the owner needs consent_required.
       ctx.role === "owner" ? healthApi.overview(ctx.workspaceId, id, ctx.forwarded) : Promise.resolve({ data: null }),
     ]);
     if (listRes.status === "fulfilled") vaccinations = listRes.value.data ?? [];
+    else if (isUpgradeRequired(listRes.reason)) locked = true;
     if (overviewRes.status === "fulfilled") overview = overviewRes.value.data;
   }
 
@@ -37,7 +42,9 @@ export default async function VaccinesPage({ params }: VaccinesPageProps) {
         title={t("vaccinesTitle")}
       />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-6 pb-28 sm:px-6">
-        {ctx === "failed" || vaccinations === null ? (
+        {locked ? (
+          <HealthLocked title={t("vaccinesLockedTitle")} body={t("vaccinesLockedBody")} hint={t("lockedHint")} testId="health-locked-vaccines" />
+        ) : ctx === "failed" || vaccinations === null ? (
           <HealthLoadError label={t("vaccinesLoadError")} retry={t("retry")} />
         ) : (
           <>

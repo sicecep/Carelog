@@ -76,3 +76,8 @@ export async function loadHealthPage(
   if (target) redirect(target);
   return result;
 }
+
+/** The API refused because the plan does not include the feature. */
+export function isUpgradeRequired(reason: unknown): boolean {
+  return reason instanceof APIError && reason.code === "upgrade_required";
+}

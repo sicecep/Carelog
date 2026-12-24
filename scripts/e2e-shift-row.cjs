@@ -41,6 +41,8 @@ async function main() {
     owner.page.on("pageerror", (e) => pageErrors.push(String(e).slice(0, 160)));
     const ownerId = sql(`SELECT id FROM users WHERE LOWER(email)=LOWER('${OWNER}')`)[0][0];
     const ws = sql(`SELECT workspace_id FROM workspace_members WHERE user_id='${ownerId}'`)[0][0];
+    // Shifts are a Pro feature (plan gating, 2026-12-24).
+    sql(`UPDATE workspaces SET plan='pro' WHERE id='${ws}'`);
 
     const join = async (email, role) => {
       const s = await signIn(browser, email, { viewport: VIEWPORT });

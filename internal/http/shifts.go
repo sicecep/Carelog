@@ -62,6 +62,11 @@ func (h *ShiftHandlers) handleCheckIn(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
+	// Shifts are Pro only; check-out stays open so a downgrade never
+	// leaves a shift hanging.
+	if err := service.RequireShifts(r.Context(), h.Queries, workspaceID); err != nil {
+		return err
+	}
 
 	shift, err := service.CheckInShift(r.Context(), h.Queries, workspaceID, caregiverID)
 	if err != nil {
@@ -181,6 +186,9 @@ func (h *ShiftHandlers) handleListShifts(w http.ResponseWriter, r *http.Request)
 
 	if domain.Role(middleware.GetWorkspaceRole(r.Context())) != domain.RoleOwner {
 		return service.ErrNotOwner{}
+	}
+	if err := service.RequireShifts(r.Context(), h.Queries, workspaceID); err != nil {
+		return err
 	}
 
 	params := store.ListShiftsForWorkspaceParams{WorkspaceID: workspaceID}

@@ -43,6 +43,9 @@ func (s *HealthService) Vaccinations(ctx context.Context, a HealthActor) ([]Vacc
 	if !CanAccessHealth(a.Role, HealthSectionVaccines, false) {
 		return nil, ErrHealthForbidden
 	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return nil, err
+	}
 	if _, err := requireRecipient(ctx, s.Queries, a, false); err != nil {
 		return nil, err
 	}
@@ -140,6 +143,9 @@ func (s *HealthService) DeleteVaccination(ctx context.Context, a HealthActor, id
 	if !CanAccessHealth(a.Role, HealthSectionVaccines, true) {
 		return ErrHealthForbidden
 	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return err
+	}
 	if _, err := requireRecipient(ctx, s.Queries, a, true); err != nil {
 		return err
 	}
@@ -170,6 +176,9 @@ func (s *HealthService) DeleteVaccination(ctx context.Context, a HealthActor, id
 func (s *HealthService) prepareVaccinationWrite(ctx context.Context, a HealthActor, in *VaccinationInput) (PartialDate, error) {
 	if !CanAccessHealth(a.Role, HealthSectionVaccines, true) {
 		return PartialDate{}, ErrHealthForbidden
+	}
+	if err := s.requireHealthRecords(ctx, a); err != nil {
+		return PartialDate{}, err
 	}
 	recipient, err := requireRecipient(ctx, s.Queries, a, true)
 	if err != nil {

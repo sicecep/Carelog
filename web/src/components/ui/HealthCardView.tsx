@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Eye, Phone } from "lucide-react";
 import { maskNumber, telHref, type HealthCard, type OwnerContact } from "@/lib/health";
 import { HealthAllergyBanner } from "./HealthAllergyBanner";
+import { HealthLocked } from "./HealthLocked";
 
 interface HealthCardViewProps {
   /** null = no card saved yet. */
@@ -17,10 +18,15 @@ interface HealthCardViewProps {
   owner?: OwnerContact | null;
   /** Workspace timezone, so server and phone render the same date. */
   timezone?: string;
+  /**
+   * The plan has no health records (Free): allergies and contacts only, the
+   * other fields replaced by one locked note (compact: left out).
+   */
+  locked?: boolean;
 }
 
 /** Read view of the health card (docs/design/health-records.md §3). */
-export function HealthCardView({ card, updatedAt, compact = false, owner, timezone }: HealthCardViewProps) {
+export function HealthCardView({ card, updatedAt, compact = false, owner, timezone, locked = false }: HealthCardViewProps) {
   const t = useTranslations("health");
   const locale = useLocale();
 
@@ -30,6 +36,10 @@ export function HealthCardView({ card, updatedAt, compact = false, owner, timezo
       {t("callOwner", { name: owner.name || t("ownerFallback") })}
     </a>
   ) : null;
+  const lockedNote =
+    locked && !compact ? (
+      <HealthLocked title={t("cardLockedTitle")} body={t("cardLockedBody")} hint={t("lockedHint")} testId="health-card-locked" />
+    ) : null;
 
   if (!card) {
     return (
@@ -39,11 +49,12 @@ export function HealthCardView({ card, updatedAt, compact = false, owner, timezo
           <p className="text-base text-[var(--color-text)]">{t("cardEmpty")}</p>
           {ownerLink}
         </div>
+        {lockedNote}
       </div>
     );
   }
 
-  const doctorFilled = Boolean(card.doctor.name || card.doctor.phone || card.doctor.place);
+  const doctorFilled = !locked && Boolean(card.doctor.name || card.doctor.phone || card.doctor.place);
   const bloodType = card.blood_type
     ? card.rhesus
       ? t("bloodWithRhesus", { type: card.blood_type, rhesus: t(`rhesus.${card.rhesus}`) })
@@ -89,23 +100,27 @@ export function HealthCardView({ card, updatedAt, compact = false, owner, timezo
         )}
       </section>
 
-      <dl className="card space-y-3" data-testid="health-card-details">
-        <Field label={t("conditions")} value={card.conditions.join(", ")} empty={t("notFilled")} />
-        <Field label={t("bloodType")} value={bloodType} empty={t("notFilled")} />
-        {!compact && (
-          <>
-            <MaskedField label={t("bpjsNumber")} value={card.insurance.bpjs_number} empty={t("notFilled")} show={t("show")} testId="health-bpjs" />
-            <MaskedField
-              label={card.insurance.other_name ? t("otherInsuranceNamed", { name: card.insurance.other_name }) : t("otherInsurance")}
-              value={card.insurance.other_number}
-              empty={card.insurance.other_name || t("notFilled")}
-              show={t("show")}
-              testId="health-other-insurance"
-            />
-            <Field label={t("otherNotes")} value={card.other_notes} empty={t("notFilled")} multiline />
-          </>
-        )}
-      </dl>
+      {locked ? (
+        lockedNote
+      ) : (
+        <dl className="card space-y-3" data-testid="health-card-details">
+          <Field label={t("conditions")} value={card.conditions.join(", ")} empty={t("notFilled")} />
+          <Field label={t("bloodType")} value={bloodType} empty={t("notFilled")} />
+          {!compact && (
+            <>
+              <MaskedField label={t("bpjsNumber")} value={card.insurance.bpjs_number} empty={t("notFilled")} show={t("show")} testId="health-bpjs" />
+              <MaskedField
+                label={card.insurance.other_name ? t("otherInsuranceNamed", { name: card.insurance.other_name }) : t("otherInsurance")}
+                value={card.insurance.other_number}
+                empty={card.insurance.other_name || t("notFilled")}
+                show={t("show")}
+                testId="health-other-insurance"
+              />
+              <Field label={t("otherNotes")} value={card.other_notes} empty={t("notFilled")} multiline />
+            </>
+          )}
+        </dl>
+      )}
 
       {!compact && updatedAt && (
         <p className="text-base text-[var(--color-text-muted)]" data-testid="health-card-updated">

@@ -248,7 +248,8 @@ export default async function RecipientsPage({ params }: RecipientsPageProps) {
             <h2 id="plan-limit-heading" className="font-semibold">
               {t("limitTitle", { plan: planName })}
             </h2>
-            <p>{t("limitBody")}</p>
+            {/* Pro has no plan above it: archiving is the only way to add. */}
+            <p>{plan === "pro" ? t("limitBodyPro", { max: maxRecipients ?? 0 }) : t("limitBody")}</p>
             {isOwner && (
               <Link
                 href={`/${locale}/settings`}
