@@ -74,6 +74,9 @@ type Deps struct {
 // readiness probe past an orchestrator's own timeout.
 const readyTimeout = 2 * time.Second
 
+// timelineExportPerHour is each user's Linimasa PDF budget.
+const timelineExportPerHour = 20
+
 // NewRouter builds and returns the chi router with all middleware and routes
 // mounted. Callers use it as the http.Handler passed to http.Server.
 //
@@ -199,6 +202,13 @@ func NewRouter(deps Deps) http.Handler {
 				Queries:  deps.Queries,
 				Pool:     deps.Pool,
 				Uploader: deps.Uploader,
+				Logger:   logger,
+				ExportLimit: middleware.RateLimitMiddleware(deps.Limiter, logger, middleware.RateLimit{
+					Name:    "timeline_export",
+					Max:     timelineExportPerHour,
+					Window:  time.Hour,
+					KeyFunc: middleware.KeyByUser,
+				}),
 			}
 			recipientHandlers := &RecipientHandlers{
 				Queries:  deps.Queries,

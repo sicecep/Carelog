@@ -174,7 +174,8 @@ CREATE TABLE plan_configs (
     history_days    INT,
     storage_mb      INT,
     max_backfill_days INT NOT NULL,
-    health_summary  BOOLEAN NOT NULL DEFAULT false  -- DEFAULT false; Starter and Pro: true
+    health_summary  BOOLEAN NOT NULL DEFAULT false, -- DEFAULT false; Starter and Pro: true
+    timeline_export BOOLEAN NOT NULL DEFAULT false  -- DEFAULT false; Starter and Pro: true
 );
 
 -- refresh_tokens

@@ -1787,5 +1787,26 @@
     "cardLockedTitle": "Blood type, conditions, doctor and insurance are on the Starter plan",
     "cardLockedBody": "Also fill in health conditions, the regular doctor, BPJS and insurance, and other notes.",
     "editCardFree": "Edit allergies and contacts"
+  },
+  "timelineExport": {
+    "button": "Download PDF",
+    "title": "Download timeline",
+    "close": "Close",
+    "from": "From",
+    "to": "To",
+    "hint": "At most {days} days per file.",
+    "contents": "Includes every entry, incident and shift per day. Photos are not included. CareLog keeps no copy of this file.",
+    "preparing": "Preparing PDF…",
+    "failed": "The PDF could not be created. Try again.",
+    "error": {
+      "date": "Enter a date.",
+      "future": "The date cannot be after today.",
+      "order": "The start date cannot be after the end date.",
+      "history": "At most {days} days back on the Starter plan.",
+      "maxDays": "At most {days} days per file."
+    },
+    "lockedTitle": "Timeline download is on the Starter plan",
+    "lockedBody": "Every entry, incident and shift in a date range, as a PDF file to send to family.",
+    "lockedHint": "Change plans in Settings."
   }
 }

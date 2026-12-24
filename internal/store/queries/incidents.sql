@@ -67,3 +67,16 @@ SET
     ack_comment = $4
 WHERE id = $1 AND workspace_id = $2 AND acknowledged_at IS NULL
 RETURNING *;
+
+-- name: ListIncidentsForRecipientRange :many
+-- Linimasa PDF export: a recipient's incidents over workspace-local days
+-- from_day..to_day. Name or username only, never email or phone.
+SELECT
+    i.*,
+    COALESCE(u.full_name, u.username) AS reporter_name
+FROM incidents i
+JOIN users u ON u.id = i.reporter_id
+WHERE i.workspace_id = sqlc.arg(workspace_id) AND i.recipient_id = sqlc.arg(recipient_id)
+  AND (i.occurred_at AT TIME ZONE sqlc.arg(timezone)::text)::date
+      BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
+ORDER BY i.occurred_at;

@@ -294,6 +294,94 @@ func (q *Queries) ListReportEntriesByRecipientAndDate(ctx context.Context, arg L
 	return items, nil
 }
 
+const listReportEntriesForRecipientRange = `-- name: ListReportEntriesForRecipientRange :many
+SELECT
+    e.id,
+    e.category,
+    e.subcategory,
+    e.value_text,
+    e.value_number,
+    e.value_json,
+    e.photo_urls,
+    e.occurred_at,
+    e.is_summary,
+    r.report_date,
+    r.contributor_id,
+    r.contributor_role,
+    COALESCE(u.full_name, u.username) AS contributor_name
+FROM report_entries e
+JOIN daily_reports r ON r.id = e.report_id
+JOIN users u ON u.id = r.contributor_id
+WHERE r.workspace_id = $1 AND r.recipient_id = $2
+  AND r.report_date BETWEEN $3::date AND $4::date
+ORDER BY r.report_date, e.occurred_at
+`
+
+type ListReportEntriesForRecipientRangeParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	RecipientID uuid.UUID   `json:"recipient_id"`
+	FromDay     pgtype.Date `json:"from_day"`
+	ToDay       pgtype.Date `json:"to_day"`
+}
+
+type ListReportEntriesForRecipientRangeRow struct {
+	ID              uuid.UUID          `json:"id"`
+	Category        string             `json:"category"`
+	Subcategory     pgtype.Text        `json:"subcategory"`
+	ValueText       pgtype.Text        `json:"value_text"`
+	ValueNumber     pgtype.Numeric     `json:"value_number"`
+	ValueJson       []byte             `json:"value_json"`
+	PhotoUrls       []string           `json:"photo_urls"`
+	OccurredAt      pgtype.Timestamptz `json:"occurred_at"`
+	IsSummary       bool               `json:"is_summary"`
+	ReportDate      pgtype.Date        `json:"report_date"`
+	ContributorID   uuid.UUID          `json:"contributor_id"`
+	ContributorRole string             `json:"contributor_role"`
+	ContributorName pgtype.Text        `json:"contributor_name"`
+}
+
+// Linimasa PDF export: every entry for a recipient over report days
+// from_day..to_day. contributor_name is the name or username only, never
+// email or phone: the file leaves the app.
+func (q *Queries) ListReportEntriesForRecipientRange(ctx context.Context, arg ListReportEntriesForRecipientRangeParams) ([]ListReportEntriesForRecipientRangeRow, error) {
+	rows, err := q.db.Query(ctx, listReportEntriesForRecipientRange,
+		arg.WorkspaceID,
+		arg.RecipientID,
+		arg.FromDay,
+		arg.ToDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReportEntriesForRecipientRangeRow{}
+	for rows.Next() {
+		var i ListReportEntriesForRecipientRangeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Category,
+			&i.Subcategory,
+			&i.ValueText,
+			&i.ValueNumber,
+			&i.ValueJson,
+			&i.PhotoUrls,
+			&i.OccurredAt,
+			&i.IsSummary,
+			&i.ReportDate,
+			&i.ContributorID,
+			&i.ContributorRole,
+			&i.ContributorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateReportEntry = `-- name: UpdateReportEntry :one
 UPDATE report_entries
 SET category = $2, subcategory = $3, value_text = $4, value_number = $5, value_json = $6, occurred_at = $7
