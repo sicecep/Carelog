@@ -410,6 +410,8 @@ type Querier interface {
 	// recipient work happens.
 	ListWorkspacesForDigest(ctx context.Context) ([]ListWorkspacesForDigestRow, error)
 	ListWorkspacesForUser(ctx context.Context, userID uuid.UUID) ([]ListWorkspacesForUserRow, error)
+	// Serialises measurement writes per recipient.
+	LockCareRecipient(ctx context.Context, arg LockCareRecipientParams) (LockCareRecipientRow, error)
 	LockHealthVisit(ctx context.Context, arg LockHealthVisitParams) (uuid.UUID, error)
 	LockVaccination(ctx context.Context, arg LockVaccinationParams) (uuid.UUID, error)
 	MarkAllNotificationsRead(ctx context.Context, arg MarkAllNotificationsReadParams) error

@@ -25,14 +25,29 @@ const (
 	// HealthSectionVisits is doctor visits and their photos: owner only
 	// (HRC-004 (5), confirmed 2026-12-18).
 	HealthSectionVisits HealthSection = "visits"
+	// HealthSectionCharts is growth and vitals charts: every role that sees
+	// the recipient reads them; only the owner adds measurements.
+	HealthSectionCharts HealthSection = "charts"
+	// HealthSectionSummary is the health summary for the doctor: owner only,
+	// read only (nothing is stored).
+	HealthSectionSummary HealthSection = "summary"
 )
 
-// CanAccessHealth is the single access rule for health data (RFC §21.4):
-// the owner reads and writes, a caregiver reads, nobody else sees anything.
+// CanAccessHealth is the single access rule for health data (RFC §21.4,
+// PRD §6.12 table): the owner reads and writes, a caregiver reads, and a
+// viewer reads only charts. Visits and the summary are the owner's alone.
 // Caregivers additionally pass RequireAssignmentAccess in the router.
 func CanAccessHealth(role domain.Role, section HealthSection, write bool) bool {
-	if section == HealthSectionVisits {
+	switch section {
+	case HealthSectionVisits:
 		return role == domain.RoleOwner
+	case HealthSectionSummary:
+		return role == domain.RoleOwner && !write
+	case HealthSectionCharts:
+		if write {
+			return role == domain.RoleOwner
+		}
+		return role == domain.RoleOwner || role == domain.RoleCaregiver || role == domain.RoleViewer
 	}
 	switch section {
 	case HealthSectionOverview, HealthSectionCard, HealthSectionVaccines, HealthSectionMedication:

@@ -378,6 +378,31 @@ func (q *Queries) ListVitalSubcategoriesWithData(ctx context.Context, arg ListVi
 	return items, nil
 }
 
+const lockCareRecipient = `-- name: LockCareRecipient :one
+SELECT id, weight_kg, height_cm FROM care_recipients
+WHERE id = $1 AND workspace_id = $2
+FOR UPDATE
+`
+
+type LockCareRecipientParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+type LockCareRecipientRow struct {
+	ID       uuid.UUID      `json:"id"`
+	WeightKg pgtype.Numeric `json:"weight_kg"`
+	HeightCm pgtype.Numeric `json:"height_cm"`
+}
+
+// Serialises measurement writes per recipient.
+func (q *Queries) LockCareRecipient(ctx context.Context, arg LockCareRecipientParams) (LockCareRecipientRow, error) {
+	row := q.db.QueryRow(ctx, lockCareRecipient, arg.ID, arg.WorkspaceID)
+	var i LockCareRecipientRow
+	err := row.Scan(&i.ID, &i.WeightKg, &i.HeightCm)
+	return i, err
+}
+
 const setRecipientHeight = `-- name: SetRecipientHeight :exec
 UPDATE care_recipients SET height_cm = $2, updated_at = now() WHERE id = $1
 `

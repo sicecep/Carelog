@@ -105,3 +105,9 @@ WHERE recipient_id = sqlc.arg(recipient_id)
   AND workspace_id = sqlc.arg(workspace_id)
   AND visited_on BETWEEN sqlc.arg(from_date)::date AND sqlc.arg(to_date)::date
 ORDER BY visited_on, created_at;
+
+-- name: LockCareRecipient :one
+-- Serialises measurement writes per recipient.
+SELECT id, weight_kg, height_cm FROM care_recipients
+WHERE id = $1 AND workspace_id = $2
+FOR UPDATE;

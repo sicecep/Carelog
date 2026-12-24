@@ -583,7 +583,7 @@ func (h *RecipientHandlers) handleUpdateRecipient(w http.ResponseWriter, r *http
 
 	modsJSON, _ := json.Marshal(enabledModules)
 
-	updated, err := h.Queries.UpdateCareRecipient(r.Context(), store.UpdateCareRecipientParams{
+	params := store.UpdateCareRecipientParams{
 		ID:              recipientID,
 		FullName:        fullName,
 		DisplayName:     pgText(displayName),
@@ -598,9 +598,29 @@ func (h *RecipientHandlers) handleUpdateRecipient(w http.ResponseWriter, r *http
 		WorkspaceID:     workspaceID,
 		WeightKg:        profile.WeightKg,
 		HeightCm:        profile.HeightCm,
+	}
+	userID, _ := middleware.UserIDFromContext(r.Context())
+	var updated store.CareRecipient
+	// A changed weight or height is also a measurement dated today, so the
+	// chart has it (RFC §21.3).
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
+		var err error
+		updated, err = q.UpdateCareRecipient(r.Context(), params)
+		if err != nil {
+			return fmt.Errorf("update recipient: %w", err)
+		}
+		return service.AddProfileMeasurement(r.Context(), q, time.Now(), service.ProfileMeasurement{
+			WorkspaceID: workspaceID,
+			RecipientID: recipientID,
+			UserID:      userID,
+			OldWeight:   floatFromNumeric(existing.WeightKg),
+			NewWeight:   floatFromNumeric(profile.WeightKg),
+			OldHeight:   floatFromNumeric(existing.HeightCm),
+			NewHeight:   floatFromNumeric(profile.HeightCm),
+		})
 	})
 	if err != nil {
-		return fmt.Errorf("update recipient: %w", err)
+		return err
 	}
 
 	OK(w, ptr(toRecipientResponse(updated)))
