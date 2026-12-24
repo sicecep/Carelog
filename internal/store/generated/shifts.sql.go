@@ -221,3 +221,70 @@ func (q *Queries) ListShiftsForWorkspace(ctx context.Context, arg ListShiftsForW
 	}
 	return items, nil
 }
+
+const listShiftsForWorkspaceRange = `-- name: ListShiftsForWorkspaceRange :many
+SELECT s.id, s.workspace_id, s.caregiver_id, s.checked_in_at, s.checked_out_at, s.handoff_note, s.created_at, s.updated_at, COALESCE(u.full_name, u.username) AS caregiver_name
+FROM shifts s
+JOIN users u ON u.id = s.caregiver_id
+WHERE s.workspace_id = $1
+  AND (s.checked_in_at AT TIME ZONE $2::text)::date
+      BETWEEN $3::date AND $4::date
+ORDER BY s.checked_in_at
+`
+
+type ListShiftsForWorkspaceRangeParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	Timezone    string      `json:"timezone"`
+	FromDay     pgtype.Date `json:"from_day"`
+	ToDay       pgtype.Date `json:"to_day"`
+}
+
+type ListShiftsForWorkspaceRangeRow struct {
+	ID            uuid.UUID          `json:"id"`
+	WorkspaceID   uuid.UUID          `json:"workspace_id"`
+	CaregiverID   uuid.UUID          `json:"caregiver_id"`
+	CheckedInAt   pgtype.Timestamptz `json:"checked_in_at"`
+	CheckedOutAt  pgtype.Timestamptz `json:"checked_out_at"`
+	HandoffNote   pgtype.Text        `json:"handoff_note"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	CaregiverName pgtype.Text        `json:"caregiver_name"`
+}
+
+// Linimasa PDF export: the workspace's shifts checked in on workspace-local
+// days from_day..to_day (the on-screen Linimasa shows the day's workspace
+// shifts). Name or username only, never email or phone.
+func (q *Queries) ListShiftsForWorkspaceRange(ctx context.Context, arg ListShiftsForWorkspaceRangeParams) ([]ListShiftsForWorkspaceRangeRow, error) {
+	rows, err := q.db.Query(ctx, listShiftsForWorkspaceRange,
+		arg.WorkspaceID,
+		arg.Timezone,
+		arg.FromDay,
+		arg.ToDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListShiftsForWorkspaceRangeRow{}
+	for rows.Next() {
+		var i ListShiftsForWorkspaceRangeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.CaregiverID,
+			&i.CheckedInAt,
+			&i.CheckedOutAt,
+			&i.HandoffNote,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CaregiverName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

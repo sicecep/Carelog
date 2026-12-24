@@ -318,6 +318,88 @@ func (q *Queries) ListIncidentsByRecipient(ctx context.Context, arg ListIncident
 	return items, nil
 }
 
+const listIncidentsForRecipientRange = `-- name: ListIncidentsForRecipientRange :many
+SELECT
+    i.id, i.workspace_id, i.recipient_id, i.reporter_id, i.type, i.severity, i.description, i.action_taken, i.occurred_at, i.acknowledged_by, i.acknowledged_at, i.ack_comment, i.photo_urls, i.created_at,
+    COALESCE(u.full_name, u.username) AS reporter_name
+FROM incidents i
+JOIN users u ON u.id = i.reporter_id
+WHERE i.workspace_id = $1 AND i.recipient_id = $2
+  AND (i.occurred_at AT TIME ZONE $3::text)::date
+      BETWEEN $4::date AND $5::date
+ORDER BY i.occurred_at
+`
+
+type ListIncidentsForRecipientRangeParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	RecipientID uuid.UUID   `json:"recipient_id"`
+	Timezone    string      `json:"timezone"`
+	FromDay     pgtype.Date `json:"from_day"`
+	ToDay       pgtype.Date `json:"to_day"`
+}
+
+type ListIncidentsForRecipientRangeRow struct {
+	ID             uuid.UUID          `json:"id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	RecipientID    uuid.UUID          `json:"recipient_id"`
+	ReporterID     uuid.UUID          `json:"reporter_id"`
+	Type           string             `json:"type"`
+	Severity       string             `json:"severity"`
+	Description    string             `json:"description"`
+	ActionTaken    pgtype.Text        `json:"action_taken"`
+	OccurredAt     pgtype.Timestamptz `json:"occurred_at"`
+	AcknowledgedBy pgtype.UUID        `json:"acknowledged_by"`
+	AcknowledgedAt pgtype.Timestamptz `json:"acknowledged_at"`
+	AckComment     pgtype.Text        `json:"ack_comment"`
+	PhotoUrls      []string           `json:"photo_urls"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	ReporterName   pgtype.Text        `json:"reporter_name"`
+}
+
+// Linimasa PDF export: a recipient's incidents over workspace-local days
+// from_day..to_day. Name or username only, never email or phone.
+func (q *Queries) ListIncidentsForRecipientRange(ctx context.Context, arg ListIncidentsForRecipientRangeParams) ([]ListIncidentsForRecipientRangeRow, error) {
+	rows, err := q.db.Query(ctx, listIncidentsForRecipientRange,
+		arg.WorkspaceID,
+		arg.RecipientID,
+		arg.Timezone,
+		arg.FromDay,
+		arg.ToDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIncidentsForRecipientRangeRow{}
+	for rows.Next() {
+		var i ListIncidentsForRecipientRangeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.RecipientID,
+			&i.ReporterID,
+			&i.Type,
+			&i.Severity,
+			&i.Description,
+			&i.ActionTaken,
+			&i.OccurredAt,
+			&i.AcknowledgedBy,
+			&i.AcknowledgedAt,
+			&i.AckComment,
+			&i.PhotoUrls,
+			&i.CreatedAt,
+			&i.ReporterName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateIncident = `-- name: UpdateIncident :one
 UPDATE incidents
 SET 
