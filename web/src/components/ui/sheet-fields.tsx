@@ -103,6 +103,25 @@ export function TimeRow({
   );
 }
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** What "Kapan?" shows when it opens on an existing pick. */
+function reopenState(picked: BackfillOption | undefined): {
+  expanded: DayPart | null;
+  earliest: TimeRange | null;
+  manual: string;
+} {
+  if (!picked) return { expanded: null, earliest: null, manual: "" };
+  const d = picked.date;
+  const onTile = picked.kind === "block" || (d.getMinutes() % 30 === 0 && d.getSeconds() === 0);
+  if (!onTile) return { expanded: null, earliest: null, manual: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
+  const part = partOf(d);
+  if (part) return { expanded: part, earliest: part, manual: "" };
+  // 00.00–04.30 tiles are reached through Pagi's "Lebih awal".
+  const morning = DAY_PARTS[0];
+  return { expanded: morning, earliest: previousRange(morning), manual: "" };
+}
+
 /**
  * "Kapan?": Sekarang; Kira-kira (Pagi/Siang/Sore/Malam), where a part is picked
  * at once and opens its half-hour tiles; "Lebih awal" for the range before;
@@ -111,10 +130,13 @@ export function TimeRow({
 export function TimeStep({ when, onDone, testId }: { when: When; onDone: () => void; testId: string }) {
   const t = useTranslations("logging");
   const { openedAt, picked, setPicked, clock } = when;
-  const [expanded, setExpanded] = useState<DayPart | null>(() => (picked ? partOf(picked.date) : null));
+  // Reopened on a part or a tile: show that part (early tiles under Pagi).
+  // A typed or edited time that isn't a tile goes back into the field instead.
+  const [initial] = useState(() => reopenState(picked));
+  const [expanded, setExpanded] = useState<DayPart | null>(initial.expanded);
   // The earliest range whose tiles are shown; "Lebih awal" moves it back.
-  const [earliest, setEarliest] = useState<TimeRange | null>(expanded);
-  const [manual, setManual] = useState("");
+  const [earliest, setEarliest] = useState<TimeRange | null>(initial.earliest);
+  const [manual, setManual] = useState(initial.manual);
   const [manualError, setManualError] = useState<string | null>(null);
 
   const partTiles = useMemo(() => (expanded ? rangeSlots(expanded, openedAt) : []), [expanded, openedAt]);
@@ -133,6 +155,7 @@ export function TimeStep({ when, onDone, testId }: { when: When; onDone: () => v
     onDone();
   };
   const openPart = (part: DayPart, opt: BackfillOption) => {
+    setManualError(null);
     setPicked(opt);
     setExpanded(part);
     setEarliest(part);

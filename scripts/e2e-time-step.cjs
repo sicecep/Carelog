@@ -121,6 +121,16 @@ async function main() {
     await id("use-part").click();
     check("5c. row shows Pagi · 08.00", (await row.innerText()).includes("Pagi · 08.00"), await row.innerText());
 
+    // ── 5d. An early tile (via Pagi → Lebih awal) is shown again on reopen ─
+    await openStep();
+    await id("part-morning").click();
+    await id("earlier").click();
+    await id("slot-2-0").click();
+    await openStep();
+    check("5d. reopen: 02.00 tile still on", (await id("slot-2-0").getAttribute("aria-pressed").catch(() => null)) === "true");
+    check("5e. reopen: Pagi marked", (await id("part-morning").getAttribute("aria-pressed")) === "true");
+    await id("now").click();
+
     // ── 6. Manual ────────────────────────────────────────────────────────
     await openStep();
     check("6a. Pakai disabled while empty", await id("manual-use").isDisabled());
@@ -138,10 +148,19 @@ async function main() {
     });
     check("6c3. error is on screen", onScreen === true, String(onScreen));
     await shot("6-manual-error");
+    await id("part-afternoon").click();
+    check("6c4. picking a part clears the error", (await id("manual-error").count()) === 0);
     await id("manual").fill("14:07");
     await id("manual-use").click();
     check("6d. manual closes the step", (await step.count()) === 0);
     check("6e. row shows 14.07", (await row.innerText()).includes("14.07"));
+
+    // ── 6f. A typed time reopens in the field, with no part claimed ───────
+    await openStep();
+    const pressedParts = await step.locator("[data-testid^='logging-time-step-part-'][aria-pressed='true']").count();
+    check("6f. reopen after a typed time: no part marked", pressedParts === 0, String(pressedParts));
+    check("6g. reopen after a typed time: field holds 14:07", (await id("manual").inputValue()) === "14:07");
+    await id("now").click();
 
     // ── 8a. Targets and scroll in the logging step ───────────────────────
     await openStep();
