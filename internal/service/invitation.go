@@ -96,14 +96,26 @@ func CreateInvitation(
 	role string,
 	recipientIDs []uuid.UUID,
 	inviteeUsername string,
-	hasPhone bool,
+	inviteePhone string,
 ) (CreateInvitationResult, error) {
 	if domain.Role(inviterRole) != domain.RoleOwner {
 		return CreateInvitationResult{}, ErrInviteNotOwner{}
 	}
 
+	// The phone is saved so the claim page need not ask for it again.
+	var phone pgtype.Text
+	if strings.TrimSpace(inviteePhone) != "" {
+		normalized, err := domain.NormalizePhone(inviteePhone)
+		if err != nil {
+			return CreateInvitationResult{}, ErrValidation{Errors: []RecipientError{{
+				Field: "phone", Message: "enter a valid phone number",
+			}}}
+		}
+		phone = pgtype.Text{String: normalized, Valid: true}
+	}
+
 	// The caregiver needs something to sign in with (spec §5.2): the phone
-	// they confirm at claim, or the username picked here.
+	// saved here (or typed at claim), or the username picked here.
 	var username pgtype.Text
 	if strings.TrimSpace(inviteeUsername) != "" {
 		u, available, err := UsernameAvailable(ctx, q, inviteeUsername)
@@ -114,7 +126,7 @@ func CreateInvitation(
 			return CreateInvitationResult{}, ErrUsernameTaken{}
 		}
 		username = pgtype.Text{String: u, Valid: true}
-	} else if !hasPhone {
+	} else if !phone.Valid {
 		return CreateInvitationResult{}, ErrValidation{Errors: []RecipientError{{
 			Field: "username", Message: "enter a phone number or a username",
 		}}}
@@ -171,6 +183,7 @@ func CreateInvitation(
 		InvitedBy:       inviterID,
 		ExpiresAt:       pgtype.Timestamptz{Time: expiresAt, Valid: true},
 		InviteeUsername: username,
+		InviteePhone:    phone,
 	})
 	if err != nil {
 		return CreateInvitationResult{}, fmt.Errorf("create invitation: %w", err)
@@ -203,6 +216,9 @@ type InvitationPreview struct {
 	// secret: the claim page shows it so the caregiver learns it, and a
 	// phone becomes optional when it is set.
 	Username string
+	// PhoneHint is the saved phone masked ("0812-••••-7890"), or "". Never
+	// the full number: the page is public to whoever holds the link.
+	PhoneHint string
 	// InviterFirstName is who sent it ("Rina mengundang Anda"); first name
 	// only, since the page is public to whoever holds the link.
 	InviterFirstName string
@@ -251,6 +267,7 @@ func PeekInvitation(ctx context.Context, q *store.Queries, rawToken string) (Inv
 		Role:             row.Role,
 		ExpiresAt:        row.ExpiresAt.Time,
 		Username:         row.InviteeUsername.String,
+		PhoneHint:        maskPhone(row.InviteePhone.String),
 		InviterFirstName: firstWord(row.InviterName),
 		Recipients:       make([]InvitationPreviewRecipient, len(recipients)),
 	}
@@ -350,6 +367,23 @@ func assignInvitedRecipients(ctx context.Context, qtx *store.Queries, inv store.
 }
 
 // firstWord returns the first word of a name, or "" for a blank one.
+// maskPhone shows the start and end of a saved E.164 phone in the local
+// form an Indonesian user recognises: "+6281234567890" → "0812-••••-7890".
+func maskPhone(e164 string) string {
+	if e164 == "" {
+		return ""
+	}
+	local := e164
+	if strings.HasPrefix(e164, "+62") {
+		local = "0" + e164[len("+62"):]
+	}
+	const shown = 4
+	if len(local) <= 2*shown {
+		return "••••-" + local[max(0, len(local)-shown):]
+	}
+	return local[:shown] + "-••••-" + local[len(local)-shown:]
+}
+
 func firstWord(name string) string {
 	if f := strings.Fields(name); len(f) > 0 {
 		return f[0]

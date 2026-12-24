@@ -50,26 +50,27 @@ func TestCreateInvitation_IdentifierRules(t *testing.T) {
 	defer cleanup()
 	ctx := context.Background()
 
-	create := func(username string, hasPhone bool) error {
+	create := func(username, phone string) error {
 		_, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner",
-			"Bu Sari", "", "caregiver", nil, username, hasPhone)
+			"Bu Sari", "", "caregiver", nil, username, phone)
 		return err
 	}
 
 	var verr service.ErrValidation
-	require.ErrorAs(t, create("", false), &verr, "needs a phone or a username")
-	require.NoError(t, create("", true))
-	require.ErrorIs(t, create("admin", false), service.ErrUsernameInvalid{})
-	require.ErrorIs(t, create("x", false), service.ErrUsernameInvalid{})
+	require.ErrorAs(t, create("", ""), &verr, "needs a phone or a username")
+	require.NoError(t, create("", "081234567890"))
+	require.ErrorAs(t, create("", "not a phone"), &verr, "a phone must be a phone")
+	require.ErrorIs(t, create("admin", ""), service.ErrUsernameInvalid{})
+	require.ErrorIs(t, create("x", ""), service.ErrUsernameInvalid{})
 
 	taken := uniqueUsername("taken")
 	takenID, cleanTaken := makePhoneUser(t, pool, uniquePhone())
 	defer cleanTaken()
 	_, err := pool.Exec(ctx, `UPDATE users SET username=$1 WHERE id=$2`, taken, takenID)
 	require.NoError(t, err)
-	require.ErrorIs(t, create(taken, false), service.ErrUsernameTaken{})
+	require.ErrorIs(t, create(taken, ""), service.ErrUsernameTaken{})
 
-	require.NoError(t, create(uniqueUsername("sari"), false))
+	require.NoError(t, create(uniqueUsername("sari"), ""))
 }
 
 // A caregiver with no phone claims an invite that carries a username, then
@@ -85,7 +86,7 @@ func TestClaimInvitationWithPIN_UsernameOnly(t *testing.T) {
 	username := uniqueUsername("sari")
 	defer deleteUserByUsername(pool, username)
 	inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner",
-		"Bu Sari", "", "caregiver", nil, username, false)
+		"Bu Sari", "", "caregiver", nil, username, "")
 	require.NoError(t, err)
 
 	preview, err := service.PeekInvitation(ctx, q, inv.RawToken)
@@ -107,7 +108,8 @@ func TestClaimInvitationWithPIN_UsernameOnly(t *testing.T) {
 	require.Equal(t, res.UserID, login.User.ID)
 }
 
-// Without a username on the invite, the phone stays required.
+// An invite with neither a saved phone nor a username (made before the
+// phone was saved) still needs the phone typed at claim.
 func TestClaimInvitationWithPIN_PhoneRequiredWithoutUsername(t *testing.T) {
 	_, pool, done := pinTestDeps(t)
 	defer done()
@@ -117,7 +119,9 @@ func TestClaimInvitationWithPIN_PhoneRequiredWithoutUsername(t *testing.T) {
 	ctx := context.Background()
 
 	inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner",
-		"Bu Sari", "", "caregiver", nil, "", true)
+		"Bu Sari", "", "caregiver", nil, "", "081234567890")
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE invitations SET invitee_phone = NULL WHERE id=$1`, inv.Invitation.ID)
 	require.NoError(t, err)
 
 	_, err = service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, "", "284917", "Phone", "id")
@@ -142,7 +146,7 @@ func TestClaimInvitationWithPIN_PhoneAndUsername(t *testing.T) {
 	phone := uniquePhone()
 	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE phone=$1`, phone) }()
 	inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner",
-		"Bu Sari", "", "caregiver", nil, username, true)
+		"Bu Sari", "", "caregiver", nil, username, "081200000000")
 	require.NoError(t, err)
 
 	res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, phone, "284917", "Phone", "id")
@@ -228,7 +232,7 @@ func TestInvitationRecipients_AssignedOnClaim(t *testing.T) {
 
 	create := func(ids ...uuid.UUID) (service.CreateInvitationResult, error) {
 		return service.CreateInvitation(ctx, q, ws, ownerID, "owner",
-			"Bu Sari", "", "caregiver", ids, uniqueUsername("sari"), false)
+			"Bu Sari", "", "caregiver", ids, uniqueUsername("sari"), "")
 	}
 	var verr service.ErrValidation
 	_, err = create(budi, archived)
@@ -282,7 +286,7 @@ func TestClaimInvitationWithPIN_PhoneSetsInviteeName(t *testing.T) {
 	t.Run("new account takes the invite name", func(t *testing.T) {
 		phone := uniquePhone()
 		defer func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE phone=$1`, phone) }()
-		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", true)
+		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", phone)
 		require.NoError(t, err)
 
 		res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, phone, "284917", "Phone", "id")
@@ -298,12 +302,70 @@ func TestClaimInvitationWithPIN_PhoneSetsInviteeName(t *testing.T) {
 		defer clean()
 		_, err := pool.Exec(ctx, `UPDATE users SET full_name='Sari Wulandari' WHERE id=$1`, existing)
 		require.NoError(t, err)
-		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", true)
+		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", phone)
 		require.NoError(t, err)
 
 		res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, phone, "284917", "Phone", "id")
 		require.NoError(t, err)
 		require.Equal(t, existing, res.UserID)
 		require.Equal(t, "Sari Wulandari", *fullName(res.UserID))
+	})
+}
+
+// The phone the owner typed is saved on the invite: the claim page shows it
+// masked, and a claim with no phone typed uses it. A typed phone wins. The
+// saved number is wiped once the invite is claimed.
+func TestClaimInvitationWithPIN_InvitePhone(t *testing.T) {
+	deps, pool, done := pinTestDeps(t)
+	defer done()
+	q := store.New(pool)
+	ws, ownerID, cleanup := makeOwnerWorkspace(t, pool)
+	defer cleanup()
+	ctx := context.Background()
+
+	savedPhone := func(id uuid.UUID) *string {
+		var p *string
+		require.NoError(t, pool.QueryRow(ctx, `SELECT invitee_phone FROM invitations WHERE id=$1`, id).Scan(&p))
+		return p
+	}
+
+	t.Run("preview masks it and the claim uses it", func(t *testing.T) {
+		local := fmt.Sprintf("0812%08d", time.Now().UnixNano()%100_000_000)
+		e164 := "+62" + local[1:]
+		defer func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE phone=$1`, e164) }()
+		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", local)
+		require.NoError(t, err)
+		require.Equal(t, e164, *savedPhone(inv.Invitation.ID))
+
+		preview, err := service.PeekInvitation(ctx, q, inv.RawToken)
+		require.NoError(t, err)
+		require.Equal(t, local[:4]+"-••••-"+local[len(local)-4:], preview.PhoneHint)
+
+		res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, "", "284917", "Phone", "id")
+		require.NoError(t, err)
+		login, err := deps.VerifyPINLogin(ctx, local, "284917", "", "Phone")
+		require.NoError(t, err)
+		require.Equal(t, res.UserID, login.User.ID)
+		require.Nil(t, savedPhone(inv.Invitation.ID), "wiped after the claim")
+	})
+
+	t.Run("a typed phone wins", func(t *testing.T) {
+		typed := uniquePhone()
+		defer func() { _, _ = pool.Exec(ctx, `DELETE FROM users WHERE phone=$1`, typed) }()
+		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", "081299990000")
+		require.NoError(t, err)
+
+		res, err := service.ClaimInvitationWithPIN(ctx, q, pool, inv.RawToken, typed, "284917", "Phone", "id")
+		require.NoError(t, err)
+		var got string
+		require.NoError(t, pool.QueryRow(ctx, `SELECT phone FROM users WHERE id=$1`, res.UserID).Scan(&got))
+		require.Equal(t, typed, got)
+	})
+
+	t.Run("revoking wipes it", func(t *testing.T) {
+		inv, err := service.CreateInvitation(ctx, q, ws, ownerID, "owner", "Bu Sari", "", "caregiver", nil, "", "081299990001")
+		require.NoError(t, err)
+		require.NoError(t, service.RevokeInvitation(ctx, q, ws, inv.Invitation.ID, "owner"))
+		require.Nil(t, savedPhone(inv.Invitation.ID))
 	})
 }

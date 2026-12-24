@@ -170,6 +170,7 @@ type Invitation struct {
 	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	InviteeUsername pgtype.Text        `json:"invitee_username"`
+	InviteePhone    pgtype.Text        `json:"invitee_phone"`
 }
 
 type InvitationRecipient struct {

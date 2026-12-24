@@ -55,12 +55,12 @@ func (q *Queries) AssignInvitationRecipients(ctx context.Context, arg AssignInvi
 
 const consumeInvitation = `-- name: ConsumeInvitation :one
 UPDATE invitations
-SET consumed_at = now(), consumed_by = $2
+SET consumed_at = now(), consumed_by = $2, invitee_phone = NULL
 WHERE token_hash = $1
   AND consumed_at IS NULL
   AND revoked_at IS NULL
   AND expires_at > now()
-RETURNING id, workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at, consumed_at, consumed_by, revoked_at, created_at, invitee_username
+RETURNING id, workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at, consumed_at, consumed_by, revoked_at, created_at, invitee_username, invitee_phone
 `
 
 type ConsumeInvitationParams struct {
@@ -70,7 +70,8 @@ type ConsumeInvitationParams struct {
 
 // Single-use claim. The WHERE clause is the guard: it only matches a row that
 // is still unconsumed, unrevoked and unexpired, so a double-claim affects zero
-// rows and returns ErrNoRows rather than granting access twice.
+// rows and returns ErrNoRows rather than granting access twice. The saved
+// phone is no longer needed once claimed.
 func (q *Queries) ConsumeInvitation(ctx context.Context, arg ConsumeInvitationParams) (Invitation, error) {
 	row := q.db.QueryRow(ctx, consumeInvitation, arg.TokenHash, arg.ConsumedBy)
 	var i Invitation
@@ -89,6 +90,7 @@ func (q *Queries) ConsumeInvitation(ctx context.Context, arg ConsumeInvitationPa
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.InviteeUsername,
+		&i.InviteePhone,
 	)
 	return i, err
 }
@@ -117,9 +119,9 @@ func (q *Queries) CountActiveRecipientsIn(ctx context.Context, arg CountActiveRe
 const createInvitation = `-- name: CreateInvitation :one
 INSERT INTO invitations (
     workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at,
-    invitee_username
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at, consumed_at, consumed_by, revoked_at, created_at, invitee_username
+    invitee_username, invitee_phone
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at, consumed_at, consumed_by, revoked_at, created_at, invitee_username, invitee_phone
 `
 
 type CreateInvitationParams struct {
@@ -132,6 +134,7 @@ type CreateInvitationParams struct {
 	InvitedBy       uuid.UUID          `json:"invited_by"`
 	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
 	InviteeUsername pgtype.Text        `json:"invitee_username"`
+	InviteePhone    pgtype.Text        `json:"invitee_phone"`
 }
 
 // WRK-004: owner invites a caregiver. Only the SHA-256 hash of the token is
@@ -149,6 +152,7 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 		arg.InvitedBy,
 		arg.ExpiresAt,
 		arg.InviteeUsername,
+		arg.InviteePhone,
 	)
 	var i Invitation
 	err := row.Scan(
@@ -166,12 +170,13 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.InviteeUsername,
+		&i.InviteePhone,
 	)
 	return i, err
 }
 
 const getInvitationByHash = `-- name: GetInvitationByHash :one
-SELECT i.id, i.workspace_id, i.recipient_id, i.token_hash, i.invitee_name, i.invitee_email, i.role, i.invited_by, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.created_at, i.invitee_username, w.name AS workspace_name, COALESCE(u.full_name, '')::text AS inviter_name
+SELECT i.id, i.workspace_id, i.recipient_id, i.token_hash, i.invitee_name, i.invitee_email, i.role, i.invited_by, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.created_at, i.invitee_username, i.invitee_phone, w.name AS workspace_name, COALESCE(u.full_name, '')::text AS inviter_name
 FROM invitations i
 JOIN workspaces w ON w.id = i.workspace_id
 LEFT JOIN users u ON u.id = i.invited_by
@@ -193,6 +198,7 @@ type GetInvitationByHashRow struct {
 	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	InviteeUsername pgtype.Text        `json:"invitee_username"`
+	InviteePhone    pgtype.Text        `json:"invitee_phone"`
 	WorkspaceName   string             `json:"workspace_name"`
 	InviterName     string             `json:"inviter_name"`
 }
@@ -217,6 +223,7 @@ func (q *Queries) GetInvitationByHash(ctx context.Context, tokenHash []byte) (Ge
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.InviteeUsername,
+		&i.InviteePhone,
 		&i.WorkspaceName,
 		&i.InviterName,
 	)
@@ -259,7 +266,7 @@ func (q *Queries) ListInvitationPreviewRecipients(ctx context.Context, invitatio
 }
 
 const listPendingInvitations = `-- name: ListPendingInvitations :many
-SELECT i.id, i.workspace_id, i.recipient_id, i.token_hash, i.invitee_name, i.invitee_email, i.role, i.invited_by, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.created_at, i.invitee_username,
+SELECT i.id, i.workspace_id, i.recipient_id, i.token_hash, i.invitee_name, i.invitee_email, i.role, i.invited_by, i.expires_at, i.consumed_at, i.consumed_by, i.revoked_at, i.created_at, i.invitee_username, i.invitee_phone,
     COALESCE(
         (SELECT array_agg(ir.recipient_id ORDER BY ir.recipient_id)
          FROM invitation_recipients ir WHERE ir.invitation_id = i.id),
@@ -288,6 +295,7 @@ type ListPendingInvitationsRow struct {
 	RevokedAt       pgtype.Timestamptz `json:"revoked_at"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	InviteeUsername pgtype.Text        `json:"invitee_username"`
+	InviteePhone    pgtype.Text        `json:"invitee_phone"`
 	RecipientIds    []uuid.UUID        `json:"recipient_ids"`
 }
 
@@ -317,6 +325,7 @@ func (q *Queries) ListPendingInvitations(ctx context.Context, workspaceID uuid.U
 			&i.RevokedAt,
 			&i.CreatedAt,
 			&i.InviteeUsername,
+			&i.InviteePhone,
 			&i.RecipientIds,
 		); err != nil {
 			return nil, err
@@ -331,9 +340,9 @@ func (q *Queries) ListPendingInvitations(ctx context.Context, workspaceID uuid.U
 
 const revokeInvitation = `-- name: RevokeInvitation :one
 UPDATE invitations
-SET revoked_at = now()
+SET revoked_at = now(), invitee_phone = NULL
 WHERE id = $1 AND workspace_id = $2 AND consumed_at IS NULL AND revoked_at IS NULL
-RETURNING id, workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at, consumed_at, consumed_by, revoked_at, created_at, invitee_username
+RETURNING id, workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at, consumed_at, consumed_by, revoked_at, created_at, invitee_username, invitee_phone
 `
 
 type RevokeInvitationParams struct {
@@ -361,6 +370,7 @@ func (q *Queries) RevokeInvitation(ctx context.Context, arg RevokeInvitationPara
 		&i.RevokedAt,
 		&i.CreatedAt,
 		&i.InviteeUsername,
+		&i.InviteePhone,
 	)
 	return i, err
 }

@@ -48,7 +48,8 @@ type Querier interface {
 	CloseMedicationPlan(ctx context.Context, arg CloseMedicationPlanParams) (MedicationPlan, error)
 	// Single-use claim. The WHERE clause is the guard: it only matches a row that
 	// is still unconsumed, unrevoked and unexpired, so a double-claim affects zero
-	// rows and returns ErrNoRows rather than granting access twice.
+	// rows and returns ErrNoRows rather than granting access twice. The saved
+	// phone is no longer needed once claimed.
 	ConsumeInvitation(ctx context.Context, arg ConsumeInvitationParams) (Invitation, error)
 	// Single-use is enforced here, not in Go: the predicate and the write are one
 	// statement, so two concurrent verifications of the same link cannot both win.

@@ -5,8 +5,8 @@
 -- the invitee from the approval gate on their magic-link click.
 INSERT INTO invitations (
     workspace_id, recipient_id, token_hash, invitee_name, invitee_email, role, invited_by, expires_at,
-    invitee_username
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    invitee_username, invitee_phone
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
 -- name: GetInvitationByHash :one
@@ -21,9 +21,10 @@ WHERE i.token_hash = $1;
 -- name: ConsumeInvitation :one
 -- Single-use claim. The WHERE clause is the guard: it only matches a row that
 -- is still unconsumed, unrevoked and unexpired, so a double-claim affects zero
--- rows and returns ErrNoRows rather than granting access twice.
+-- rows and returns ErrNoRows rather than granting access twice. The saved
+-- phone is no longer needed once claimed.
 UPDATE invitations
-SET consumed_at = now(), consumed_by = $2
+SET consumed_at = now(), consumed_by = $2, invitee_phone = NULL
 WHERE token_hash = $1
   AND consumed_at IS NULL
   AND revoked_at IS NULL
@@ -50,7 +51,7 @@ ORDER BY i.created_at DESC;
 -- WRK-004.2: owner cancels an outstanding invite. Workspace-scoped so an owner
 -- cannot revoke another tenant's invitation.
 UPDATE invitations
-SET revoked_at = now()
+SET revoked_at = now(), invitee_phone = NULL
 WHERE id = $1 AND workspace_id = $2 AND consumed_at IS NULL AND revoked_at IS NULL
 RETURNING *;
 

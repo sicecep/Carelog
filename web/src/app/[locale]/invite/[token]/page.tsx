@@ -23,6 +23,8 @@ type Step = "loading" | "invalid" | "phone" | "pin" | "confirm";
  * Flow: preview the invite -> confirm phone -> choose PIN -> confirm PIN ->
  * account created, device enrolled, signed in. When the owner picked a
  * username (login revamp §5.2) the page shows it and the phone is optional.
+ * When the owner typed a phone it is shown masked and not asked for again;
+ * "Ganti nomor" lets the caregiver type another.
  */
 export default function InviteClaimPage() {
   const t = useTranslations("invite");
@@ -38,6 +40,11 @@ export default function InviteClaimPage() {
   const [inviter, setInviter] = useState("");
   const [recipients, setRecipients] = useState<NonNullable<InvitationPreview["recipients"]>>([]);
   const [phone, setPhone] = useState("");
+  // The invite's phone, masked; "" when the owner did not type one.
+  const [phoneHint, setPhoneHint] = useState("");
+  const [changingPhone, setChangingPhone] = useState(false);
+  // With a saved phone and no change, send none: the API uses the saved one.
+  const usesInvitePhone = phoneHint !== "" && !changingPhone;
   const [firstPin, setFirstPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +59,7 @@ export default function InviteClaimPage() {
         if (cancelled) return;
         setWorkspaceName(res.data?.workspace_name ?? "");
         setUsername(res.data?.username ?? "");
+        setPhoneHint(res.data?.phone_hint ?? "");
         setInviter(res.data?.inviter_name ?? "");
         setRecipients(res.data?.recipients ?? []);
         setStep("phone");
@@ -67,8 +75,9 @@ export default function InviteClaimPage() {
   function submitPhone(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const typed = phone.trim();
-    // With a username on the invite the phone may be left empty.
-    if ((typed !== "" || !username) && typed.length < 6) {
+    // With a username on the invite the phone may be left empty; a changed
+    // phone must be filled in.
+    if (!usesInvitePhone && (typed !== "" || !username || changingPhone) && typed.length < 6) {
       setError(tPin("phoneInvalid"));
       return;
     }
@@ -95,7 +104,7 @@ export default function InviteClaimPage() {
     setBusy(true);
     setError(null);
     try {
-      await authApi.claimInviteWithPIN(token, phone.trim(), pin, locale);
+      await authApi.claimInviteWithPIN(token, usesInvitePhone ? "" : phone.trim(), pin, locale);
       // Full document navigation, NOT router.push — the claim response set
       // the session and device cookies, and server components must re-render
       // with them or the dashboard bounces back to /login.
@@ -209,39 +218,88 @@ export default function InviteClaimPage() {
         <p className="text-base text-[var(--color-text-muted)]">{tClaim("stepOf", { n: 1 })}</p>
         {errorBanner}
 
-        <div>
-          <label htmlFor="phone" className="block text-base font-semibold text-[var(--color-text)]">
-            {username ? t("phoneOptional") : tPin("phoneLabel")}
-          </label>
-          <input
-            id="phone"
-            name="phone"
-            type="text"
-            inputMode="tel"
-            autoComplete="tel"
-            required={!username}
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder={tPin("phonePlaceholder")}
-            className="input-base mt-1 w-full text-base!"
-          />
-          {/* "The number your family used to invite you" is only true
-              when they did not invite by username. */}
-          <p className="mt-1 text-base text-[var(--color-text-muted)]">
-            {username ? t("phoneIntroOptional") : tPin("phoneHint")}
-          </p>
-          {username && (
-            <p className="mt-2 text-base text-[var(--color-text-muted)]" data-testid="invite-username">
-              {tClaim("usernameLine")}{" "}
-              <strong className="font-semibold text-[var(--color-text)]">{username}</strong>
+        {usesInvitePhone ? (
+          <div>
+            <p className="block text-base font-semibold text-[var(--color-text)]">{tClaim("phoneSavedLabel")}</p>
+            <p
+              className="mt-1 flex min-h-14 items-center rounded-[var(--radius-md)] bg-[var(--color-surface-hover)] px-4 font-heading text-lg font-semibold tracking-wide text-[var(--color-text)]"
+              data-testid="invite-phone-hint"
+            >
+              {phoneHint}
             </p>
-          )}
-        </div>
+            <p className="mt-1 text-base text-[var(--color-text-muted)]">{tClaim("phoneSavedHint")}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setChangingPhone(true);
+                setPhone("");
+                setError(null);
+              }}
+              data-testid="invite-phone-change"
+              className="touch-target mt-1 inline-flex items-center text-left text-base font-semibold text-[var(--color-accent-ink)] underline underline-offset-4"
+            >
+              {tClaim("phoneChange")}
+            </button>
+            {username && <UsernameLine label={tClaim("usernameLine")} username={username} />}
+          </div>
+        ) : (
+          <div>
+            <label htmlFor="phone" className="block text-base font-semibold text-[var(--color-text)]">
+              {phoneHint ? tClaim("phoneOwnLabel") : username ? t("phoneOptional") : tPin("phoneLabel")}
+            </label>
+            <input
+              id="phone"
+              name="phone"
+              type="text"
+              inputMode="tel"
+              autoComplete="tel"
+              required={!username || changingPhone}
+              autoFocus={changingPhone}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={tPin("phonePlaceholder")}
+              className="input-base mt-1 w-full text-base!"
+            />
+            {/* "The number your family used to invite you" is only true
+                when they did not invite by username. */}
+            <p className="mt-1 text-base text-[var(--color-text-muted)]">
+              {phoneHint ? tClaim("phoneOwnHint") : username ? t("phoneIntroOptional") : tPin("phoneHint")}
+            </p>
+            {phoneHint && (
+              <button
+                type="button"
+                onClick={() => {
+                  setChangingPhone(false);
+                  setPhone("");
+                  setError(null);
+                }}
+                data-testid="invite-phone-use-invite"
+                className="touch-target mt-1 inline-flex items-center text-left text-base font-semibold text-[var(--color-accent-ink)] underline underline-offset-4"
+              >
+                <span>
+                  {tClaim.rich("phoneUseInvite", {
+                    phone: phoneHint,
+                    nowrap: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
+                  })}
+                </span>
+              </button>
+            )}
+            {username && <UsernameLine label={tClaim("usernameLine")} username={username} />}
+          </div>
+        )}
 
         <button type="submit" className="btn-base btn-primary touch-target mt-auto w-full text-base">
           {tClaim("continueToPin")}
         </button>
       </form>
     </AuthShell>
+  );
+}
+
+function UsernameLine({ label, username }: { label: string; username: string }) {
+  return (
+    <p className="mt-2 text-base text-[var(--color-text-muted)]" data-testid="invite-username">
+      {label} <strong className="font-semibold text-[var(--color-text)]">{username}</strong>
+    </p>
   );
 }

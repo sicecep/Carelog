@@ -558,6 +558,11 @@ export interface InvitationPreview {
   // Set when the owner picked a login name: shown on the claim page, and
   // the phone becomes optional.
   username?: string;
+  /**
+   * The phone the owner typed, masked ("0812-••••-7890"). When set the claim
+   * page does not ask for the phone; the API uses the saved one.
+   */
+  phone_hint?: string;
   /** The inviter's first name ("Rina mengundang Anda"). */
   inviter_name?: string;
   /** Recipients the caregiver will look after. */

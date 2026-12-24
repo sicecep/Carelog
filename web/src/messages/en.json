@@ -1307,7 +1307,13 @@
     "stepOf": "Step {n} of 2",
     "continueToPin": "Continue to create a PIN",
     "usernameLine": "Your username:",
-    "and": "&"
+    "and": "&",
+    "phoneSavedLabel": "WhatsApp number",
+    "phoneSavedHint": "The number your family used to invite you. You sign in with this number and a PIN.",
+    "phoneChange": "Not your number? Change it",
+    "phoneOwnLabel": "Your WhatsApp number",
+    "phoneOwnHint": "Enter the number you use. You sign in with this number and a PIN.",
+    "phoneUseInvite": "Use the number from the invite (<nowrap>{phone}</nowrap>)"
   },
   "akun": {
     "groupAccount": "My account",

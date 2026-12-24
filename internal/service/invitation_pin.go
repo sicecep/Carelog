@@ -65,8 +65,13 @@ func ClaimInvitationWithPIN(
 	}
 	username := inv.InviteeUsername
 
+	// A typed phone wins ("Ganti nomor"); else the one saved on the invite;
+	// else, with no username either, the phone is required.
 	phone := ""
-	if strings.TrimSpace(rawPhone) != "" || !username.Valid {
+	switch {
+	case strings.TrimSpace(rawPhone) == "" && inv.InviteePhone.Valid:
+		phone = inv.InviteePhone.String
+	case strings.TrimSpace(rawPhone) != "" || !username.Valid:
 		phone, err = domain.NormalizePhone(rawPhone)
 		if err != nil {
 			return ClaimWithPINResult{}, ErrValidation{Errors: []RecipientError{
